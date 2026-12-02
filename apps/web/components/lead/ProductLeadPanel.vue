@@ -29,7 +29,7 @@
         to="/orders"
         class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition-colors whitespace-nowrap shadow-xs flex items-center gap-1"
       >
-        <span>📦 Fulfillment Desk →</span>
+        <span>📦 Fulfillment →</span>
       </NuxtLink>
     </div>
 
@@ -312,7 +312,7 @@
           class="px-4 py-2.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 font-semibold text-xs hover:bg-sky-100 transition-colors flex items-center gap-1.5 shadow-2xs"
         >
           <span>🏥</span>
-          <span>Refer to Treatment Desk</span>
+          <span>Refer to Treatment</span>
         </button>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -610,7 +610,7 @@
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
           <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <span>🏥</span>
-            <span>Refer Patient to Treatment Desk</span>
+            <span>Refer Patient to Treatment</span>
           </h3>
           <button
             type="button"

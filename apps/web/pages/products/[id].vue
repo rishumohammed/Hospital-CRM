@@ -32,6 +32,18 @@
       <p class="text-sm font-semibold">Loading product formulation details...</p>
     </div>
 
+    <!-- Error State -->
+    <div v-else-if="loadError" class="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-rose-200 dark:border-rose-800 shadow-sm space-y-3">
+      <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">{{ loadError }}</p>
+      <button
+        type="button"
+        @click="fetchProduct"
+        class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
+      >
+        Retry
+      </button>
+    </div>
+
     <!-- Main Content when Product is Loaded -->
     <div v-else-if="product" class="space-y-6">
       <!-- 1. Hero Product Card -->
@@ -57,6 +69,12 @@
                   class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                 >
                   🌿 Over-the-Counter (OTC)
+                </span>
+                <span
+                  :class="product.sellOnline ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600'"
+                  class="px-2.5 py-0.5 text-xs font-semibold rounded-lg border"
+                >
+                  {{ product.sellOnline ? 'Online Store' : 'Clinic / Lead Only' }}
                 </span>
               </div>
 
@@ -101,6 +119,38 @@
               ></span>
               <span>{{ product.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}</span>
               <span v-if="isTogglingStock" class="animate-spin text-xs">⟳</span>
+            </button>
+
+            <!-- Numeric Stock Quantity Quick Editor -->
+            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900/60 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <span class="text-[11px] font-semibold text-slate-500">Qty:</span>
+              <input
+                v-model.number="stockQuantityInput"
+                type="number"
+                min="0"
+                :disabled="!canUpdateStock"
+                class="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100"
+              />
+              <button
+                v-if="canUpdateStock"
+                type="button"
+                @click="saveStockQuantity"
+                :disabled="isSavingStockQty"
+                class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold disabled:opacity-50"
+              >
+                {{ isSavingStockQty ? '...' : 'Update' }}
+              </button>
+            </div>
+
+            <!-- Edit Product Button -->
+            <button
+              v-if="canEditProduct"
+              type="button"
+              @click="openEditModal"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs shadow-2xs transition flex items-center gap-1.5"
+            >
+              <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-teal-600" />
+              <span>Edit Details &amp; Price</span>
             </button>
           </div>
         </div>
@@ -383,6 +433,175 @@
         </div>
       </div>
     </div>
+
+    <!-- Edit Product Modal -->
+    <div
+      v-if="showEditModal"
+      class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-2xl w-full p-6 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <h3 class="font-semibold text-slate-900 dark:text-white text-base">Edit Product Details &amp; Price</h3>
+          <button type="button" @click="showEditModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Product Name *</label>
+            <input v-model="editForm.name" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">SKU *</label>
+            <input v-model="editForm.sku" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono uppercase" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Price (₹) *</label>
+            <input v-model.number="editForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Price Change Reason (optional)</label>
+            <input v-model="editForm.priceChangeReason" type="text" placeholder="e.g. MRP revision" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Stock Quantity</label>
+            <input v-model.number="editForm.stockQuantity" type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Low Stock Threshold</label>
+            <input v-model.number="editForm.lowStockThreshold" type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">HSN Code</label>
+            <input v-model="editForm.hsnCode" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <select v-model.number="editForm.gstRate" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+              <option :value="0">0% (Exempt)</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+              <option :value="28">28%</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pack Size</label>
+            <input v-model="editForm.packSize" type="text" placeholder="e.g. 200ml / 60 caps" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Refill Cycle (Days)</label>
+            <input v-model.number="editForm.refillDays" type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Usage &amp; Indications *</label>
+            <textarea v-model="editForm.usageDescription" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">How to Use / Dosage</label>
+              <textarea v-model="editForm.howToUse" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"></textarea>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Contraindications</label>
+              <textarea v-model="editForm.contraindications" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"></textarea>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input v-model="editForm.prescriptionRequired" type="checkbox" class="rounded text-teal-600" />
+            <span class="font-semibold text-slate-700 dark:text-slate-300">Prescription Required (Rx)</span>
+          </label>
+
+          <!-- Online Storefront Section -->
+          <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-800 dark:text-slate-200">Sell Online (Website Storefront)</span>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input v-model="editForm.sellOnline" type="checkbox" class="rounded text-teal-600" />
+                <span class="font-semibold" :class="editForm.sellOnline ? 'text-teal-600' : 'text-slate-500'">
+                  {{ editForm.sellOnline ? 'Online Enabled' : 'Clinic / Lead Only' }}
+                </span>
+              </label>
+            </div>
+
+            <div v-if="editForm.sellOnline" class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Primary Image URL</label>
+                  <input v-model="editForm.imageUrl" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Website URL Slug</label>
+                  <input v-model="editForm.webSlug" type="text" placeholder="auto-generated-slug" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Short Website Tagline</label>
+                <input v-model="editForm.shortDescription" type="text" maxlength="160" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Website Description</label>
+                <textarea v-model="editForm.webDescription" rows="3" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></textarea>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Key Ingredients</label>
+                  <textarea v-model="editForm.ingredients" rows="2" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></textarea>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Key Highlights (one per line)</label>
+                  <textarea v-model="editForm.webHighlightsText" rows="2" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></textarea>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="font-semibold text-slate-700 dark:text-slate-300">Gallery Images</label>
+                  <button type="button" @click="editForm.galleryImages.push('')" class="text-teal-600 font-semibold hover:underline">+ Add Image</button>
+                </div>
+                <div v-for="(img, idx) in editForm.galleryImages" :key="idx" class="flex gap-2">
+                  <input v-model="editForm.galleryImages[idx]" type="url" placeholder="https://..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                  <button type="button" @click="editForm.galleryImages.splice(idx, 1)" class="text-rose-500 font-bold px-2">×</button>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                <div class="flex items-center justify-between">
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input v-model="editForm.showTestimonials" type="checkbox" class="rounded text-teal-600" />
+                    <span class="font-semibold text-slate-700 dark:text-slate-300">Showcase Testimonial Videos</span>
+                  </label>
+                  <button v-if="editForm.showTestimonials" type="button" @click="editForm.testimonialVideos.push({ title: '', url: '' })" class="text-teal-600 font-semibold hover:underline">+ Add Video</button>
+                </div>
+                <div v-if="editForm.showTestimonials" class="space-y-1.5">
+                  <div v-for="(vid, idx) in editForm.testimonialVideos" :key="idx" class="grid grid-cols-12 gap-2">
+                    <input v-model="vid.title" type="text" placeholder="Title" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                    <input v-model="vid.url" type="url" placeholder="Video URL" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                    <button type="button" @click="editForm.testimonialVideos.splice(idx, 1)" class="col-span-1 text-rose-500 font-bold">×</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="editError" class="text-xs font-semibold text-rose-600">{{ editError }}</p>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showEditModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="isSavingEdit"
+            @click="submitEditProduct"
+            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-md shadow-teal-500/20 disabled:opacity-50 transition-all"
+          >
+            {{ isSavingEdit ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -400,6 +619,7 @@ const productId = computed(() => Number(route.params.id));
 
 const canUpdateStock = computed(() => authStore.hasPermission('product.stock_update'));
 const canManageRelations = computed(() => authStore.hasPermission('product_relation.manage'));
+const canEditProduct = computed(() => authStore.hasPermission('product.edit'));
 
 const product = ref<any>(null);
 const relations = ref<any[]>([]);
@@ -407,7 +627,40 @@ const priceHistory = ref<any[]>([]);
 const stockHistory = ref<any[]>([]);
 const allProducts = ref<any[]>([]);
 const isLoading = ref(true);
+const loadError = ref<string | null>(null);
 const isTogglingStock = ref(false);
+const stockQuantityInput = ref<number>(0);
+const isSavingStockQty = ref(false);
+
+const showEditModal = ref(false);
+const isSavingEdit = ref(false);
+const editError = ref('');
+const editForm = ref({
+  name: '',
+  sku: '',
+  price: 0,
+  priceChangeReason: '',
+  stockQuantity: 0,
+  lowStockThreshold: 10,
+  hsnCode: '',
+  gstRate: 0,
+  packSize: '',
+  refillDays: 30,
+  usageDescription: '',
+  howToUse: '',
+  contraindications: '',
+  prescriptionRequired: false,
+  sellOnline: false,
+  imageUrl: '',
+  webSlug: '',
+  shortDescription: '',
+  webDescription: '',
+  ingredients: '',
+  webHighlightsText: '',
+  galleryImages: [] as string[],
+  showTestimonials: false,
+  testimonialVideos: [] as Array<{ title: string; url: string }>,
+});
 
 // Modal state
 const showRelationModal = ref(false);
@@ -444,18 +697,27 @@ const formatDate = (dateStr: string) => {
 
 const fetchProduct = async () => {
   isLoading.value = true;
+  loadError.value = null;
   try {
+    const token = authStore.token || authStore.accessToken;
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
     const res = await fetch(`${apiBase}/products/${productId.value}`, {
-      headers: { Authorization: `Bearer ${authStore.token}` },
+      headers,
+      credentials: 'include',
     });
     if (res.ok) {
       product.value = await res.json();
+      stockQuantityInput.value = Number(product.value.stockQuantity ?? 0);
       relations.value = product.value.relationsFrom || [];
       priceHistory.value = product.value.priceHistory || [];
       stockHistory.value = product.value.stockHistory || [];
+    } else {
+      const errBody = await res.json().catch(() => ({}));
+      loadError.value = errBody?.error?.message || `Failed to load product (${res.status})`;
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('Failed to load product details', err);
+    loadError.value = err?.message || 'Failed to load product details';
   } finally {
     isLoading.value = false;
   }
@@ -500,6 +762,33 @@ const toggleStock = async () => {
     console.error('Failed stock toggle', err);
   } finally {
     isTogglingStock.value = false;
+  }
+};
+
+const saveStockQuantity = async () => {
+  if (!product.value) return;
+  isSavingStockQty.value = true;
+  try {
+    const token = authStore.token || authStore.accessToken;
+    const res = await fetch(`${apiBase}/products/${product.value.id}/stock`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        stockQuantity: Math.max(0, Math.floor(Number(stockQuantityInput.value) || 0)),
+        note: 'Manual stock quantity update',
+      }),
+    });
+    if (res.ok) {
+      await fetchProduct();
+    }
+  } catch (err) {
+    console.error('Failed to update stock quantity', err);
+  } finally {
+    isSavingStockQty.value = false;
   }
 };
 
@@ -574,6 +863,88 @@ const deleteRelation = async (relationId: number) => {
     }
   } catch (err) {
     console.error('Delete relation error', err);
+  }
+};
+
+const openEditModal = () => {
+  if (!product.value) return;
+  editError.value = '';
+  editForm.value = {
+    name: product.value.name || '',
+    sku: product.value.sku || '',
+    price: Number(product.value.price || 0),
+    priceChangeReason: '',
+    stockQuantity: Number(product.value.stockQuantity ?? 0),
+    lowStockThreshold: Number(product.value.lowStockThreshold ?? 10),
+    hsnCode: product.value.hsnCode || '',
+    gstRate: Number(product.value.gstRate || 0),
+    packSize: product.value.packSize || '',
+    refillDays: product.value.refillDays ?? 30,
+    usageDescription: product.value.usageDescription || '',
+    howToUse: product.value.howToUse || '',
+    contraindications: product.value.precautions || product.value.contraindications || '',
+    prescriptionRequired: Boolean(product.value.prescriptionRequired),
+    sellOnline: Boolean(product.value.sellOnline),
+    imageUrl: product.value.imageUrl || '',
+    webSlug: product.value.webSlug || '',
+    shortDescription: product.value.shortDescription || '',
+    webDescription: product.value.webDescription || '',
+    ingredients: product.value.ingredients || '',
+    webHighlightsText: Array.isArray(product.value.webHighlights) ? product.value.webHighlights.join('\n') : '',
+    galleryImages: Array.isArray(product.value.galleryImages) ? [...product.value.galleryImages] : [],
+    showTestimonials: Boolean(product.value.showTestimonials),
+    testimonialVideos: Array.isArray(product.value.testimonialVideos)
+      ? product.value.testimonialVideos.map((v: any) => ({ title: v.title || '', url: v.url || '' }))
+      : [],
+  };
+  showEditModal.value = true;
+};
+
+const submitEditProduct = async () => {
+  editError.value = '';
+  if (!editForm.value.name.trim() || !editForm.value.sku.trim()) {
+    editError.value = 'Name and SKU are required';
+    return;
+  }
+  isSavingEdit.value = true;
+  try {
+    const token = authStore.token || authStore.accessToken;
+    const res = await fetch(`${apiBase}/products/${productId.value}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        ...editForm.value,
+        precautions: editForm.value.contraindications?.trim() || null,
+        imageUrl: editForm.value.imageUrl?.trim() || null,
+        webSlug: editForm.value.webSlug?.trim() || null,
+        shortDescription: editForm.value.shortDescription?.trim() || null,
+        webDescription: editForm.value.webDescription?.trim() || null,
+        ingredients: editForm.value.ingredients?.trim() || null,
+        webHighlights: editForm.value.webHighlightsText
+          ? editForm.value.webHighlightsText.split('\n').map((s) => s.trim()).filter(Boolean)
+          : [],
+        galleryImages: editForm.value.galleryImages.map((s) => s.trim()).filter(Boolean),
+        testimonialVideos: editForm.value.testimonialVideos
+          .filter((v) => v.url?.trim())
+          .map((v) => ({ title: v.title?.trim() || undefined, url: v.url.trim() })),
+        priceChangeReason: editForm.value.priceChangeReason?.trim() || undefined,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      editError.value = err?.error?.message || 'Failed to update product';
+      return;
+    }
+    showEditModal.value = false;
+    await fetchProduct();
+  } catch (err: any) {
+    editError.value = err?.message || 'Failed to update product';
+  } finally {
+    isSavingEdit.value = false;
   }
 };
 

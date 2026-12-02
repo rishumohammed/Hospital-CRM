@@ -10,6 +10,11 @@ const createBranchSchema = z.object({
   name: z.string().min(1).max(100),
   type: z.enum(['own', 'partner']).default('own'),
   timezone: z.string().default('Asia/Kolkata'),
+  gstin: z.string().max(20).optional().nullable(),
+  legalName: z.string().max(150).optional().nullable(),
+  state: z.string().max(100).optional().nullable(),
+  stateCode: z.string().max(5).optional().nullable(),
+  address: z.string().max(1000).optional().nullable(),
   businessHours: z
     .object({
       open: z.string().default('09:00'),
@@ -23,6 +28,11 @@ const updateBranchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   type: z.enum(['own', 'partner']).optional(),
   timezone: z.string().optional(),
+  gstin: z.string().max(20).optional().nullable(),
+  legalName: z.string().max(150).optional().nullable(),
+  state: z.string().max(100).optional().nullable(),
+  stateCode: z.string().max(5).optional().nullable(),
+  address: z.string().max(1000).optional().nullable(),
   businessHours: z
     .object({
       open: z.string().default('09:00'),
@@ -74,6 +84,11 @@ export const branchRoutes: FastifyPluginAsync = async (fastify) => {
           name: data.name,
           type: data.type,
           timezone: data.timezone,
+          gstin: data.gstin ?? null,
+          legalName: data.legalName ?? null,
+          state: data.state ?? null,
+          stateCode: data.stateCode ?? null,
+          address: data.address ?? null,
           businessHours: data.businessHours ? (data.businessHours as any) : undefined,
         },
       });
@@ -125,6 +140,11 @@ export const branchRoutes: FastifyPluginAsync = async (fastify) => {
           name: data.name ?? existing.name,
           type: data.type ?? existing.type,
           timezone: data.timezone ?? existing.timezone,
+          gstin: data.gstin !== undefined ? data.gstin : existing.gstin,
+          legalName: data.legalName !== undefined ? data.legalName : existing.legalName,
+          state: data.state !== undefined ? data.state : existing.state,
+          stateCode: data.stateCode !== undefined ? data.stateCode : existing.stateCode,
+          address: data.address !== undefined ? data.address : existing.address,
           businessHours: data.businessHours !== undefined ? (data.businessHours as any) : existing.businessHours,
         },
       });

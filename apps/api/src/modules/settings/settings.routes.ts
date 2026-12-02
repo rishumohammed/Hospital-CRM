@@ -31,12 +31,21 @@ export const settingsRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ key, value });
   });
 
-  // Update setting (requires settings.manage)
+  // Update setting (requires settings.manage, or pipeline.manage for pipeline_config)
   fastify.patch(
     '/settings/:key',
-    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.SETTINGS_MANAGE, Permissions.PIPELINE_MANAGE])] },
     async (request, reply) => {
       const { key } = request.params as { key: string };
+      const hasSettingsManage =
+        request.user!.roleCode === 'owner' ||
+        (request.user!.permissions?.[Permissions.SETTINGS_MANAGE] &&
+          request.user!.permissions[Permissions.SETTINGS_MANAGE] !== 'none');
+      if (key !== 'pipeline_config' && !hasSettingsManage) {
+        return reply.status(403).send({
+          error: { code: 'FORBIDDEN', message: 'settings.manage permission required' },
+        });
+      }
       const { value } = request.body as { value: any };
 
       if (value === undefined || value === null) {

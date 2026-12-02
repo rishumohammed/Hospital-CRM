@@ -3,18 +3,19 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-          <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-teal-600 to-emerald-600 text-white flex items-center justify-center text-sm font-semibold shadow-md shadow-teal-500/20">
-            🏥
-          </span>
-          <span>{{ t('admission.title') }}</span>
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          IPD — Admitted Patients
         </h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          {{ t('desks.admission_desc') }}
-        </p>
       </div>
 
       <div class="flex items-center space-x-2">
+        <NuxtLink
+          to="/cases"
+          class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 min-h-[44px] flex items-center gap-1.5"
+        >
+          <UIcon name="i-heroicons-briefcase" class="w-4 h-4 text-teal-600" />
+          <span>Admission Pipeline (Cases)</span>
+        </NuxtLink>
         <UButton
           @click="loadAllData"
           color="gray"
@@ -27,187 +28,57 @@
       </div>
     </div>
 
-    <!-- Manager KPI Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+    <!-- Admitted IPD KPI Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          {{ t('admission.advised_cases') }}
-        </p>
-        <p class="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1">
-          {{ report?.advised || 0 }}
-        </p>
-      </div>
-
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          {{ t('admission.contacted_24h') }}
-        </p>
-        <p class="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1">
-          {{ report?.contactRate || 0 }}%
-        </p>
-      </div>
-
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          In Counseling
-        </p>
-        <p class="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">
-          {{ report?.counselingBooked || 0 }}
-        </p>
-      </div>
-
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Plan Accepted
-        </p>
-        <p class="text-2xl font-semibold text-teal-600 dark:text-teal-400 mt-1">
-          {{ report?.accepted || 0 }}
-        </p>
-      </div>
-
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Admitted
+          Currently Admitted
         </p>
         <p class="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
-          {{ report?.admitted || 0 }}
+          {{ total }}
         </p>
       </div>
 
       <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Declined
+          Ward / Bed Assigned
+        </p>
+        <p class="text-2xl font-semibold text-teal-600 dark:text-teal-400 mt-1">
+          {{ cases.filter((c) => c.wardBed).length }}
+        </p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          Open Follow-ups
+        </p>
+        <p class="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">
+          {{ cases.filter((c) => c.tasks && c.tasks.length > 0).length }}
+        </p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+          Emergency Overrides
         </p>
         <p class="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-1">
-          {{ report?.declined || 0 }}
+          {{ cases.filter((c) => c.emergencyAdmission).length }}
         </p>
       </div>
     </div>
 
-    <!-- Scheduled Admission Follow-ups Banner -->
-    <div
-      v-if="report?.admissionFollowUps && report.admissionFollowUps.length > 0"
-      class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 text-teal-900 dark:text-teal-200 space-y-2 shadow-sm"
-    >
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2 font-semibold text-sm">
-          <UIcon name="i-heroicons-calendar-days" class="w-5 h-5 text-teal-600" />
-          <span>Scheduled Admission Follow-ups (Callbacks Due): {{ report.admissionFollowUps.length }}</span>
-        </div>
-        <NuxtLink to="/follow-ups" class="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline flex items-center gap-1">
-          <span>View All Follow-ups</span>
-          <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
-        </NuxtLink>
+    <!-- Search Bar -->
+    <div class="flex items-center gap-3">
+      <div class="relative flex-1 max-w-md">
+        <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input
+          v-model="searchQuery"
+          @input="page = 1; fetchCases()"
+          type="text"
+          placeholder="Search admitted patients by name, phone, or UHID..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-teal-500 min-h-[44px]"
+        />
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-        <div
-          v-for="task in report.admissionFollowUps"
-          :key="task.id"
-          class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800 text-xs flex items-center justify-between gap-2 shadow-sm"
-        >
-          <div class="min-w-0">
-            <NuxtLink :to="`/cases/${task.case?.id}`" class="font-semibold text-slate-900 dark:text-slate-100 hover:text-teal-600 truncate block">
-              {{ task.case?.patient?.name }}
-            </NuxtLink>
-            <p class="text-[11px] text-teal-700 dark:text-teal-400 font-medium truncate mt-0.5">
-              📌 {{ task.title }}
-            </p>
-            <p class="text-[10px] text-slate-500 mt-0.5">
-              Due: {{ new Date(task.dueAt).toLocaleString() }}
-            </p>
-          </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            <a
-              v-if="task.case?.patient?.mobileNorm"
-              :href="`tel:${task.case.patient.mobileNorm}`"
-              class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs flex items-center gap-1"
-            >
-              <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5" />
-              <span>Call</span>
-            </a>
-            <button
-              v-if="canManageTasks"
-              type="button"
-              @click="markTaskComplete(task.id)"
-              class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold rounded-lg text-xs flex items-center gap-1 transition-colors"
-              title="Mark reminder done"
-            >
-              <UIcon name="i-heroicons-check" class="w-3.5 h-3.5" />
-              <span>Done</span>
-            </button>
-            <button
-              v-if="canManageTasks"
-              type="button"
-              @click="markTaskCancelled(task.id)"
-              class="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold rounded-lg text-xs flex items-center gap-1 transition-colors"
-              title="Cancel reminder"
-            >
-              <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
-              <span>Cancel</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Overdue Follow-ups Alert Banner -->
-    <div
-      v-if="report?.overdueFollowUps && report.overdueFollowUps.length > 0"
-      class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200 space-y-2 shadow-sm"
-    >
-      <div class="flex items-center gap-2 font-semibold text-sm">
-        <UIcon name="i-heroicons-exclamation-triangle" class="w-5 h-5 text-rose-600 animate-pulse" />
-        <span>Overdue Admission Follow-ups (>24h without contact): {{ report.overdueFollowUps.length }} Cases</span>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-        <div
-          v-for="overdue in report.overdueFollowUps"
-          :key="overdue.id"
-          class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 text-xs flex items-center justify-between"
-        >
-          <div>
-            <NuxtLink :to="`/cases/${overdue.id}`" class="font-semibold hover:underline">
-              {{ overdue.patientName }} ({{ overdue.patientCode }})
-            </NuxtLink>
-            <p class="text-[10px] text-slate-500">Overdue by {{ formatDurationHuman(overdue.hoursOverdue * 60) }}</p>
-          </div>
-          <NuxtLink
-            :to="`/cases/${overdue.id}`"
-            class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg text-[10px]"
-          >
-            Call Now
-          </NuxtLink>
-        </div>
-      </div>
-    </div>
-
-    <!-- Stage Pipeline Tabs -->
-    <div class="flex items-center space-x-1.5 overflow-x-auto pb-2 scrollbar-thin">
-      <button
-        v-for="stg in pipelineTabs"
-        :key="stg.key"
-        type="button"
-        @click="selectedStage = stg.key; page = 1; fetchCases()"
-        :class="[
-          'px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all min-h-[44px] flex items-center gap-2',
-          selectedStage === stg.key
-            ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30 font-semibold'
-            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-        ]"
-      >
-        <span>{{ stg.label }}</span>
-        <span
-          v-if="report?.stageCounts && report.stageCounts[stg.key] !== undefined"
-          :class="[
-            'text-xs px-2 py-0.5 rounded-full font-bold',
-            selectedStage === stg.key
-              ? 'bg-white/25 text-white'
-              : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-          ]"
-        >
-          {{ report.stageCounts[stg.key] }}
-        </span>
-      </button>
     </div>
 
     <!-- Loading State -->
@@ -247,7 +118,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <NuxtLink
-                :to="`/cases/${c.id}`"
+                :to="`/cases/${c.id}?from=admission`"
                 class="font-semibold text-slate-900 dark:text-slate-100 hover:text-teal-600 transition-colors text-base"
               >
                 {{ c.patient?.name }}
@@ -257,12 +128,16 @@
               </span>
 
               <span
-                :class="[
-                  'text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize',
-                  getStageBadgeClass(c.stage)
-                ]"
+                class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
               >
-                {{ formatStage(c.stage) }}
+                Admitted
+              </span>
+
+              <span
+                v-if="c.wardBed"
+                class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+              >
+                🛏️ {{ c.wardBed }}
               </span>
 
               <span
@@ -280,12 +155,25 @@
                 {{ c.patient?.mobileNorm }}
               </span>
               <span>•</span>
-              <span>Specialist: {{ c.owner?.name || 'Unassigned' }}</span>
+              <span>Coordinator: {{ c.owner?.name || 'Unassigned' }}</span>
               <span v-if="c.treatingDoctor">•</span>
               <span v-if="c.treatingDoctor">Doctor: Dr. {{ c.treatingDoctor.name }}</span>
-              <span v-if="c.expectedAdmissionDate">•</span>
-              <span v-if="c.expectedAdmissionDate" class="text-slate-700 dark:text-slate-300 font-semibold">
-                Expected: {{ new Date(c.expectedAdmissionDate).toLocaleDateString() }}
+              <span v-if="c.admissionDate">•</span>
+              <span v-if="c.admissionDate" class="text-emerald-700 dark:text-emerald-400 font-semibold">
+                Admitted: {{ new Date(c.admissionDate).toLocaleDateString() }}
+              </span>
+            </div>
+
+            <!-- Diagnosis & Latest BP -->
+            <div v-if="c.diagnosis || (c.vitals && c.vitals.length > 0)" class="flex flex-wrap items-center gap-2 mt-2">
+              <span v-if="c.diagnosis" class="text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
+                Dx: {{ c.diagnosis }}
+              </span>
+              <span
+                v-if="c.vitals && c.vitals.length > 0"
+                :class="['text-xs px-2.5 py-0.5 rounded-lg font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
+              >
+                BP: {{ c.vitals[0].systolic }}/{{ c.vitals[0].diastolic }} mmHg
               </span>
             </div>
 
@@ -338,6 +226,28 @@
           </a>
 
           <UButton
+            v-if="canRecordBp"
+            @click="openBpModal(c)"
+            color="teal"
+            variant="soft"
+            icon="i-heroicons-heart"
+            class="min-h-[44px]"
+          >
+            Record BP
+          </UButton>
+
+          <UButton
+            v-if="canEditDiagnosis"
+            @click="openDiagnosisModal(c)"
+            color="indigo"
+            variant="soft"
+            icon="i-heroicons-document-text"
+            class="min-h-[44px]"
+          >
+            Diagnosis
+          </UButton>
+
+          <UButton
             v-if="canLogCall"
             @click="openLogCall(c)"
             color="teal"
@@ -350,16 +260,17 @@
 
           <UButton
             v-if="canAdvanceStage"
-            @click="openAdvanceModal(c)"
-            color="primary"
-            variant="solid"
+            @click="openDischargeModal(c)"
+            color="rose"
+            variant="soft"
+            icon="i-heroicons-arrow-right-on-rectangle"
             class="min-h-[44px]"
           >
-            {{ t('admission.advance_stage') }}
+            Discharge
           </UButton>
 
           <NuxtLink
-            :to="`/cases/${c.id}`"
+            :to="`/cases/${c.id}?from=admission`"
             class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center gap-1 min-h-[44px]"
           >
             <span>View</span>
@@ -394,86 +305,79 @@
       </div>
     </div>
 
-    <!-- Advance Stage Modal -->
-    <UModal v-model="showAdvanceModal">
+    <!-- Discharge Patient Modal -->
+    <UModal v-model="showDischargeModal">
       <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
         <div class="flex items-center justify-between">
-          <h3 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
-            {{ t('admission.advance_stage') }}: {{ activeCase?.patient?.name }}
-          </h3>
-          <button @click="showAdvanceModal = false" class="text-slate-400 hover:text-slate-600">
+          <div>
+            <h3 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+              Discharge Patient: {{ activeCase?.patient?.name }}
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Discharging removes this patient from IPD. Full case history remains accessible under Patients.
+            </p>
+          </div>
+          <button @click="showDischargeModal = false" class="text-slate-400 hover:text-slate-600">
             <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
           </button>
         </div>
 
-        <form @submit.prevent="submitAdvanceStage" class="space-y-4">
-          <!-- Target Stage Selection -->
+        <form @submit.prevent="submitDischarge" class="space-y-4">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Select Next Stage *
-            </label>
-            <select
-              v-model="advanceForm.stage"
-              required
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-teal-500 min-h-[44px]"
-            >
-              <option value="counseling_estimate">{{ t('cases.stages.counseling_estimate') }}</option>
-              <option value="plan_accepted">{{ t('cases.stages.plan_accepted') }}</option>
-              <option value="in_treatment">{{ t('cases.stages.in_treatment') }}</option>
-              <option value="not_started">{{ t('cases.stages.not_started') }} (Declined)</option>
-            </select>
-          </div>
-
-          <!-- Fields for Plan Accepted (Expected Date) -->
-          <div v-if="advanceForm.stage === 'plan_accepted'" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-                Expected Admission Date
-              </label>
-              <input
-                v-model="advanceForm.expectedAdmissionDate"
-                type="date"
-                class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[44px]"
-              />
-            </div>
-          </div>
-
-          <!-- Fields for Declined (Not Started) -->
-          <div v-if="advanceForm.stage === 'not_started'" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-                Decline Reason *
-              </label>
-              <select
-                v-model="advanceForm.notStartedReasonId"
-                required
-                class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[44px]"
-              >
-                <option :value="null" disabled>Select Reason</option>
-                <option v-for="dr in declineReasons" :key="dr.id" :value="dr.id">
-                  {{ dr.labelEn }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <!-- General Note -->
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Transition Note (Optional)
+              Discharge Date &amp; Time *
             </label>
             <input
-              v-model="advanceForm.note"
-              type="text"
-              placeholder="e.g. Patient accepted counseling terms"
-              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs min-h-[44px]"
+              v-model="dischargeForm.dischargeDate"
+              type="datetime-local"
+              required
+              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[44px]"
             />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
+              Discharge Summary &amp; Clinical Advice
+            </label>
+            <textarea
+              v-model="dischargeForm.dischargeSummary"
+              rows="4"
+              placeholder="Summary of hospital stay, procedures performed, condition at discharge, diet/rest advice, and follow-up instructions..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+            ></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
+              Internal Handover Note
+            </label>
+            <input
+              v-model="dischargeForm.note"
+              type="text"
+              placeholder="e.g. Patient stable, discharged with post-care instructions..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs min-h-[40px]"
+            />
+          </div>
+
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800 cursor-pointer">
+            <input
+              v-model="dischargeForm.generateSummary"
+              type="checkbox"
+              class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
+            />
+            <span class="text-xs font-semibold text-teal-900 dark:text-teal-200">
+              Generate &amp; open printable Discharge Summary after confirming discharge
+            </span>
+          </label>
+
+          <div v-if="dischargeError" class="text-xs text-rose-600 dark:text-rose-400 font-medium">
+            {{ dischargeError }}
           </div>
 
           <div class="flex items-center justify-end space-x-2 pt-3">
             <UButton
               type="button"
-              @click="showAdvanceModal = false"
+              @click="showDischargeModal = false"
               color="gray"
               variant="soft"
               class="min-h-[44px]"
@@ -482,11 +386,11 @@
             </UButton>
             <UButton
               type="submit"
-              :loading="submittingAdvance"
-              color="primary"
+              :loading="submittingDischarge"
+              color="rose"
               class="min-h-[44px]"
             >
-              Update Stage
+              Confirm Discharge
             </UButton>
           </div>
         </form>
@@ -502,6 +406,27 @@
       @close="showLogCall = false"
       @call-logged="handleCallLogged"
     />
+
+    <CasesRecordBpModal
+      v-model="showBpModal"
+      :case-id="clinicalCase?.id || null"
+      :patient-name="clinicalCase?.patient?.name"
+      default-context="inpatient_round"
+      @saved="fetchCases"
+    />
+
+    <CasesRecordDiagnosisModal
+      v-model="showDiagnosisModal"
+      :case-id="clinicalCase?.id || null"
+      :patient-name="clinicalCase?.patient?.name"
+      :initial-diagnosis="clinicalCase?.diagnosis"
+      @saved="fetchCases"
+    />
+
+    <CasesDischargeSummaryModal
+      v-model="showDischargeSummaryModal"
+      :case-id="dischargedCaseId"
+    />
   </div>
 </template>
 
@@ -510,6 +435,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
 import { formatDurationHuman } from '~/utils/time-format';
+import { classifyBloodPressure } from '~/utils/bp-helpers';
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -518,9 +444,30 @@ const config = useRuntimeConfig();
 const showLogCall = ref(false);
 const callCase = ref<any>(null);
 
+const showBpModal = ref(false);
+const showDiagnosisModal = ref(false);
+const clinicalCase = ref<any>(null);
+
 const canManageTasks = computed(() => authStore.hasPermission('task.manage'));
 const canLogCall = computed(() => authStore.hasPermission('interaction.create'));
 const canAdvanceStage = computed(() => authStore.hasPermission('case.edit'));
+const canEditDiagnosis = computed(() =>
+  ['doctor', 'owner', 'admin', 'center_head'].includes(authStore.user?.roleCode || '')
+);
+const canRecordBp = computed(() =>
+  ['doctor', 'owner', 'admin', 'center_head', 'admission_specialist', 'aftercare_executive', 'treatment_followup_executive'].includes(authStore.user?.roleCode || '') ||
+  authStore.hasPermission('case.edit')
+);
+
+function openBpModal(c: any) {
+  clinicalCase.value = c;
+  showBpModal.value = true;
+}
+
+function openDiagnosisModal(c: any) {
+  clinicalCase.value = c;
+  showDiagnosisModal.value = true;
+}
 
 function openLogCall(c: any) {
   callCase.value = c;
@@ -562,54 +509,27 @@ async function markTaskCancelled(taskId: number) {
 
 const report = ref<any>(null);
 const cases = ref<any[]>([]);
-const declineReasons = ref<any[]>([]);
 const loadingCases = ref(false);
-const selectedStage = ref('plan_given');
+const searchQuery = ref('');
 
 const page = ref(1);
 const pageSize = ref(20);
 const total = ref(0);
 const totalPages = ref(1);
 
-const showAdvanceModal = ref(false);
+const showDischargeModal = ref(false);
 const activeCase = ref<any>(null);
-const submittingAdvance = ref(false);
+const submittingDischarge = ref(false);
+const dischargeError = ref('');
+const showDischargeSummaryModal = ref(false);
+const dischargedCaseId = ref<number | null>(null);
 
-const advanceForm = ref({
-  stage: 'counseling_estimate',
-  expectedAdmissionDate: '',
-  notStartedReasonId: null as number | null,
+const dischargeForm = ref({
+  dischargeDate: '',
   note: '',
+  dischargeSummary: '',
+  generateSummary: true,
 });
-
-const pipelineTabs = [
-  { key: 'plan_given', label: 'Advised (New)' },
-  { key: 'counseling_estimate', label: 'In Counseling' },
-  { key: 'plan_accepted', label: 'Plan Accepted' },
-  { key: 'in_treatment', label: 'Admitted' },
-  { key: 'not_started', label: 'Declined' },
-];
-
-function getStageBadgeClass(stage: string) {
-  switch (stage) {
-    case 'plan_given':
-      return 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800';
-    case 'counseling_estimate':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
-    case 'plan_accepted':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
-    case 'in_treatment':
-      return 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300';
-    case 'not_started':
-      return 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300';
-    default:
-      return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300';
-  }
-}
-
-function formatStage(stage: string) {
-  return t(`cases.stages.${stage}`, stage);
-}
 
 async function fetchReport() {
   try {
@@ -627,11 +547,12 @@ async function fetchCases() {
   loadingCases.value = true;
   try {
     const params = new URLSearchParams();
-    params.append('team', 'admission');
+    params.append('careType', 'in_patient');
+    params.append('stage', 'in_treatment');
     params.append('page', page.value.toString());
     params.append('pageSize', pageSize.value.toString());
-    if (selectedStage.value) {
-      params.append('stage', selectedStage.value);
+    if (searchQuery.value.trim()) {
+      params.append('search', searchQuery.value.trim());
     }
 
     const res = await $fetch<{ cases: any[]; total?: number; totalPages?: number }>(
@@ -647,65 +568,64 @@ async function fetchCases() {
       totalPages.value = res.totalPages || Math.ceil(total.value / pageSize.value) || 1;
     }
   } catch (err) {
-    console.error('Failed to load admission cases:', err);
+    console.error('Failed to load admitted IPD cases:', err);
   } finally {
     loadingCases.value = false;
   }
 }
 
-async function fetchDeclineReasons() {
-  try {
-    const token = authStore.token || authStore.accessToken || (typeof window !== 'undefined' ? localStorage.getItem('hospital_crm_token') : null);
-    const res = await $fetch<any[]>(`${config.public.apiBase}/picklists/decline-reasons`, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-      credentials: 'include',
-    });
-    declineReasons.value = (Array.isArray(res) ? res : (res as any)?.data) || [];
-  } catch (err) {
-    console.error('Failed to load decline reasons:', err);
-  }
-}
-
-function openAdvanceModal(c: any) {
+function openDischargeModal(c: any) {
   activeCase.value = c;
-  advanceForm.value = {
-    stage: c.stage === 'plan_given' ? 'counseling_estimate' : (c.stage === 'counseling_estimate' ? 'plan_accepted' : 'in_treatment'),
-    expectedAdmissionDate: '',
-    notStartedReasonId: c.notStartedReasonId || null,
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  dischargeForm.value = {
+    dischargeDate: now.toISOString().slice(0, 16),
     note: '',
+    dischargeSummary: c.dischargeSummary || '',
+    generateSummary: true,
   };
-  showAdvanceModal.value = true;
+  dischargeError.value = '';
+  showDischargeModal.value = true;
 }
 
-async function submitAdvanceStage() {
+async function submitDischarge() {
   if (!activeCase.value) return;
-  submittingAdvance.value = true;
+  submittingDischarge.value = true;
+  dischargeError.value = '';
+  const targetCaseId = activeCase.value.id;
+  const shouldOpenSummary = dischargeForm.value.generateSummary;
   try {
-    const payload: any = {
-      stage: advanceForm.value.stage,
-      expectedAdmissionDate: advanceForm.value.expectedAdmissionDate ? new Date(advanceForm.value.expectedAdmissionDate).toISOString() : null,
-      notStartedReasonId: advanceForm.value.notStartedReasonId,
-      note: advanceForm.value.note || undefined,
-    };
+    const dtIso = dischargeForm.value.dischargeDate
+      ? new Date(dischargeForm.value.dischargeDate).toISOString()
+      : new Date().toISOString();
 
-    await $fetch(`${config.public.apiBase}/cases/${activeCase.value.id}/advance-stage`, {
+    await $fetch(`${config.public.apiBase}/cases/${targetCaseId}/treatment-completed`, {
       method: 'POST',
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
-      body: payload,
+      body: {
+        treatmentCompletedAt: dtIso,
+        dischargeDate: dtIso,
+        note: dischargeForm.value.note || 'Discharged from IPD.',
+        dischargeSummary: dischargeForm.value.dischargeSummary?.trim() || null,
+      },
     });
 
-    showAdvanceModal.value = false;
+    showDischargeModal.value = false;
     await Promise.all([fetchReport(), fetchCases()]);
+    if (shouldOpenSummary) {
+      dischargedCaseId.value = targetCaseId;
+      showDischargeSummaryModal.value = true;
+    }
   } catch (err: any) {
-    alert(err.data?.error?.message || 'Failed to advance case stage');
+    dischargeError.value = err?.data?.error?.message || 'Failed to discharge patient';
   } finally {
-    submittingAdvance.value = false;
+    submittingDischarge.value = false;
   }
 }
 
 async function loadAllData() {
-  await Promise.all([fetchReport(), fetchCases(), fetchDeclineReasons()]);
+  await Promise.all([fetchReport(), fetchCases()]);
 }
 
 onMounted(() => {

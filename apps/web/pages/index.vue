@@ -1,26 +1,27 @@
 <template>
   <div class="space-y-6">
     <!-- Hero / Welcome Header -->
-    <div class="bg-gradient-to-r from-teal-700 via-teal-800 to-emerald-900 rounded-2xl p-6 sm:p-8 text-white shadow-xl shadow-teal-900/10">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="bg-gradient-to-r from-teal-700 via-teal-800 to-emerald-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl shadow-teal-900/10 overflow-hidden">
+      <div class="flex items-center justify-between gap-3 sm:gap-4">
         <div>
-          <div class="flex items-center gap-3">
-            <span class="w-9 h-9 rounded-xl bg-teal-600/70 border border-teal-400/40 flex items-center justify-center text-teal-100 shadow-xs">
-              <UIcon name="i-heroicons-squares-plus" class="w-5 h-5" />
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-teal-600/70 border border-teal-400/40 flex items-center justify-center text-teal-100 shadow-xs flex-shrink-0">
+              <UIcon name="i-heroicons-squares-plus" class="w-4 h-4 sm:w-5 sm:h-5" />
             </span>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-white">
               {{ t('nav.my_work') }}
             </h1>
           </div>
-          <p class="mt-1 text-teal-100/90 text-sm leading-relaxed font-medium">
+          <p class="mt-1 text-teal-100/90 text-xs sm:text-sm leading-relaxed font-medium truncate max-w-full">
             {{ authStore.user?.name || 'Managing Director' }} &bull; {{ userRoleDisplay }} &bull; MAIN Campus
           </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <!-- Desktop Quick Create Button (Hidden on Mobile, replaced by FAB) -->
+        <div class="hidden sm:flex items-center gap-3">
           <button
             type="button"
-            class="px-4 py-2.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white font-semibold text-xs tracking-wider uppercase border border-teal-400/40 transition-all flex items-center gap-2 min-h-[44px] shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
+            class="px-4 py-2.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white font-semibold text-xs tracking-wider uppercase border border-teal-400/40 transition-all flex items-center gap-2 min-h-[44px] shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
             @click="isQuickCreateOpen = true"
           >
             <UIcon name="i-heroicons-plus" class="w-4 h-4 stroke-2" />
@@ -30,62 +31,76 @@
       </div>
 
       <!-- 1. Executive KPI Section: Only for Owner, Admins, Center Head, Managers -->
-      <div v-if="isExecutive" class="mt-6 pt-5 border-t border-teal-600/50 flex flex-col gap-4">
-        <div class="flex items-center justify-between flex-wrap gap-3">
-          <!-- View Switcher Tabs -->
-          <div class="inline-flex p-1 rounded-2xl bg-teal-950/50 border border-teal-500/30 text-xs shadow-inner">
-            <button
-              type="button"
-              @click="switchMetricTab('clinical')"
-              :class="[
-                'px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-2',
-                activeMetricTab === 'clinical'
-                  ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                  : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-              ]"
-            >
-              <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600" />
-              <span>Consultation Leads</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded-full font-mono" :class="activeMetricTab === 'clinical' ? 'bg-teal-100 text-teal-800' : 'bg-teal-900 text-teal-200'">{{ todayMetrics?.clinical?.newLeads ?? 0 }} Today</span>
-            </button>
+      <div v-if="isExecutive" class="mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-teal-600/50 flex flex-col gap-3.5 sm:gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+          <!-- View Switcher Tabs: Scrollable without overflow clipping on mobile, compact on small screens -->
+          <div class="w-full sm:w-auto overflow-x-auto scrollbar-none pb-1 sm:pb-0 -mx-1 px-1">
+            <div class="inline-flex min-w-max p-1 rounded-2xl bg-teal-950/50 border border-teal-500/30 text-xs shadow-inner">
+              <button
+                type="button"
+                @click="switchMetricTab('clinical')"
+                :class="[
+                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
+                  activeMetricTab === 'clinical'
+                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
+                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
+                ]"
+              >
+                <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600 flex-shrink-0" />
+                <span>Consultation<span class="hidden sm:inline"> Leads</span></span>
+                <span
+                  class="text-[10px] px-1.5 py-0.5 rounded-full font-mono flex-shrink-0"
+                  :class="activeMetricTab === 'clinical' ? 'bg-teal-100 text-teal-800' : 'bg-teal-900 text-teal-200'"
+                >
+                  {{ todayMetrics?.clinical?.newLeads ?? 0 }}<span class="hidden sm:inline"> Today</span>
+                </span>
+              </button>
 
-            <button
-              type="button"
-              @click="switchMetricTab('product')"
-              :class="[
-                'px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-2',
-                activeMetricTab === 'product'
-                  ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                  : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-              ]"
-            >
-              <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4 text-emerald-600" />
-              <span>Product Leads</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded-full font-mono" :class="activeMetricTab === 'product' ? 'bg-emerald-100 text-emerald-800' : 'bg-teal-900 text-teal-200'">{{ todayMetrics?.product?.newLeads ?? 0 }} Today</span>
-            </button>
+              <button
+                type="button"
+                @click="switchMetricTab('product')"
+                :class="[
+                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
+                  activeMetricTab === 'product'
+                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
+                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
+                ]"
+              >
+                <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <span>Product<span class="hidden sm:inline"> Leads</span></span>
+                <span
+                  class="text-[10px] px-1.5 py-0.5 rounded-full font-mono flex-shrink-0"
+                  :class="activeMetricTab === 'product' ? 'bg-emerald-100 text-emerald-800' : 'bg-teal-900 text-teal-200'"
+                >
+                  {{ todayMetrics?.product?.newLeads ?? 0 }}<span class="hidden sm:inline"> Today</span>
+                </span>
+              </button>
 
-            <button
-              type="button"
-              @click="switchMetricTab('all')"
-              :class="[
-                'px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-2',
-                activeMetricTab === 'all'
-                  ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                  : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-              ]"
-            >
-              <UIcon name="i-heroicons-squares-2x2" class="w-4 h-4 text-amber-500" />
-              <span>All Operations</span>
-            </button>
+              <button
+                type="button"
+                @click="switchMetricTab('all')"
+                :class="[
+                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
+                  activeMetricTab === 'all'
+                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
+                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
+                ]"
+              >
+                <UIcon name="i-heroicons-squares-2x2" class="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <span>All<span class="hidden sm:inline"> Operations</span></span>
+              </button>
+            </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <!-- Reports Action Link -->
+          <div class="flex items-center justify-between sm:justify-end gap-2 self-stretch sm:self-auto flex-shrink-0">
+            <span class="text-[11px] text-teal-200/80 sm:hidden">Detailed Analytics:</span>
             <NuxtLink
               to="/reports"
-              class="text-xs font-semibold text-teal-100 hover:text-white flex items-center gap-1.5 transition-all px-3 py-1.5 rounded-xl bg-teal-800/50 hover:bg-teal-700/60 border border-teal-500/30 shadow-xs"
+              class="text-xs font-semibold text-teal-100 hover:text-white flex items-center gap-1.5 transition-all px-3 py-1.5 rounded-xl bg-teal-800/50 hover:bg-teal-700/60 border border-teal-500/30 shadow-xs cursor-pointer"
             >
               <UIcon name="i-heroicons-chart-bar" class="w-3.5 h-3.5 text-teal-300" />
-              <span>Reports</span>
+              <span>Business Reports</span>
               <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
             </NuxtLink>
           </div>
@@ -101,69 +116,69 @@
             <span class="text-[11px] text-teal-200/80 font-medium hidden sm:inline">Click any card to filter tasks or view leads</span>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <!-- 1. New Leads -->
             <div
               @click="navigateTo('/leads?status=new')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view new consultation leads"
             >
-              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>🌟</span>
                   <span>New Leads</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-white tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-white tracking-tight">
                   {{ todayMetrics?.clinical?.newLeads ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-teal-200/80 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
-                <span>Hot Inquiries: {{ todayMetrics?.clinical?.newLeadsHot ?? 0 }}</span>
+              <span class="text-[10px] text-teal-200/80 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse flex-shrink-0"></span>
+                <span>Hot: {{ todayMetrics?.clinical?.newLeadsHot ?? 0 }}</span>
               </span>
             </div>
 
             <!-- 2. Follow-ups Done -->
             <div
               @click="navigateTo('/follow-ups')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view follow-ups"
             >
-              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>📞</span>
                   <span>Follow-ups Done</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl tracking-tight text-emerald-300">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl tracking-tight text-emerald-300">
                   {{ todayMetrics?.clinical?.followUpsDone ?? todayMetrics?.clinical?.followUpsCompleted ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] mt-2.5 flex items-center gap-1 font-normal text-teal-200/90">
-                <span class="w-1.5 h-1.5 rounded-full" :class="(todayMetrics?.clinical?.followUpsDue || todayMetrics?.clinical?.followUps || 0) > 0 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
-                <span>{{ todayMetrics?.clinical?.followUpsDue ?? todayMetrics?.clinical?.followUps ?? 0 }} remaining due</span>
+              <span class="text-[10px] mt-2 flex items-center gap-1 font-normal text-teal-200/90 flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="(todayMetrics?.clinical?.followUpsDue || todayMetrics?.clinical?.followUps || 0) > 0 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
+                <span>{{ todayMetrics?.clinical?.followUpsDue ?? todayMetrics?.clinical?.followUps ?? 0 }} due</span>
               </span>
             </div>
 
             <!-- 3. Appointments Got -->
             <div
               @click="navigateTo('/follow-ups')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view appointments and follow-ups"
             >
-              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>📅</span>
                   <span>Appointments Got</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-teal-100 tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-teal-100 tracking-tight">
                   {{ todayMetrics?.clinical?.appointmentsGot ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-teal-200/90 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-teal-300"></span>
+              <span class="text-[10px] text-teal-200/90 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-teal-300 flex-shrink-0"></span>
                 <span>Booked by team</span>
               </span>
             </div>
@@ -171,22 +186,22 @@
             <!-- 4. Visiting -->
             <div
               @click="navigateTo('/follow-ups')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view patients visiting clinic"
             >
-              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>🏥</span>
                   <span>Visiting</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-emerald-300 tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
                   {{ todayMetrics?.clinical?.visitingToday ?? todayMetrics?.clinical?.appointments ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-emerald-200/90 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>{{ todayMetrics?.clinical?.visitedToday ?? todayMetrics?.clinical?.confirmedVisits ?? 0 }} Visited • {{ Math.max(0, (todayMetrics?.clinical?.visitingToday ?? todayMetrics?.clinical?.appointments ?? 0) - (todayMetrics?.clinical?.visitedToday ?? todayMetrics?.clinical?.confirmedVisits ?? 0)) }} Pending</span>
+              <span class="text-[10px] text-emerald-200/90 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
+                <span>{{ todayMetrics?.clinical?.visitedToday ?? todayMetrics?.clinical?.confirmedVisits ?? 0 }} Visited &bull; {{ Math.max(0, (todayMetrics?.clinical?.visitingToday ?? todayMetrics?.clinical?.appointments ?? 0) - (todayMetrics?.clinical?.visitedToday ?? todayMetrics?.clinical?.confirmedVisits ?? 0)) }} Pending</span>
               </span>
             </div>
           </div>
@@ -201,92 +216,92 @@
             </span>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <!-- P1. New Product Leads -->
             <div
               @click="navigateTo('/leads?type=product')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view product leads"
             >
-              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>🛍️</span>
                   <span>New Inquiries</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-white tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-white tracking-tight">
                   {{ todayMetrics?.product?.newLeads ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-teal-200/80 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
-                <span>Product orders &amp; inquiries</span>
+              <span class="text-[10px] text-teal-200/80 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 flex-shrink-0"></span>
+                <span>Orders &amp; inquiries</span>
               </span>
             </div>
 
             <!-- P2. Product Follow-ups Done -->
             <div
               @click="navigateTo('/follow-ups?tab=product')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view product callbacks"
             >
-              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>🔄</span>
                   <span>Follow-ups Done</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-emerald-300 tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
                   {{ todayMetrics?.product?.followUpsDone ?? todayMetrics?.product?.followUpsCompleted ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-teal-200/90 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full" :class="(todayMetrics?.product?.followUpsDue || todayMetrics?.product?.followUps || 0) > 0 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
-                <span>{{ todayMetrics?.product?.followUpsDue ?? todayMetrics?.product?.followUps ?? 0 }} remaining due</span>
+              <span class="text-[10px] text-teal-200/90 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="(todayMetrics?.product?.followUpsDue || todayMetrics?.product?.followUps || 0) > 0 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
+                <span>{{ todayMetrics?.product?.followUpsDue ?? todayMetrics?.product?.followUps ?? 0 }} due</span>
               </span>
             </div>
 
             <!-- P3. Scheduled Inquiries -->
             <div
               @click="navigateTo('/follow-ups?tab=product')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-teal-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view scheduled product callbacks"
             >
-              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>📞</span>
                   <span>Scheduled Inquiries</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-teal-100 tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-teal-100 tracking-tight">
                   {{ todayMetrics?.product?.appointments ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-teal-200/90 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-teal-300"></span>
-                <span>Consultation &amp; order calls</span>
+              <span class="text-[10px] text-teal-200/90 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-teal-300 flex-shrink-0"></span>
+                <span>Calls scheduled</span>
               </span>
             </div>
 
             <!-- P4. Confirmed Orders -->
             <div
               @click="navigateTo('/orders')"
-              class="group relative cursor-pointer rounded-2xl p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
+              class="group relative cursor-pointer rounded-xl sm:rounded-2xl p-3 sm:p-4 bg-teal-900/40 hover:bg-teal-900/70 border border-teal-500/20 hover:border-emerald-400/50 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg flex flex-col justify-between"
               title="Click to view confirmed orders"
             >
-              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3.5 right-3.5" />
+              <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
-                <div class="flex items-center gap-1.5 text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
+                <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
                   <span>💰</span>
                   <span>Confirmed Orders</span>
                 </div>
-                <p class="mt-1.5 font-bold text-3xl text-emerald-300 tracking-tight">
+                <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
                   {{ todayMetrics?.product?.confirmed ?? 0 }}
                 </p>
               </div>
-              <span class="text-[10px] text-amber-200/90 mt-2.5 flex items-center gap-1 font-normal">
-                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                <span>₹{{ (todayMetrics?.product?.revenue || 0).toLocaleString() }} confirmed value</span>
+              <span class="text-[10px] text-amber-200/90 mt-2 flex items-center gap-1 font-normal flex-wrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
+                <span>₹{{ (todayMetrics?.product?.revenue || 0).toLocaleString() }} value</span>
               </span>
             </div>
           </div>
@@ -388,7 +403,7 @@
             class="px-4 py-2.5 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2 whitespace-nowrap"
           >
             <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-teal-700" />
-            <span>Open Doctor Desk</span>
+            <span>Open {{ t('nav.doctor_view') }}</span>
             <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
           </NuxtLink>
         </div>
@@ -413,7 +428,7 @@
             class="px-4 py-2.5 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2 whitespace-nowrap"
           >
             <UIcon name="i-heroicons-building-office-2" class="w-4 h-4 text-teal-700" />
-            <span>Open Admission Desk</span>
+            <span>Open {{ t('nav.admission_desk') }}</span>
             <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
           </NuxtLink>
         </div>
@@ -426,7 +441,7 @@
             🌿
           </div>
           <div>
-            <h2 class="text-base font-bold text-white">Patient Recovery &amp; Aftercare Hub</h2>
+            <h2 class="text-base font-bold text-white">Patient Recovery &amp; After Care Hub</h2>
             <p class="text-xs text-teal-100/80 mt-0.5">
               Execute post-treatment check-ins, record patient feedback, track kit dispatches, and trigger red-flag escalations.
             </p>
@@ -438,7 +453,7 @@
             class="px-4 py-2.5 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2 whitespace-nowrap"
           >
             <UIcon name="i-heroicons-heart" class="w-4 h-4 text-rose-600" />
-            <span>Open Aftercare Desk</span>
+            <span>Open {{ t('nav.aftercare_desk') }}</span>
             <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
           </NuxtLink>
         </div>
@@ -448,9 +463,9 @@
     <!-- Analytics Graphs Section: Daily Leads & Conversion Ratio (Only for Executives/Managers) -->
   <div v-if="isExecutive" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Graph 1: Daily Inquiries Trend (Last 14 Days) -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+      <div class="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <div class="flex flex-col xs:flex-row xs:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-2">
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>📈</span>
@@ -460,7 +475,7 @@
                 New patient lead volume across the last 14 days
               </p>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 self-start xs:self-auto">
               <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">
                 Avg: {{ dailyAverage }} leads/day
               </span>
@@ -595,7 +610,7 @@
       </div>
 
       <!-- Graph 2: Lead-to-Conversion Ratio & Pipeline Funnel -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+      <div class="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
         <div>
           <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-3">
             <div>
@@ -1528,6 +1543,19 @@
       @close="isMarkTestimonialOpen = false"
       @sent="onTestimonialSent"
     />
+
+    <!-- Mobile Floating Action Button (FAB) for Quick Lead Creation -->
+    <div class="fixed bottom-6 right-5 z-40 sm:hidden">
+      <button
+        type="button"
+        @click="isQuickCreateOpen = true"
+        class="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs shadow-2xl shadow-teal-950/40 border border-teal-300/30 active:scale-95 transition-all cursor-pointer"
+        aria-label="Quick Create Lead"
+      >
+        <UIcon name="i-heroicons-plus" class="w-5 h-5 stroke-[2.5]" />
+        <span class="tracking-wide uppercase text-[11px] font-bold">New Lead</span>
+      </button>
+    </div>
   </div>
 </template>
 
@@ -1570,7 +1598,10 @@ const userRoleCode = computed(() => {
 
 const isExecutive = computed(() => {
   const code = userRoleCode.value;
-  return ['owner', 'admin', 'super_admin', 'center_head', 'telecaller_manager', 'auditor'].includes(code);
+  return (
+    ['owner', 'admin', 'super_admin', 'center_head', 'telecaller_manager', 'auditor', 'report_viewer'].includes(code) ||
+    (authStore.hasPermission('report.view') && !authStore.hasPermission('task.view'))
+  );
 });
 
 const isDoctor = computed(() => userRoleCode.value === 'doctor');
@@ -1598,7 +1629,7 @@ const canViewProductDesk = computed(() => {
 const singleQueueTitle = computed(() => {
   if (isTelecaller.value) return 'My Calling Queue (Assigned Leads)';
   if (isAdmissionSpecialist.value) return 'Inpatient Admission Tasks';
-  if (isAftercareSpecialist.value) return 'Aftercare Follow-Up Tasks';
+  if (isAftercareSpecialist.value) return 'After Care Follow-Up Tasks';
   if (isProductStaff.value) return 'Product Orders & Inquiries Queue';
   return 'My Assigned Tasks';
 });
@@ -1896,43 +1927,57 @@ const loadWorkQueue = async () => {
   }
   isLoading.value = true;
   try {
-    const res = await fetch(
-      `${apiBase}/tasks?team=${activeTeam.value}&due=${activeTiming.value}&status=open&nextStepOnly=true`,
-      {
-        headers: { Authorization: `Bearer ${authStore.token}` },
+    const canViewTasks = authStore.hasPermission('task.view');
+    const canViewLeads = authStore.hasPermission('lead.view') || authStore.hasPermission('product_lead.view');
+
+    if (canViewTasks) {
+      const res = await fetch(
+        `${apiBase}/tasks?team=${activeTeam.value}&due=${activeTiming.value}&status=open&nextStepOnly=true`,
+        {
+          headers: { Authorization: `Bearer ${authStore.token}` },
+        }
+      );
+      if (res.ok) {
+        const result = await res.json();
+        tasks.value = result.data || [];
+      } else if (res.status === 401) {
+        isLoading.value = false;
+        authStore.logout();
+        return;
       }
-    );
-    if (res.ok) {
-      const result = await res.json();
-      const rawTasks = result.data || [];
-      tasks.value = rawTasks;
-    } else if (res.status === 401) {
-      isLoading.value = false;
-      authStore.logout();
-      return;
+    } else {
+      tasks.value = [];
     }
 
     // Load counts for tabs & workstation cards
     const leadType = (activeTeam.value === 'product' || isProductStaff.value) ? 'product' : 'treatment';
     const [odRes, tdRes, upRes, newLeadRes] = await Promise.all([
-      fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=overdue&status=open&nextStepOnly=true&pageSize=1`, {
-        headers: { Authorization: `Bearer ${authStore.token}` },
-      }),
-      fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=today&status=open&nextStepOnly=true&pageSize=1`, {
-        headers: { Authorization: `Bearer ${authStore.token}` },
-      }),
-      fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=upcoming&status=open&nextStepOnly=true&pageSize=1`, {
-        headers: { Authorization: `Bearer ${authStore.token}` },
-      }),
-      fetch(`${apiBase}/leads?status=new&leadType=${leadType}&pageSize=1`, {
-        headers: { Authorization: `Bearer ${authStore.token}` },
-      }),
+      canViewTasks
+        ? fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=overdue&status=open&nextStepOnly=true&pageSize=1`, {
+            headers: { Authorization: `Bearer ${authStore.token}` },
+          })
+        : Promise.resolve(null),
+      canViewTasks
+        ? fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=today&status=open&nextStepOnly=true&pageSize=1`, {
+            headers: { Authorization: `Bearer ${authStore.token}` },
+          })
+        : Promise.resolve(null),
+      canViewTasks
+        ? fetch(`${apiBase}/tasks?team=${activeTeam.value}&due=upcoming&status=open&nextStepOnly=true&pageSize=1`, {
+            headers: { Authorization: `Bearer ${authStore.token}` },
+          })
+        : Promise.resolve(null),
+      canViewLeads
+        ? fetch(`${apiBase}/leads?status=new&leadType=${leadType}&pageSize=1`, {
+            headers: { Authorization: `Bearer ${authStore.token}` },
+          })
+        : Promise.resolve(null),
     ]);
 
-    if (odRes.ok) overdueCount.value = (await odRes.json()).meta?.total || 0;
-    if (tdRes.ok) todayCount.value = (await tdRes.json()).meta?.total || 0;
-    if (upRes.ok) upcomingCount.value = (await upRes.json()).meta?.total || 0;
-    if (newLeadRes.ok) {
+    if (odRes && odRes.ok) overdueCount.value = (await odRes.json()).meta?.total || 0;
+    if (tdRes && tdRes.ok) todayCount.value = (await tdRes.json()).meta?.total || 0;
+    if (upRes && upRes.ok) upcomingCount.value = (await upRes.json()).meta?.total || 0;
+    if (newLeadRes && newLeadRes.ok) {
       const leadData = await newLeadRes.json();
       newInquiriesCount.value = leadData.pagination?.total ?? leadData.stats?.new ?? 0;
     }

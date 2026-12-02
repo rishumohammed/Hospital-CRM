@@ -17,18 +17,23 @@ import {
 const createOrderSchema = z.object({
   leadId: z.number().int().positive().optional(),
   customerId: z.number().int().positive().optional(),
-  recipientName: z.string().min(1, 'Recipient name is required'),
-  phoneNumber: z.string().min(8, 'Phone number is required'),
+  recipientName: z.string().optional().default(''),
+  phoneNumber: z.string().optional().default(''),
   secondaryPhone: z.string().optional(),
   shippingAddress: z.string().min(3, 'Shipping address is required'),
   city: z.string().optional(),
   state: z.string().optional(),
   pincode: z.string().optional(),
   customerNotes: z.string().optional(),
-  paymentMethod: z.enum(['cod', 'prepaid', 'upi']).default('cod'),
+  paymentMethod: z.enum(['cod', 'prepaid', 'upi', 'cash', 'card']).default('cod'),
   paymentStatus: z.enum(['pending', 'paid', 'cod_pending', 'failed']).default('pending'),
   shippingCharge: z.number().nonnegative().optional().default(0),
   discount: z.number().nonnegative().optional().default(0),
+  orderChannel: z.enum(['counter_otc', 'counter_rx', 'courier']).optional(),
+  instantDispense: z.boolean().optional(),
+  externalRxRef: z.string().max(255).optional(),
+  branchId: z.number().int().positive().optional(),
+  customerGstin: z.string().max(20).optional(),
   items: z.array(
     z.object({
       productId: z.number().int().positive(),
@@ -66,12 +71,12 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/orders',
     {
-      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW])],
+      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
       schema: { description: 'List orders with pagination, search, and status counters', tags: ['Orders & Fulfillment'] },
     },
     listHandler
   );
-  fastify.get('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW])] }, listHandler);
+  fastify.get('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, listHandler);
 
   // 2. Get Order Details
   const getDetailsHandler = async (request: any, reply: any) => {
@@ -82,7 +87,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/orders/:id',
     {
-      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW])],
+      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
       schema: {
         description: 'Get full details of an order including items and timeline',
         tags: ['Orders & Fulfillment'],
@@ -91,27 +96,33 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     },
     getDetailsHandler
   );
-  fastify.get('/admin/orders/:id', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW])] }, getDetailsHandler);
+  fastify.get('/admin/orders/:id', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, getDetailsHandler);
 
   // 3. Create Order
   const createHandler = async (request: any, reply: any) => {
     const body = createOrderSchema.parse(request.body);
-    const order = await createOrder(body, request.user!, request.ip, request.headers['user-agent'] as string);
-    return reply.status(201).send({
-      success: true,
-      message: `Order ${order.orderNumber} created successfully.`,
-      order,
-    });
+    try {
+      const order = await createOrder(body, request.user!, request.ip, request.headers['user-agent'] as string);
+      return reply.status(201).send({
+        success: true,
+        message: `Order ${order.orderNumber} created successfully.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(400).send({
+        error: { code: 'ORDER_CREATE_FAILED', message: err.message || 'Failed to create order' },
+      });
+    }
   };
   fastify.post(
     '/orders',
     {
-      preHandler: [requirePermission([Permissions.ORDER_CREATE, Permissions.PRODUCT_LEAD_EDIT])],
-      schema: { description: 'Create a new order (from lead or standalone for customer)', tags: ['Orders & Fulfillment'] },
+      preHandler: [requirePermission([Permissions.ORDER_CREATE, Permissions.PRODUCT_LEAD_EDIT, Permissions.PHARMACY_DISPENSE])],
+      schema: { description: 'Create a new order (from lead, OTC counter, or standalone for customer)', tags: ['Orders & Fulfillment'] },
     },
     createHandler
   );
-  fastify.post('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_CREATE, Permissions.PRODUCT_LEAD_EDIT])] }, createHandler);
+  fastify.post('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_CREATE, Permissions.PRODUCT_LEAD_EDIT, Permissions.PHARMACY_DISPENSE])] }, createHandler);
 
   // 4. Pack Order
   const packHandler = async (request: any, reply: any) => {
@@ -123,10 +134,10 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       order,
     });
   };
-  fastify.patch('/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, packHandler);
-  fastify.post('/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, packHandler);
-  fastify.patch('/admin/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, packHandler);
-  fastify.post('/admin/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, packHandler);
+  fastify.patch('/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, packHandler);
+  fastify.post('/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, packHandler);
+  fastify.patch('/admin/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, packHandler);
+  fastify.post('/admin/orders/:id/pack', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, packHandler);
 
   // 5. Dispatch Order
   const dispatchHandler = async (request: any, reply: any) => {
@@ -145,10 +156,10 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       order,
     });
   };
-  fastify.patch('/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, dispatchHandler);
-  fastify.post('/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, dispatchHandler);
-  fastify.patch('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, dispatchHandler);
-  fastify.post('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, dispatchHandler);
+  fastify.patch('/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
+  fastify.post('/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
+  fastify.patch('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
+  fastify.post('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
 
   // 6. Deliver Order (Triggers Refill Reminder Engine)
   const deliverHandler = async (request: any, reply: any) => {
@@ -160,10 +171,10 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       order,
     });
   };
-  fastify.patch('/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, deliverHandler);
-  fastify.post('/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, deliverHandler);
-  fastify.patch('/admin/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, deliverHandler);
-  fastify.post('/admin/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, deliverHandler);
+  fastify.patch('/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, deliverHandler);
+  fastify.post('/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, deliverHandler);
+  fastify.patch('/admin/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, deliverHandler);
+  fastify.post('/admin/orders/:id/deliver', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, deliverHandler);
 
   // 7. Mark Out of Stock
   const oosHandler = async (request: any, reply: any) => {
@@ -182,10 +193,10 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
       order,
     });
   };
-  fastify.patch('/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, oosHandler);
-  fastify.post('/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, oosHandler);
-  fastify.patch('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, oosHandler);
-  fastify.post('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT])] }, oosHandler);
+  fastify.patch('/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
+  fastify.post('/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
+  fastify.patch('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
+  fastify.post('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
 
   // 8. Cancel Order
   const cancelHandler = async (request: any, reply: any) => {

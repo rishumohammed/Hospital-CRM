@@ -3,19 +3,30 @@
     <!-- Top Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
+            Online Product Leads
+          </span>
+          <span class="text-xs text-slate-400">• Lead Orders &amp; Fulfillment</span>
+        </div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-          <span>Orders</span>
-          <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold">
+          <span>{{ t('nav.orders') }}</span>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold font-mono">
             {{ totalOrders }} Total
           </span>
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Process customer orders, packaging, courier dispatch, out-of-stock callbacks, and auto-refills
-        </p>
       </div>
 
       <!-- Actions Toolbar -->
       <div class="flex items-center flex-wrap gap-2.5">
+        <NuxtLink
+          to="/pharmacy"
+          class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
+        >
+          <UIcon name="i-heroicons-building-storefront" class="w-4 h-4 text-emerald-600" />
+          <span>{{ t('nav.pharmacy') }}</span>
+        </NuxtLink>
+
         <NuxtLink
           to="/customers"
           class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
@@ -24,14 +35,13 @@
           <span>Customers</span>
         </NuxtLink>
 
-        <button
-          type="button"
-          @click="openCreateOrderModal"
+        <NuxtLink
+          to="/orders/new"
           class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95"
         >
           <span class="text-base leading-none">+</span>
           <span>New Order</span>
-        </button>
+        </NuxtLink>
       </div>
     </div>
 
@@ -189,12 +199,12 @@
         <p class="text-xs text-slate-400 max-w-sm mx-auto">
           No product orders match the current status or search filter.
         </p>
-        <button
-          @click="openCreateOrderModal"
+        <NuxtLink
+          to="/orders/new"
           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition-colors"
         >
           <span>+ Create Order</span>
-        </button>
+        </NuxtLink>
       </div>
 
       <!-- Orders List -->
@@ -709,193 +719,6 @@
       </div>
     </div>
 
-    <!-- MODAL 5: CREATE NEW ORDER -->
-    <div v-if="showCreateOrderModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-      <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
-          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <span>📦 Create Product Order</span>
-          </h3>
-          <button @click="showCreateOrderModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
-        </div>
-
-        <div v-if="createOrderError" class="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs border border-rose-200">
-          {{ createOrderError }}
-        </div>
-
-        <div class="space-y-4">
-          <!-- Recipient & Contact -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Recipient Name <span class="text-rose-500">*</span>
-              </label>
-              <input
-                v-model="createOrderForm.recipientName"
-                type="text"
-                placeholder="Full Name"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Phone Number <span class="text-rose-500">*</span>
-              </label>
-              <input
-                v-model="createOrderForm.phoneNumber"
-                type="tel"
-                placeholder="10-digit mobile number"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-          </div>
-
-          <!-- Shipping Address -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Shipping Address <span class="text-rose-500">*</span>
-            </label>
-            <textarea
-              v-model="createOrderForm.shippingAddress"
-              rows="2"
-              placeholder="Door / Flat No, Building, Street, Landmark"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-            ></textarea>
-          </div>
-
-          <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">City</label>
-              <input
-                v-model="createOrderForm.city"
-                type="text"
-                placeholder="City"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">State</label>
-              <input
-                v-model="createOrderForm.state"
-                type="text"
-                placeholder="Kerala"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pincode</label>
-              <input
-                v-model="createOrderForm.pincode"
-                type="text"
-                placeholder="682001"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
-              />
-            </div>
-          </div>
-
-          <!-- Items Selection -->
-          <div class="space-y-2 border-t border-slate-100 dark:border-slate-700 pt-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Order Items</span>
-              <button
-                type="button"
-                @click="addOrderItemRow"
-                class="text-xs font-semibold text-teal-600 hover:text-teal-700 flex items-center gap-1"
-              >
-                + Add Another Product
-              </button>
-            </div>
-
-            <div
-              v-for="(row, idx) in createOrderForm.items"
-              :key="idx"
-              class="flex items-center gap-2 p-2 bg-slate-50 dark:bg-slate-900 rounded-xl"
-            >
-              <select
-                v-model="row.productId"
-                @change="onProductSelect(row)"
-                class="flex-1 min-h-[36px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-              >
-                <option :value="null">-- Select Product --</option>
-                <option v-for="p in catalogProducts" :key="p.id" :value="p.id">
-                  {{ p.name }} (₹{{ p.price }})
-                </option>
-              </select>
-
-              <div class="w-20">
-                <input
-                  v-model.number="row.quantity"
-                  type="number"
-                  min="1"
-                  placeholder="Qty"
-                  class="w-full min-h-[36px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-center font-bold"
-                />
-              </div>
-
-              <div class="w-24 text-right font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
-                ₹{{ ((row.unitPrice || 0) * (row.quantity || 1)).toFixed(2) }}
-              </div>
-
-              <button
-                v-if="createOrderForm.items.length > 1"
-                @click="removeOrderItemRow(idx)"
-                class="text-rose-500 hover:text-rose-700 p-1"
-                title="Remove Item"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <!-- Payment and Charges -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-100 dark:border-slate-700 pt-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
-              <select
-                v-model="createOrderForm.paymentMethod"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
-              >
-                <option value="cod">Cash on Delivery (COD)</option>
-                <option value="prepaid">Online / Prepaid</option>
-                <option value="upi">Direct UPI</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Shipping Fee (₹)</label>
-              <input
-                v-model.number="createOrderForm.shippingCharge"
-                type="number"
-                min="0"
-                class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
-              />
-            </div>
-            <div class="flex flex-col justify-end">
-              <span class="text-[11px] text-slate-400">Total Order Amount:</span>
-              <span class="text-lg font-bold text-teal-600">
-                ₹{{ computedOrderTotal.toFixed(2) }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button
-            @click="showCreateOrderModal = false"
-            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold"
-          >
-            Cancel
-          </button>
-          <button
-            @click="submitCreateOrder"
-            :disabled="actionLoading"
-            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 flex items-center gap-1"
-          >
-            <UIcon v-if="actionLoading" name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin" />
-            <span>Generate Order</span>
-          </button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -903,6 +726,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
@@ -912,7 +736,6 @@ const loading = ref(false);
 const actionLoading = ref(false);
 const orders = ref<any[]>([]);
 const courierPartners = ref<any[]>([]);
-const catalogProducts = ref<any[]>([]);
 const totalOrders = ref(0);
 const totalPages = ref(1);
 const currentPage = ref(1);
@@ -945,23 +768,6 @@ const outOfStockForm = ref({
   customerInformed: false,
 });
 
-const showCreateOrderModal = ref(false);
-const createOrderError = ref('');
-const createOrderForm = ref({
-  recipientName: '',
-  phoneNumber: '',
-  shippingAddress: '',
-  city: '',
-  state: 'Kerala',
-  pincode: '',
-  paymentMethod: 'cod',
-  shippingCharge: 0,
-  customerNotes: '',
-  items: [
-    { productId: null as number | null, quantity: 1, unitPrice: 0, refillDays: 30 }
-  ],
-});
-
 const getAuthHeaders = (): Record<string, string> => {
   const token = authStore.token || authStore.accessToken || (typeof window !== 'undefined' ? localStorage.getItem('hospital_crm_token') : null);
   const headers: Record<string, string> = {};
@@ -975,14 +781,6 @@ const previewTrackingUrl = computed(() => {
   const courier = courierPartners.value.find((c) => c.id === dispatchForm.value.courierPartnerId);
   if (!courier || !courier.trackingUrlTemplate) return '';
   return courier.trackingUrlTemplate.replace('{TRACKING_NUMBER}', encodeURIComponent(dispatchForm.value.trackingNumber.trim()));
-});
-
-// Computed total for new order modal
-const computedOrderTotal = computed(() => {
-  const subtotal = createOrderForm.value.items.reduce((sum, item) => {
-    return sum + (item.unitPrice || 0) * (item.quantity || 1);
-  }, 0);
-  return subtotal + (Number(createOrderForm.value.shippingCharge) || 0);
 });
 
 // Fetch Orders
@@ -1001,6 +799,7 @@ const fetchOrders = async () => {
     }
     params.append('page', String(currentPage.value));
     params.append('limit', '20');
+    params.append('channel', 'courier');
 
     const res = await $fetch<any>(`${apiBase}/orders?${params.toString()}`, {
       headers: getAuthHeaders(),
@@ -1018,7 +817,7 @@ const fetchOrders = async () => {
   }
 };
 
-// Fetch Couriers & Products for Modals
+// Fetch Couriers for Modals
 const fetchSupportData = async () => {
   try {
     const courierRes = await $fetch<any>(`${apiBase}/couriers`, {
@@ -1026,12 +825,6 @@ const fetchSupportData = async () => {
       credentials: 'include',
     });
     courierPartners.value = courierRes.couriers || (Array.isArray(courierRes) ? courierRes : []);
-
-    const productRes = await $fetch<any>(`${apiBase}/products?limit=100`, {
-      headers: getAuthHeaders(),
-      credentials: 'include',
-    });
-    catalogProducts.value = productRes.products || [];
   } catch (err) {
     console.error('Failed to load support data:', err);
   }
@@ -1177,102 +970,6 @@ const submitOutOfStockOrder = async () => {
     await fetchOrders();
   } catch (err: any) {
     alert(err.data?.error?.message || 'Failed to mark out of stock');
-  } finally {
-    actionLoading.value = false;
-  }
-};
-
-// Create Order Modal Handlers
-const openCreateOrderModal = () => {
-  createOrderError.value = '';
-  createOrderForm.value = {
-    recipientName: '',
-    phoneNumber: '',
-    shippingAddress: '',
-    city: '',
-    state: 'Kerala',
-    pincode: '',
-    paymentMethod: 'cod',
-    shippingCharge: 0,
-    customerNotes: '',
-    items: [
-      { productId: catalogProducts.value[0]?.id || null, quantity: 1, unitPrice: catalogProducts.value[0]?.price || 0, refillDays: 30 }
-    ],
-  };
-  showCreateOrderModal.value = true;
-};
-
-const addOrderItemRow = () => {
-  createOrderForm.value.items.push({
-    productId: catalogProducts.value[0]?.id || null,
-    quantity: 1,
-    unitPrice: catalogProducts.value[0]?.price || 0,
-    refillDays: 30,
-  });
-};
-
-const removeOrderItemRow = (idx: number) => {
-  if (createOrderForm.value.items.length > 1) {
-    createOrderForm.value.items.splice(idx, 1);
-  }
-};
-
-const onProductSelect = (row: any) => {
-  const prod = catalogProducts.value.find((p) => p.id === row.productId);
-  if (prod) {
-    row.unitPrice = Number(prod.price) || 0;
-    row.refillDays = prod.refillDays || 30;
-  }
-};
-
-const submitCreateOrder = async () => {
-  if (!createOrderForm.value.recipientName.trim()) {
-    createOrderError.value = 'Recipient name is required';
-    return;
-  }
-  if (!createOrderForm.value.phoneNumber.trim()) {
-    createOrderError.value = 'Phone number is required';
-    return;
-  }
-  if (!createOrderForm.value.shippingAddress.trim()) {
-    createOrderError.value = 'Shipping address is required';
-    return;
-  }
-  const validItems = createOrderForm.value.items.filter((i) => i.productId && i.quantity > 0);
-  if (validItems.length === 0) {
-    createOrderError.value = 'Please select at least one product';
-    return;
-  }
-
-  actionLoading.value = true;
-  createOrderError.value = '';
-
-  try {
-    await $fetch<any>(`${apiBase}/orders`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      credentials: 'include',
-      body: {
-        recipientName: createOrderForm.value.recipientName.trim(),
-        phoneNumber: createOrderForm.value.phoneNumber.trim(),
-        shippingAddress: createOrderForm.value.shippingAddress.trim(),
-        city: createOrderForm.value.city.trim() || undefined,
-        state: createOrderForm.value.state.trim() || undefined,
-        pincode: createOrderForm.value.pincode.trim() || undefined,
-        paymentMethod: createOrderForm.value.paymentMethod,
-        shippingCharge: Number(createOrderForm.value.shippingCharge) || 0,
-        items: validItems.map((i) => ({
-          productId: i.productId,
-          quantity: i.quantity,
-          unitPrice: Number(i.unitPrice),
-          refillDays: i.refillDays,
-        })),
-      },
-    });
-    showCreateOrderModal.value = false;
-    await fetchOrders();
-  } catch (err: any) {
-    createOrderError.value = err.data?.error?.message || 'Failed to create order';
   } finally {
     actionLoading.value = false;
   }

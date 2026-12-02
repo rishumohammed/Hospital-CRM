@@ -10,8 +10,26 @@
           <span>{{ t('cases.doctor_desk') }}</span>
         </h1>
         <p class="text-sm text-slate-500 dark:text-slate-400">
-          In-patient care, treatment courses, consultation outcomes, and patient monitoring
+          {{ t('desks.doctor_desc') }}
         </p>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <NuxtLink
+          to="/labs"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[40px]"
+        >
+          <UIcon name="i-heroicons-beaker" class="w-4 h-4 text-teal-600" />
+          <span>{{ t('nav.labs') }}</span>
+        </NuxtLink>
+
+        <NuxtLink
+          to="/pharmacy"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[40px]"
+        >
+          <UIcon name="i-heroicons-building-storefront" class="w-4 h-4 text-emerald-600" />
+          <span>{{ t('nav.pharmacy') }}</span>
+        </NuxtLink>
       </div>
     </div>
 
@@ -145,7 +163,7 @@
 
             <div>
               <h4 class="font-semibold text-slate-900 dark:text-slate-100 text-base">
-                <NuxtLink :to="`/cases/${esc.caseId}`" class="hover:text-teal-600 transition-colors">
+                <NuxtLink :to="`/cases/${esc.caseId}?from=doctor`" class="hover:text-teal-600 transition-colors">
                   {{ esc.case?.patient?.name }}
                 </NuxtLink>
               </h4>
@@ -247,7 +265,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <NuxtLink
-                :to="`/cases/${c.id}`"
+                :to="`/cases/${c.id}?from=doctor`"
                 class="font-semibold text-slate-900 dark:text-slate-100 hover:text-teal-600 transition-colors text-base"
               >
                 {{ c.patient?.name }}
@@ -276,12 +294,24 @@
               <span>•</span>
               <span>Dept: {{ c.department?.labelEn || 'Ayurveda' }}</span>
             </div>
+
+            <div v-if="c.diagnosis || (c.vitals && c.vitals.length > 0)" class="flex flex-wrap items-center gap-2 mt-2">
+              <span v-if="c.diagnosis" class="text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
+                Dx: {{ c.diagnosis }}
+              </span>
+              <span
+                v-if="c.vitals && c.vitals.length > 0"
+                :class="['text-xs px-2.5 py-0.5 rounded-lg font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
+              >
+                BP: {{ c.vitals[0].systolic }}/{{ c.vitals[0].diastolic }} mmHg
+              </span>
+            </div>
           </div>
         </div>
 
         <div class="flex items-center space-x-2 self-end md:self-center">
           <NuxtLink
-            :to="`/cases/${c.id}`"
+            :to="`/cases/${c.id}?from=doctor`"
             class="px-4 py-2 rounded-xl text-sm font-semibold bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 transition-colors flex items-center gap-1.5 min-h-[44px]"
           >
             <span>Record / Edit Outcome</span>
@@ -396,7 +426,7 @@
               Hot Callback Notification
             </p>
             <p class="mt-0.5">
-              Submitting this decision transitions the escalation to <strong>decided</strong> and creates an immediate high-priority hot callback task for the aftercare telecaller.
+              Submitting this decision transitions the escalation to <strong>decided</strong> and creates an immediate high-priority hot follow-up task for the After Care telecaller.
             </p>
           </div>
 
@@ -430,6 +460,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
 import { formatDurationHuman } from '~/utils/time-format';
+import { classifyBloodPressure } from '~/utils/bp-helpers';
 
 const { t } = useI18n();
 const authStore = useAuthStore();

@@ -75,7 +75,7 @@
                 Patient advised hospital stay for intensive in-patient care.
               </p>
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 self-start">
-                Routes to Admission Desk
+                Routes to IPD
               </span>
             </div>
 
@@ -99,7 +99,7 @@
                 Prescription & advice given. Completed visit, no hospital admission.
               </p>
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 self-start">
-                Routes to Aftercare Desk
+                Routes to After Care
               </span>
             </div>
 
@@ -123,7 +123,7 @@
                 Outpatient therapy course (Panchakarma, Physio, Hijama, etc.)
               </p>
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 self-start">
-                Routes to Treatment Desk
+                Routes to OPD
               </span>
             </div>
           </div>
@@ -134,7 +134,7 @@
         <div v-if="convertDecision === 'in_patient'" class="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-xs">
           <p class="text-[11px] text-rose-800 dark:text-rose-200 flex items-start gap-2">
             <span class="text-base">🛏️</span>
-            <span>Patient file will be routed to <strong>Admission Desk</strong> under stage <strong>Counseling & Estimate</strong> for bed allocation, counseling, and advance deposit.</span>
+            <span>Patient file will be routed to <strong>IPD</strong> under stage <strong>Counseling & Estimate</strong> for bed allocation, counseling, and advance deposit.</span>
           </p>
         </div>
 
@@ -142,7 +142,7 @@
         <div v-if="convertDecision === 'consultation_only'" class="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-900/40 text-xs">
           <p class="text-[11px] text-teal-800 dark:text-teal-200 flex items-start gap-2">
             <span class="text-base">🩺</span>
-            <span>Patient consultation is marked completed. Patient file is routed to <strong>Aftercare Desk</strong> for medicine adherence, post-consultation recovery, and check-in calls.</span>
+            <span>Patient consultation is marked completed. Patient file is routed to <strong>After Care</strong> for medicine adherence, post-consultation recovery, and check-in calls.</span>
           </p>
         </div>
 
@@ -150,7 +150,7 @@
         <div v-if="convertDecision === 'opd_course'" class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-xs">
           <p class="text-[11px] text-emerald-800 dark:text-emerald-200 flex items-start gap-2">
             <span class="text-base">🌿</span>
-            <span>Patient is advised periodic outpatient therapies. Patient file is routed to <strong>Treatment Desk</strong> for therapy coordination and day-care session management.</span>
+            <span>Patient is advised periodic outpatient therapies. Patient file is routed to <strong>OPD</strong> for therapy coordination and day-care session management.</span>
           </p>
         </div>
 

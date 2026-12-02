@@ -66,6 +66,17 @@
         </UButton>
 
         <UButton
+          v-if="caseData?.careType === 'in_patient' && (caseData?.dischargeDate || caseData?.stage === 'aftercare_follow_up' || caseData?.stage === 'completed')"
+          @click="showDischargeSummaryModal = true"
+          color="indigo"
+          variant="soft"
+          icon="i-heroicons-document-text"
+          class="min-h-[44px]"
+        >
+          Discharge Summary
+        </UButton>
+
+        <UButton
           v-if="canCloseCase"
           @click="openCloseModal"
           color="gray"
@@ -263,6 +274,471 @@
         </div>
       </div>
 
+      <!-- Clinical Assessment: Diagnosis & Blood Pressure (BP) -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center space-x-2">
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <UIcon name="i-heroicons-heart" class="w-5 h-5" />
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                Clinical Assessment: Diagnosis &amp; Blood Pressure (BP)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Track clinical diagnosis and blood pressure readings across consultations, IPD rounds, and periodic visits.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <UButton
+              v-if="canRecordBp"
+              @click="showBpModal = true"
+              color="teal"
+              variant="soft"
+              size="sm"
+              icon="i-heroicons-heart"
+            >
+              Record BP
+            </UButton>
+            <UButton
+              v-if="canEditDiagnosis"
+              @click="showDiagnosisModal = true"
+              color="indigo"
+              variant="soft"
+              size="sm"
+              icon="i-heroicons-document-text"
+            >
+              {{ caseData.diagnosis ? 'Update Diagnosis' : 'Record Diagnosis' }}
+            </UButton>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Diagnosis Panel -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Primary Diagnosis</span>
+              <button
+                v-if="caseData.diagnoses && caseData.diagnoses.length > 0"
+                type="button"
+                @click="showDiagnosisHistory = !showDiagnosisHistory"
+                class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                {{ showDiagnosisHistory ? 'Hide History' : `History (${caseData.diagnoses.length})` }}
+              </button>
+            </div>
+
+            <div v-if="caseData.diagnosis">
+              <p class="text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-pre-line">
+                {{ caseData.diagnosis }}
+              </p>
+              <p v-if="caseData.diagnosisUpdatedAt" class="text-[11px] text-slate-400 mt-1.5">
+                Updated {{ new Date(caseData.diagnosisUpdatedAt).toLocaleString() }}
+                <span v-if="caseData.diagnosisUpdatedBy"> by {{ caseData.diagnosisUpdatedBy.name }}</span>
+              </p>
+            </div>
+            <p v-else class="text-xs text-slate-400 italic">
+              No diagnosis recorded yet.
+            </p>
+
+            <!-- Diagnosis History -->
+            <div v-if="showDiagnosisHistory && caseData.diagnoses?.length" class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2 max-h-48 overflow-y-auto">
+              <div
+                v-for="d in caseData.diagnoses"
+                :key="d.id"
+                class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 text-xs space-y-1"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px]">
+                    {{ formatDiagnosisType(d.diagnosisType) }}
+                  </span>
+                  <span class="text-[11px] text-slate-400">{{ new Date(d.recordedAt).toLocaleString() }}</span>
+                </div>
+                <p class="font-medium text-slate-800 dark:text-slate-200">{{ d.diagnosis }}</p>
+                <p v-if="d.clinicalNotes" class="text-slate-500">{{ d.clinicalNotes }}</p>
+                <p v-if="d.recordedBy" class="text-[11px] text-slate-400">Recorded by {{ d.recordedBy.name }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Blood Pressure (BP) Panel -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Latest Blood Pressure</span>
+              <span
+                v-if="latestVital"
+                :class="['text-[11px] font-semibold px-2.5 py-0.5 rounded-full', classifyBloodPressure(latestVital.systolic, latestVital.diastolic).badgeClass]"
+              >
+                {{ classifyBloodPressure(latestVital.systolic, latestVital.diastolic).label }}
+              </span>
+            </div>
+
+            <div v-if="latestVital" class="flex flex-wrap items-baseline gap-3">
+              <span class="text-2xl font-mono font-bold text-slate-900 dark:text-slate-100">
+                {{ latestVital.systolic }}/{{ latestVital.diastolic }} <span class="text-xs font-normal text-slate-500">mmHg</span>
+              </span>
+              <span v-if="latestVital.pulse" class="text-xs font-mono font-semibold text-slate-600 dark:text-slate-300">
+                Pulse: {{ latestVital.pulse }} bpm
+              </span>
+              <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {{ formatVitalContext(latestVital.context) }}
+              </span>
+            </div>
+            <p v-else class="text-xs text-slate-400 italic">
+              No blood pressure readings recorded yet.
+            </p>
+
+            <!-- BP History List -->
+            <div v-if="caseData.vitals && caseData.vitals.length > 0" class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-1.5 max-h-48 overflow-y-auto">
+              <div
+                v-for="v in caseData.vitals"
+                :key="v.id"
+                class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 text-xs"
+              >
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {{ v.systolic }}/{{ v.diastolic }}
+                  </span>
+                  <span v-if="v.pulse" class="text-[11px] font-mono text-slate-500">({{ v.pulse }} bpm)</span>
+                  <span :class="['text-[10px] font-semibold px-1.5 py-0.5 rounded-full', classifyBloodPressure(v.systolic, v.diastolic).badgeClass]">
+                    {{ classifyBloodPressure(v.systolic, v.diastolic).label }}
+                  </span>
+                  <span class="text-[11px] text-slate-500">{{ formatVitalContext(v.context) }}</span>
+                </div>
+                <div class="text-right text-[11px] text-slate-400 shrink-0">
+                  <div>{{ new Date(v.recordedAt).toLocaleString() }}</div>
+                  <div v-if="v.recordedBy">{{ v.recordedBy.name }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clinical Module 1: OPD Therapy Course & Daily Attendance Tracker -->
+      <div v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <UIcon name="i-heroicons-sparkles" class="w-6 h-6" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span>OPD Therapy Course Tracker</span>
+                <span v-if="activeSchedule" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                  {{ activeSchedule.status === 'completed' ? 'Completed' : 'In Progress' }}
+                </span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Track daily session punch-in, performing therapist attribution, and patient comfort ratings.
+              </p>
+            </div>
+          </div>
+
+          <div v-if="activeSchedule" class="flex items-center gap-4 text-xs font-semibold">
+            <div class="text-right">
+              <span class="text-slate-500">Progress: </span>
+              <span class="text-teal-700 dark:text-teal-300 font-bold font-mono">{{ attendedVisitsCount }} / {{ totalVisitsCount }} Sessions</span>
+              <span class="ml-1 text-slate-400">({{ progressPercentage }}%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div v-if="activeSchedule" class="w-full bg-slate-100 dark:bg-slate-700/60 h-2.5 rounded-full overflow-hidden mb-6">
+          <div
+            class="bg-gradient-to-r from-teal-500 to-emerald-500 h-full rounded-full transition-all duration-500"
+            :style="{ width: `${progressPercentage}%` }"
+          ></div>
+        </div>
+
+        <!-- Active Schedule Visits Grid -->
+        <div v-if="activeSchedule && activeSchedule.visits?.length > 0" class="space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div
+              v-for="v in activeSchedule.visits"
+              :key="v.id"
+              :class="[
+                'p-4 rounded-2xl border transition-all',
+                v.status === 'attended'
+                  ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/40'
+                  : v.status === 'missed'
+                  ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-800/40'
+                  : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-300'
+              ]"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                  Session #{{ v.sessionNumber }}
+                </span>
+                <span
+                  :class="[
+                    'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                    v.status === 'attended'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      : v.status === 'missed'
+                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                      : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                  ]"
+                >
+                  {{ v.status }}
+                </span>
+              </div>
+
+              <div class="text-xs text-slate-600 dark:text-slate-300 font-medium mb-2 flex items-center gap-1.5">
+                <UIcon name="i-heroicons-calendar" class="w-3.5 h-3.5 text-slate-400" />
+                <span>{{ formatVisitDate(v.scheduledDate) }}</span>
+              </div>
+
+              <!-- Attended Details -->
+              <div v-if="v.status === 'attended'" class="text-xs space-y-1 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40">
+                <div class="flex items-center justify-between text-slate-700 dark:text-slate-200 font-semibold">
+                  <span class="flex items-center gap-1 truncate">
+                    <UIcon name="i-heroicons-user" class="w-3 h-3 text-emerald-600" />
+                    {{ v.therapist?.name || 'Therapist' }}
+                  </span>
+                  <span v-if="v.therapistRating" class="text-amber-500 font-bold flex items-center gap-0.5">
+                    {{ v.therapistRating }}
+                    <UIcon name="i-heroicons-star" class="w-3.5 h-3.5 fill-current" />
+                  </span>
+                </div>
+                <p v-if="v.note" class="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                  "{{ v.note }}"
+                </p>
+              </div>
+
+              <!-- Missed Details -->
+              <div v-else-if="v.status === 'missed'" class="text-xs space-y-1 pt-2 border-t border-rose-200/60 dark:border-rose-800/40">
+                <p class="text-rose-700 dark:text-rose-400 font-medium">
+                  Reason: {{ v.missedReason?.reason || 'Missed' }}
+                </p>
+                <p v-if="v.note" class="text-[11px] text-slate-500 italic">
+                  "{{ v.note }}"
+                </p>
+              </div>
+
+              <!-- Scheduled Actions -->
+              <div v-else class="pt-3 border-t border-slate-200/60 dark:border-slate-800 flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="openAttendanceModal(v)"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition-all"
+                >
+                  <UIcon name="i-heroicons-check" class="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Punch In</span>
+                </button>
+                <button
+                  type="button"
+                  @click="openMissedModal(v)"
+                  class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-xs font-semibold transition-all"
+                  title="Mark as missed"
+                >
+                  Missed
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="text-center py-6 text-slate-400 text-sm">
+          Therapy course advised. Schedule will be populated once visit dates are finalized by the desk.
+        </div>
+      </div>
+
+      <!-- Clinical Module 2: Medical Labs & Diagnostic Scans Register -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <UIcon name="i-heroicons-beaker" class="w-6 h-6" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span>Medical Labs & Diagnostic Scans</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                  {{ caseData.labInvestigations?.length || 0 }} Ordered
+                </span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Blood investigations, biochemistry panels, and diagnostic radiology scans.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span v-if="totalLabBilling > 0" class="text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-xl font-mono">
+              Total: ₹{{ totalLabBilling.toLocaleString('en-IN') }}
+            </span>
+            <UButton
+              @click="openLabOrderModal"
+              color="indigo"
+              variant="solid"
+              icon="i-heroicons-plus"
+              class="min-h-[40px] text-xs font-bold"
+            >
+              Order Investigation
+            </UButton>
+          </div>
+        </div>
+
+        <div v-if="!caseData.labInvestigations || caseData.labInvestigations.length === 0" class="text-center py-8 text-slate-400 text-sm border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl">
+          <UIcon name="i-heroicons-beaker" class="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <p>No lab investigations or diagnostic scans ordered yet.</p>
+          <button
+            type="button"
+            @click="openLabOrderModal"
+            class="mt-2 text-xs text-indigo-600 font-semibold hover:underline"
+          >
+            + Order first test
+          </button>
+        </div>
+
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-semibold">
+                <th class="py-3 px-3">Test & Category</th>
+                <th class="py-3 px-3">Provider</th>
+                <th class="py-3 px-3">Charges (₹)</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3">Report / Review</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr v-for="lab in caseData.labInvestigations" :key="lab.id" class="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
+                <td class="py-3 px-3">
+                  <div class="font-bold text-slate-800 dark:text-slate-100">{{ lab.testName }}</div>
+                  <div class="text-[11px] text-slate-500 capitalize">{{ (lab.category || 'other').replace('_', ' ') }}</div>
+                </td>
+                <td class="py-3 px-3">
+                  <span class="px-2 py-0.5 rounded-md font-semibold text-[11px] bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                    {{ lab.provider === 'in_house' ? 'In-House Lab' : 'Referral Partner' }}
+                  </span>
+                </td>
+                <td class="py-3 px-3 font-mono font-bold text-slate-700 dark:text-slate-200">
+                  ₹{{ Number(lab.billingAmount || 0).toLocaleString('en-IN') }}
+                  <span :class="['ml-1 text-[10px] px-1.5 py-0.5 rounded font-sans uppercase font-bold', lab.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800']">
+                    {{ lab.paymentStatus }}
+                  </span>
+                </td>
+                <td class="py-3 px-3">
+                  <span
+                    :class="[
+                      'px-2 py-0.5 rounded-full text-[11px] font-bold capitalize',
+                      lab.status === 'reviewed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                      lab.status === 'report_uploaded' ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' :
+                      lab.status === 'sample_collected' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
+                      'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    ]"
+                  >
+                    {{ (lab.status || 'ordered').replace('_', ' ') }}
+                  </span>
+                </td>
+                <td class="py-3 px-3 max-w-[200px]">
+                  <div v-if="lab.reportUrl" class="flex items-center gap-1.5 text-indigo-600 font-semibold hover:underline">
+                    <UIcon name="i-heroicons-document-arrow-down" class="w-4 h-4" />
+                    <a :href="lab.reportUrl" target="_blank" class="truncate">{{ lab.reportFileName || 'Download Report' }}</a>
+                  </div>
+                  <div v-if="lab.doctorReview" class="text-[11px] text-slate-600 dark:text-slate-300 italic truncate" :title="lab.doctorReview">
+                    Dr: {{ lab.doctorReview }}
+                  </div>
+                  <span v-if="!lab.reportUrl && !lab.doctorReview" class="text-slate-400">—</span>
+                </td>
+                <td class="py-3 px-3 text-right">
+                  <button
+                    type="button"
+                    @click="openLabUpdateModal(lab)"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors"
+                  >
+                    Update / Review
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Clinical Module 3: Prescriptions & Pharmacy Dispensation Desk -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <UIcon name="i-heroicons-building-storefront" class="w-6 h-6" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <span>Prescriptions & Pharmacy Dispensation</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  {{ casePrescriptions.length }} Orders
+                </span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                1-click prescription handoff into hospital counter dispensary for stock deduction and billing.
+              </p>
+            </div>
+          </div>
+
+          <UButton
+            @click="openPrescriptionModal"
+            color="emerald"
+            variant="solid"
+            icon="i-heroicons-plus"
+            class="min-h-[40px] text-xs font-bold"
+          >
+            Dispense at Pharmacy
+          </UButton>
+        </div>
+
+        <div v-if="casePrescriptions.length === 0" class="text-center py-8 text-slate-400 text-sm border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl">
+          <UIcon name="i-heroicons-building-storefront" class="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <p>No medicines prescribed or dispensed for this case yet.</p>
+          <button
+            type="button"
+            @click="openPrescriptionModal"
+            class="mt-2 text-xs text-emerald-600 font-semibold hover:underline"
+          >
+            + Dispense prescription
+          </button>
+        </div>
+
+        <div v-else class="space-y-4">
+          <div
+            v-for="ord in casePrescriptions"
+            :key="ord.id"
+            class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60"
+          >
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-200/60 dark:border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-sm text-slate-900 dark:text-slate-100">#{{ ord.orderNumber }}</span>
+                <span :class="['text-[11px] font-bold px-2 py-0.5 rounded-full', ord.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800']">
+                  {{ ord.status === 'completed' ? 'Dispensed' : 'Dispensary Queue' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span class="text-slate-500">{{ new Date(ord.createdAt).toLocaleDateString('en-GB') }}</span>
+                <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">₹{{ Number(ord.totalAmount).toLocaleString('en-IN') }}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 font-semibold uppercase">{{ ord.paymentMethod }} ({{ ord.paymentStatus }})</span>
+              </div>
+            </div>
+
+            <!-- Items -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+              <div v-for="item in ord.items" :key="item.id" class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div class="font-bold text-slate-800 dark:text-slate-100">{{ item.product?.name || 'Medicine' }}</div>
+                <div class="flex items-center justify-between text-slate-500 mt-1">
+                  <span>Qty: {{ item.quantity }}</span>
+                  <span class="font-mono font-semibold">₹{{ Number(item.totalPrice).toLocaleString('en-IN') }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Main Columns: Activity Timeline & Tasks -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Open Tasks Column -->
@@ -422,11 +898,75 @@
           >
             <p class="font-semibold flex items-center gap-1.5">
               <UIcon name="i-heroicons-information-circle" class="w-4 h-4" />
-              Admission Desk Cadence Trigger
+              IPD Cadence Trigger
             </p>
             <p>
-              Saving as <strong>In-Patient Admission</strong> will set <code>advised_admission = true</code>, move stage to <strong>Plan Given</strong>, route to Admission Desk, and schedule the first follow-up task within <strong>24 hours</strong>.
+              Saving as <strong>In-Patient Admission</strong> will set <code>advised_admission = true</code>, move stage to <strong>Plan Given</strong>, route to IPD, and schedule the first follow-up task within <strong>24 hours</strong>.
             </p>
+          </div>
+
+          <!-- Diagnosis -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
+              <input
+                v-model="outcomeForm.diagnosis"
+                type="text"
+                maxlength="2000"
+                placeholder="Primary diagnosis..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Type</label>
+              <select
+                v-model="outcomeForm.diagnosisType"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+              >
+                <option value="provisional">Provisional</option>
+                <option value="working">Working</option>
+                <option value="final">Final</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Blood Pressure (BP) -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase text-slate-500">Blood Pressure (BP) — Optional</span>
+              <span
+                v-if="outcomeBpPreview"
+                :class="['text-[11px] font-semibold px-2 py-0.5 rounded-full', outcomeBpPreview.badgeClass]"
+              >
+                {{ outcomeBpPreview.label }}
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <input
+                v-model.number="outcomeForm.systolic"
+                type="number"
+                min="40"
+                max="300"
+                placeholder="Systolic (120)"
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
+              />
+              <input
+                v-model.number="outcomeForm.diastolic"
+                type="number"
+                min="20"
+                max="200"
+                placeholder="Diastolic (80)"
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
+              />
+              <input
+                v-model.number="outcomeForm.pulse"
+                type="number"
+                min="20"
+                max="250"
+                placeholder="Pulse (72)"
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
+              />
+            </div>
           </div>
 
           <!-- Clinical / Plan Notes -->
@@ -580,13 +1120,13 @@
           <div class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-900/60 text-xs text-teal-900 dark:text-teal-200 space-y-1">
             <p class="font-semibold flex items-center gap-1.5">
               <UIcon name="i-heroicons-information-circle" class="w-4 h-4 text-teal-600" />
-              Aftercare Desk Routing & Follow-up Cadence
+              After Care Routing & Follow-up Cadence
             </p>
             <p v-if="caseData?.careType === 'in_patient'">
-              Marking treatment completed for In-Patient care requires a <strong>Discharge Date</strong>. The case will automatically transition to <strong>Aftercare Follow-Up</strong>, round-robin assign to an aftercare executive, and schedule cadence calls on <strong>Day 2, Day 7, Day 30, and Day 90</strong> post-discharge.
+              Marking treatment completed for In-Patient care requires a <strong>Discharge Date</strong>. The case will automatically transition to <strong>After Care Follow-up</strong>, round-robin assign to an After Care executive, and schedule cadence calls on <strong>Day 2, Day 7, Day 30, and Day 90</strong> post-discharge.
             </p>
             <p v-else>
-              Marking treatment completed will transition this case to <strong>Aftercare Follow-Up</strong>, round-robin assign to an aftercare executive, and schedule OPD cadence calls on <strong>Day 7, Day 30, and Day 90</strong>.
+              Marking treatment completed will transition this case to <strong>After Care Follow-up</strong>, round-robin assign to an After Care executive, and schedule OPD cadence calls on <strong>Day 7, Day 30, and Day 90</strong>.
             </p>
           </div>
 
@@ -625,6 +1165,20 @@
               class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-teal-500"
             ></textarea>
           </div>
+
+          <label
+            v-if="caseData?.careType === 'in_patient'"
+            class="flex items-center gap-2.5 p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800 cursor-pointer"
+          >
+            <input
+              v-model="treatmentForm.generateSummary"
+              type="checkbox"
+              class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
+            />
+            <span class="text-xs font-semibold text-teal-900 dark:text-teal-200">
+              Generate &amp; open printable Discharge Summary after confirming
+            </span>
+          </label>
 
           <div class="flex items-center justify-end space-x-2 pt-2">
             <UButton
@@ -1015,7 +1569,426 @@
               color="emerald"
               class="min-h-[44px]"
             >
-              Save Aftercare Interaction
+              Save After Care Interaction
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- 1. Punch In Attendance Modal -->
+    <UModal v-model="showAttendanceModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Punch In Session Attendance
+            </h3>
+            <p class="text-xs text-slate-500">
+              Session #{{ selectedVisit?.sessionNumber }} • {{ selectedVisit ? formatVisitDate(selectedVisit.scheduledDate) : '' }}
+            </p>
+          </div>
+          <button @click="showAttendanceModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitAttendance" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Performing Therapist *
+            </label>
+            <select
+              v-model="attendanceForm.therapistId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="" disabled>Select therapist</option>
+              <option v-for="staff in staffList" :key="staff.id" :value="staff.id">
+                {{ staff.name }} ({{ staff.role?.name || staff.role?.code || 'Staff' }})
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Patient Comfort & Treatment Rating *
+            </label>
+            <div class="flex items-center gap-2">
+              <button
+                v-for="star in 5"
+                :key="star"
+                type="button"
+                @click="attendanceForm.therapistRating = star"
+                class="p-2 rounded-xl transition-all"
+                :class="star <= attendanceForm.therapistRating ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-500' : 'bg-slate-100 dark:bg-slate-700 text-slate-400'"
+              >
+                <UIcon name="i-heroicons-star" class="w-6 h-6 fill-current" />
+              </button>
+              <span class="text-xs font-bold font-mono text-slate-700 dark:text-slate-300 ml-2">
+                {{ attendanceForm.therapistRating }} / 5 Stars
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Clinical Session Notes
+            </label>
+            <textarea
+              v-model="attendanceForm.note"
+              rows="3"
+              placeholder="e.g. Abhyangam completed smoothly. Patient reports relief in lower back pain."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <UButton type="button" @click="showAttendanceModal = false" color="gray" variant="soft" class="text-xs">
+              Cancel
+            </UButton>
+            <UButton type="submit" :loading="submittingAttendance" color="emerald" class="text-xs font-bold">
+              Confirm Punch In
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- 2. Mark Session Missed Modal -->
+    <UModal v-model="showMissedModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-rose-700 dark:text-rose-400">
+              Mark Session Missed
+            </h3>
+            <p class="text-xs text-slate-500">
+              Session #{{ selectedVisit?.sessionNumber }} • {{ selectedVisit ? formatVisitDate(selectedVisit.scheduledDate) : '' }}
+            </p>
+          </div>
+          <button @click="showMissedModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitMissed" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Missed Reason *
+            </label>
+            <select
+              v-model="missedForm.missedReasonId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-rose-500"
+            >
+              <option value="" disabled>Select reason</option>
+              <option v-for="reason in missedReasons" :key="reason.id" :value="reason.id">
+                {{ reason.reason }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Staff Note
+            </label>
+            <textarea
+              v-model="missedForm.note"
+              rows="3"
+              placeholder="e.g. Patient called and reported urgent outstation travel. Rescheduled next visit."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-rose-500"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <UButton type="button" @click="showMissedModal = false" color="gray" variant="soft" class="text-xs">
+              Cancel
+            </UButton>
+            <UButton type="submit" :loading="submittingMissed" color="rose" class="text-xs font-bold">
+              Mark as Missed
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- 3. Order Lab Investigation Modal -->
+    <UModal v-model="showLabOrderModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <UIcon name="i-heroicons-beaker" class="w-5 h-5 text-indigo-600" />
+            <span>Order Lab Investigation</span>
+          </h3>
+          <button @click="showLabOrderModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitLabOrder" class="space-y-4">
+          <!-- Quick test selection chips -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+              Quick Test Presets
+            </label>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="preset in ['Complete Blood Count (CBC)', 'Liver Function Test (LFT)', 'Kidney Function Test (KFT)', 'HbA1c & Fasting Glucose', 'Lipid Profile', 'X-Ray Lumbar Spine AP/LAT', 'Ultrasound Whole Abdomen', 'MRI Cervical Spine']"
+                :key="preset"
+                type="button"
+                @click="labOrderForm.testName = preset"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors"
+              >
+                + {{ preset }}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Test / Scan Name *
+            </label>
+            <input
+              v-model="labOrderForm.testName"
+              type="text"
+              required
+              placeholder="e.g. Complete Blood Count (CBC) or X-Ray Spine"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Category *
+              </label>
+              <select
+                v-model="labOrderForm.category"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+              >
+                <option value="blood_test">Blood Investigation</option>
+                <option value="radiology_scan">Radiology / X-Ray / Scan</option>
+                <option value="biochemistry">Biochemistry</option>
+                <option value="pathology">Pathology</option>
+                <option value="other">Other Diagnostic</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Diagnostic Provider *
+              </label>
+              <select
+                v-model="labOrderForm.provider"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+              >
+                <option value="in_house">In-House Hospital Lab</option>
+                <option value="referral_partner">Referral Diagnostic Partner</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Billing Amount (₹ INR) *
+              </label>
+              <input
+                v-model.number="labOrderForm.billingAmount"
+                type="number"
+                min="0"
+                step="50"
+                required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-mono font-bold"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Payment Status
+              </label>
+              <select
+                v-model="labOrderForm.paymentStatus"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+              >
+                <option value="pending">Pending (Pay at Labs)</option>
+                <option value="paid">Paid & Settled</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Clinical Indication / Doctor Notes
+            </label>
+            <textarea
+              v-model="labOrderForm.clinicalNotes"
+              rows="2"
+              placeholder="e.g. Check for inflammatory markers and ESR prior to Kizhi therapy"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <UButton type="button" @click="showLabOrderModal = false" color="gray" variant="soft" class="text-xs">
+              Cancel
+            </UButton>
+            <UButton type="submit" :loading="submittingLabOrder" color="indigo" class="text-xs font-bold">
+              Place Lab Order
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- 4. Update Lab Investigation & Doctor Review Modal -->
+    <UModal v-model="showLabUpdateModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Update Investigation & Review
+            </h3>
+            <p class="text-xs text-slate-500">
+              {{ selectedLab?.testName }}
+            </p>
+          </div>
+          <button @click="showLabUpdateModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitLabUpdate" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Investigation Status *
+            </label>
+            <select
+              v-model="labUpdateForm.status"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            >
+              <option value="ordered">Ordered</option>
+              <option value="sample_collected">Sample Collected</option>
+              <option value="report_uploaded">Report Uploaded / Document Ready</option>
+              <option value="reviewed">Doctor Reviewed</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Report Document URL or File Name
+            </label>
+            <input
+              v-model="labUpdateForm.reportUrl"
+              type="text"
+              placeholder="e.g. https://storage.hospital.in/reports/cbc-102.pdf or CBC_Report_Nov24.pdf"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Treating Doctor Clinical Review Notes
+            </label>
+            <textarea
+              v-model="labUpdateForm.doctorReview"
+              rows="3"
+              placeholder="e.g. Hb 12.8, ESR mildly elevated at 28 mm/hr. Cleared for therapeutic Kashaya Dhara."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <UButton type="button" @click="showLabUpdateModal = false" color="gray" variant="soft" class="text-xs">
+              Cancel
+            </UButton>
+            <UButton type="submit" :loading="submittingLabUpdate" color="indigo" class="text-xs font-bold">
+              Save Lab Status
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- 5. Prescribe & Dispense Medicine Modal -->
+    <UModal v-model="showPrescriptionModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <UIcon name="i-heroicons-building-storefront" class="w-5 h-5 text-emerald-600" />
+            <span>Dispense Medicine at Pharmacy</span>
+          </h3>
+          <button @click="showPrescriptionModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitPrescription" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Select Medicine / Product *
+            </label>
+            <select
+              v-model="prescriptionForm.productId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="" disabled>Select medicine from catalog</option>
+              <option v-for="prod in availableProducts" :key="prod.id" :value="prod.id">
+                {{ prod.name }} (SKU: {{ prod.sku }}) — ₹{{ prod.price }}
+              </option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Quantity *
+              </label>
+              <input
+                v-model.number="prescriptionForm.quantity"
+                type="number"
+                min="1"
+                required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-mono font-bold"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Payment Method *
+              </label>
+              <select
+                v-model="prescriptionForm.paymentMethod"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+              >
+                <option value="upi">UPI / GPay / PhonePe</option>
+                <option value="cash">Cash at Counter</option>
+                <option value="card">Debit / Credit Card</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Dosage & Administration Instructions *
+            </label>
+            <input
+              v-model="prescriptionForm.dosageInstructions"
+              type="text"
+              required
+              placeholder="e.g. 1 tablet twice daily after meals for 14 days"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+            <UButton type="button" @click="showPrescriptionModal = false" color="gray" variant="soft" class="text-xs">
+              Cancel
+            </UButton>
+            <UButton type="submit" :loading="submittingPrescription" color="emerald" class="text-xs font-bold">
+              Dispense & Queue at Counter
             </UButton>
           </div>
         </form>
@@ -1031,6 +2004,27 @@
       @close="showLogCall = false"
       @call-logged="handleCallLogged"
     />
+
+    <CasesRecordBpModal
+      v-model="showBpModal"
+      :case-id="caseData?.id || null"
+      :patient-name="caseData?.patient?.name"
+      :default-context="defaultBpContext"
+      @saved="fetchCaseDetails"
+    />
+
+    <CasesRecordDiagnosisModal
+      v-model="showDiagnosisModal"
+      :case-id="caseData?.id || null"
+      :patient-name="caseData?.patient?.name"
+      :initial-diagnosis="caseData?.diagnosis"
+      @saved="fetchCaseDetails"
+    />
+
+    <CasesDischargeSummaryModal
+      v-model="showDischargeSummaryModal"
+      :case-id="caseData?.id || null"
+    />
   </div>
 </template>
 
@@ -1039,6 +2033,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
+import { classifyBloodPressure, formatVitalContext, formatDiagnosisType } from '~/utils/bp-helpers';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -1052,6 +2047,10 @@ const loading = ref(true);
 const showLogCall = ref(false);
 const showOutcomeModal = ref(false);
 const submittingOutcome = ref(false);
+const showBpModal = ref(false);
+const showDiagnosisModal = ref(false);
+const showDiagnosisHistory = ref(false);
+const showDischargeSummaryModal = ref(false);
 
 const showAdvanceModal = ref(false);
 const submittingAdvance = ref(false);
@@ -1063,6 +2062,7 @@ const treatmentForm = ref({
   treatmentCompletedAt: '',
   dischargeDate: '',
   notes: '',
+  generateSummary: true,
 });
 
 const showCloseModal = ref(false);
@@ -1098,8 +2098,89 @@ const advanceForm = ref({
 
 const outcomeForm = ref({
   careType: 'consultation_only' as 'consultation_only' | 'opd_course' | 'in_patient' | 'procedure',
+  diagnosis: '',
+  diagnosisType: 'provisional' as 'provisional' | 'working' | 'final',
+  systolic: undefined as number | undefined,
+  diastolic: undefined as number | undefined,
+  pulse: undefined as number | undefined,
   planNote: '',
 });
+
+const casePrescriptions = ref<any[]>([]);
+const staffList = ref<any[]>([]);
+const missedReasons = ref<any[]>([]);
+const availableProducts = ref<any[]>([]);
+
+const showAttendanceModal = ref(false);
+const submittingAttendance = ref(false);
+const selectedVisit = ref<any>(null);
+const attendanceForm = ref({
+  therapistId: '' as string | number,
+  therapistRating: 5,
+  note: '',
+});
+
+const showMissedModal = ref(false);
+const submittingMissed = ref(false);
+const missedForm = ref({
+  missedReasonId: '' as string | number,
+  note: '',
+});
+
+const showLabOrderModal = ref(false);
+const submittingLabOrder = ref(false);
+const labOrderForm = ref({
+  testName: '',
+  category: 'blood_test',
+  provider: 'in_house',
+  billingAmount: 500,
+  clinicalNotes: '',
+  paymentStatus: 'pending',
+});
+
+const showLabUpdateModal = ref(false);
+const submittingLabUpdate = ref(false);
+const selectedLab = ref<any>(null);
+const labUpdateForm = ref({
+  status: 'report_uploaded',
+  reportUrl: '',
+  reportFileName: '',
+  doctorReview: '',
+});
+
+const showPrescriptionModal = ref(false);
+const submittingPrescription = ref(false);
+const prescriptionForm = ref({
+  productId: '' as string | number,
+  quantity: 1,
+  dosageInstructions: '1 tablet twice daily after meals',
+  paymentMethod: 'upi' as 'cash' | 'upi' | 'card',
+  paymentStatus: 'paid' as 'pending' | 'paid',
+  customerNotes: '',
+});
+
+const activeSchedule = computed(() => {
+  if (caseData.value?.schedules && caseData.value.schedules.length > 0) {
+    return caseData.value.schedules[0];
+  }
+  return null;
+});
+
+const totalVisitsCount = computed(() => activeSchedule.value?.visits?.length || 0);
+const attendedVisitsCount = computed(() => (activeSchedule.value?.visits || []).filter((v: any) => v.status === 'attended').length);
+const progressPercentage = computed(() => totalVisitsCount.value > 0 ? Math.round((attendedVisitsCount.value / totalVisitsCount.value) * 100) : 0);
+const totalLabBilling = computed(() => (caseData.value?.labInvestigations || []).reduce((acc: number, item: any) => acc + Number(item.billingAmount || 0), 0));
+
+function formatVisitDate(dateStr?: string | Date | null) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
 const userRoleCode = computed(() => {
   const u = authStore.user as any;
@@ -1120,6 +2201,38 @@ const canRecordOutcome = computed(() => {
   );
 });
 
+const canEditDiagnosis = computed(() =>
+  ['doctor', 'owner', 'admin', 'center_head'].includes(userRoleCode.value)
+);
+
+const canRecordBp = computed(() =>
+  ['doctor', 'owner', 'admin', 'center_head', 'treatment_followup_executive', 'aftercare_executive', 'admission_specialist', 'front_office'].includes(userRoleCode.value) ||
+  authStore.hasPermission('case.edit')
+);
+
+const latestVital = computed(() =>
+  caseData.value?.vitals && caseData.value.vitals.length > 0 ? caseData.value.vitals[0] : null
+);
+
+const defaultBpContext = computed(() => {
+  const ct = caseData.value?.careType;
+  if (ct === 'in_patient') return 'inpatient_round';
+  if (ct === 'opd_course') return 'periodic_visit';
+  return 'consultation';
+});
+
+const outcomeBpPreview = computed(() => {
+  if (
+    typeof outcomeForm.value.systolic === 'number' &&
+    typeof outcomeForm.value.diastolic === 'number' &&
+    outcomeForm.value.systolic > 0 &&
+    outcomeForm.value.diastolic > 0
+  ) {
+    return classifyBloodPressure(outcomeForm.value.systolic, outcomeForm.value.diastolic);
+  }
+  return null;
+});
+
 const canManageTasks = computed(() => authStore.hasPermission('task.manage'));
 
 const canMarkTreatmentCompleted = computed(() => {
@@ -1137,15 +2250,41 @@ const openTasks = computed(() => {
   return (caseData.value?.tasks || []).filter((t: any) => t.status === 'open');
 });
 
-const stagesList = computed(() => [
-  { key: 'visited', label: t('cases.stages.visited') },
-  { key: 'plan_given', label: t('cases.stages.plan_given') },
-  { key: 'counseling_estimate', label: t('cases.stages.counseling_estimate') },
-  { key: 'plan_accepted', label: t('cases.stages.plan_accepted') },
-  { key: 'in_treatment', label: t('cases.stages.in_treatment') },
-  { key: 'aftercare_follow_up', label: t('cases.stages.aftercare_follow_up') },
-  { key: 'completed', label: t('cases.stages.completed') },
-]);
+const stagesList = computed(() => {
+  const c = caseData.value;
+  if (!c) return [];
+
+  // Before consultation outcome is decided, or for Consultation-Only cases,
+  // only show the 2-step Consultation journey (no IPD steps).
+  if (c.careType === 'consultation_only' || (c.stage === 'visited' && !c.careType && !c.advisedAdmission)) {
+    return [
+      { key: 'visited', label: 'Checked In / Visited' },
+      { key: 'completed', label: c.careType === 'consultation_only' ? 'Consultation Completed' : 'Consultation Outcome' },
+    ];
+  }
+
+  if (c.careType === 'opd_course') {
+    return [
+      { key: 'visited', label: 'Checked In / Visited' },
+      { key: 'plan_given', label: 'Periodic Treatment Advised' },
+      { key: 'counseling_estimate', label: 'Counseling & Estimate' },
+      { key: 'plan_accepted', label: 'Plan Accepted' },
+      { key: 'in_treatment', label: 'In Periodic Treatment' },
+      { key: 'aftercare_follow_up', label: 'After Care Follow-up' },
+      { key: 'completed', label: 'Completed' },
+    ];
+  }
+
+  return [
+    { key: 'visited', label: 'Checked In / Visited' },
+    { key: 'plan_given', label: 'IPD Advised' },
+    { key: 'counseling_estimate', label: 'IPD Counseling & Estimate' },
+    { key: 'plan_accepted', label: 'Plan Accepted / Deposit' },
+    { key: 'in_treatment', label: 'Admitted to IPD' },
+    { key: 'aftercare_follow_up', label: 'Discharged / After Care' },
+    { key: 'completed', label: 'Completed' },
+  ];
+});
 
 function getStepOrder(stage: string): number {
   const map: Record<string, number> = {
@@ -1362,11 +2501,27 @@ async function deleteInteraction(id: number) {
 }
 
 async function submitOutcome() {
+  const hasSys = typeof outcomeForm.value.systolic === 'number' && !isNaN(outcomeForm.value.systolic);
+  const hasDia = typeof outcomeForm.value.diastolic === 'number' && !isNaN(outcomeForm.value.diastolic);
+  if (hasSys !== hasDia) {
+    alert('Please enter both systolic and diastolic BP values.');
+    return;
+  }
+  if (hasSys && hasDia && outcomeForm.value.systolic! <= outcomeForm.value.diastolic!) {
+    alert('Systolic BP must be greater than diastolic BP.');
+    return;
+  }
+
   submittingOutcome.value = true;
   try {
     const payload = {
       careType: outcomeForm.value.careType,
       departmentId: caseData.value.departmentId,
+      diagnosis: outcomeForm.value.diagnosis.trim() || null,
+      diagnosisType: outcomeForm.value.diagnosisType,
+      systolic: hasSys ? outcomeForm.value.systolic : null,
+      diastolic: hasDia ? outcomeForm.value.diastolic : null,
+      pulse: typeof outcomeForm.value.pulse === 'number' && !isNaN(outcomeForm.value.pulse) ? outcomeForm.value.pulse : null,
       planNote: outcomeForm.value.planNote,
     };
 
@@ -1400,17 +2555,20 @@ function openTreatmentModal() {
     treatmentCompletedAt: nowLocal,
     dischargeDate: new Date().toISOString().split('T')[0],
     notes: '',
+    generateSummary: true,
   };
   showTreatmentModal.value = true;
 }
 
 async function submitTreatmentCompleted() {
   submittingTreatment.value = true;
+  const shouldOpenSummary = caseData.value?.careType === 'in_patient' && treatmentForm.value.generateSummary;
   try {
     const payload: any = {
       treatmentCompletedAt: new Date(treatmentForm.value.treatmentCompletedAt).toISOString(),
       dischargeDate: treatmentForm.value.dischargeDate ? new Date(treatmentForm.value.dischargeDate).toISOString() : undefined,
-      notes: treatmentForm.value.notes || undefined,
+      note: treatmentForm.value.notes || undefined,
+      dischargeSummary: treatmentForm.value.notes || undefined,
     };
 
     await $fetch(`${config.public.apiBase}/cases/${caseId}/treatment-completed`, {
@@ -1422,6 +2580,9 @@ async function submitTreatmentCompleted() {
 
     showTreatmentModal.value = false;
     await fetchCaseDetails();
+    if (shouldOpenSummary) {
+      showDischargeSummaryModal.value = true;
+    }
   } catch (err: any) {
     alert(err.data?.error?.message || err.message || 'Failed to mark treatment completed');
   } finally {
@@ -1523,9 +2684,241 @@ async function fetchClosureCodes() {
   }
 }
 
+async function fetchPrescriptions() {
+  try {
+    const res = await $fetch<any>(`${config.public.apiBase}/cases/${caseId}/prescriptions`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    casePrescriptions.value = res.prescriptions || res || [];
+  } catch (err) {
+    console.error('Failed to load prescriptions:', err);
+  }
+}
+
+async function fetchStaff() {
+  try {
+    const res = await $fetch<any>(`${config.public.apiBase}/users/staff`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    staffList.value = res.staff || res.users || res || [];
+  } catch (err) {
+    console.error('Failed to load staff list:', err);
+  }
+}
+
+async function fetchMissedReasons() {
+  try {
+    const res = await $fetch<any>(`${config.public.apiBase}/treatment/missed-reasons?active=true`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    missedReasons.value = res.missedReasons || res || [];
+  } catch (err) {
+    console.error('Failed to load missed reasons:', err);
+  }
+}
+
+async function fetchProducts() {
+  try {
+    const res = await $fetch<any>(`${config.public.apiBase}/products?pageSize=100`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    availableProducts.value = res.products || res || [];
+  } catch (err) {
+    console.error('Failed to load products:', err);
+  }
+}
+
+function openAttendanceModal(visit: any) {
+  selectedVisit.value = visit;
+  attendanceForm.value = {
+    therapistId: visit.therapistId || (staffList.value[0]?.id || ''),
+    therapistRating: visit.therapistRating || 5,
+    note: visit.note || '',
+  };
+  showAttendanceModal.value = true;
+}
+
+async function submitAttendance() {
+  if (!selectedVisit.value) return;
+  submittingAttendance.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/treatment/visits/${selectedVisit.value.id}/mark`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        status: 'attended',
+        therapistId: Number(attendanceForm.value.therapistId),
+        therapistRating: Number(attendanceForm.value.therapistRating),
+        note: attendanceForm.value.note || undefined,
+      },
+    });
+    showAttendanceModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to punch in session attendance');
+  } finally {
+    submittingAttendance.value = false;
+  }
+}
+
+function openMissedModal(visit: any) {
+  selectedVisit.value = visit;
+  missedForm.value = {
+    missedReasonId: missedReasons.value[0]?.id || '',
+    note: '',
+  };
+  showMissedModal.value = true;
+}
+
+async function submitMissed() {
+  if (!selectedVisit.value) return;
+  submittingMissed.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/treatment/visits/${selectedVisit.value.id}/mark`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        status: 'missed',
+        missedReasonId: Number(missedForm.value.missedReasonId),
+        note: missedForm.value.note || undefined,
+      },
+    });
+    showMissedModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to record missed session');
+  } finally {
+    submittingMissed.value = false;
+  }
+}
+
+function openLabOrderModal() {
+  labOrderForm.value = {
+    testName: '',
+    category: 'blood_test',
+    provider: 'in_house',
+    billingAmount: 500,
+    clinicalNotes: '',
+    paymentStatus: 'pending',
+  };
+  showLabOrderModal.value = true;
+}
+
+async function submitLabOrder() {
+  submittingLabOrder.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${caseId}/labs`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        testName: labOrderForm.value.testName,
+        category: labOrderForm.value.category,
+        provider: labOrderForm.value.provider,
+        billingAmount: Number(labOrderForm.value.billingAmount),
+        clinicalNotes: labOrderForm.value.clinicalNotes || undefined,
+        paymentStatus: labOrderForm.value.paymentStatus,
+      },
+    });
+    showLabOrderModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to place lab order');
+  } finally {
+    submittingLabOrder.value = false;
+  }
+}
+
+function openLabUpdateModal(lab: any) {
+  selectedLab.value = lab;
+  labUpdateForm.value = {
+    status: lab.status || 'report_uploaded',
+    reportUrl: lab.reportUrl || '',
+    reportFileName: lab.reportFileName || '',
+    doctorReview: lab.doctorReview || '',
+  };
+  showLabUpdateModal.value = true;
+}
+
+async function submitLabUpdate() {
+  if (!selectedLab.value) return;
+  submittingLabUpdate.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/labs/${selectedLab.value.id}`, {
+      method: 'PATCH',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        status: labUpdateForm.value.status,
+        reportUrl: labUpdateForm.value.reportUrl || undefined,
+        reportFileName: labUpdateForm.value.reportUrl ? labUpdateForm.value.reportUrl.split('/').pop() : undefined,
+        doctorReview: labUpdateForm.value.doctorReview || undefined,
+      },
+    });
+    showLabUpdateModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to update lab investigation');
+  } finally {
+    submittingLabUpdate.value = false;
+  }
+}
+
+function openPrescriptionModal() {
+  prescriptionForm.value = {
+    productId: availableProducts.value[0]?.id || '',
+    quantity: 1,
+    dosageInstructions: '1 tablet twice daily after meals',
+    paymentMethod: 'upi',
+    paymentStatus: 'paid',
+    customerNotes: '',
+  };
+  showPrescriptionModal.value = true;
+}
+
+async function submitPrescription() {
+  submittingPrescription.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${caseId}/prescriptions`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        items: [
+          {
+            productId: Number(prescriptionForm.value.productId),
+            quantity: Number(prescriptionForm.value.quantity),
+            dosageInstructions: prescriptionForm.value.dosageInstructions,
+          },
+        ],
+        paymentMethod: prescriptionForm.value.paymentMethod,
+        paymentStatus: prescriptionForm.value.paymentStatus,
+        customerNotes: `Prescription issued for Case #${caseId}`,
+      },
+    });
+    showPrescriptionModal.value = false;
+    await fetchCaseDetails();
+    await fetchPrescriptions();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to dispense prescription');
+  } finally {
+    submittingPrescription.value = false;
+  }
+}
+
 onMounted(() => {
   fetchCaseDetails();
   fetchDeclineReasons();
   fetchClosureCodes();
+  fetchPrescriptions();
+  fetchStaff();
+  fetchMissedReasons();
+  fetchProducts();
 });
 </script>

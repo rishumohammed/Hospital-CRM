@@ -2,6 +2,8 @@ import { prisma } from '../../database/client';
 import { UserContext, scopeWhere, hasPermission } from '../rbac/scope';
 import { Permissions, Roles, Teams, VisitStatuses, ScheduleStatuses, CareTypes, CaseStages } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
+import { applyCadence } from '../cadences/cadence.service';
+import { assignAftercareRoundRobin } from '../cases/case.service';
 import { addDays, addHours, parseISO } from 'date-fns';
 import {
   generateScheduleVisits,
@@ -1366,7 +1368,16 @@ export async function getVisits(query: any, user: UserContext) {
  */
 export async function markVisitAttendance(
   visitId: number,
-  input: { status: 'attended' | 'missed' | 'not_attended'; missedReasonId?: number; note?: string },
+  input: {
+    status: 'attended' | 'missed' | 'not_attended';
+    missedReasonId?: number;
+    missed_reason_id?: number;
+    therapistId?: number;
+    therapist_id?: number;
+    therapistRating?: number;
+    therapist_rating?: number;
+    note?: string;
+  },
   user: UserContext,
   ip?: string,
   userAgent?: string
@@ -1395,9 +1406,12 @@ export async function markVisitAttendance(
   }
 
   const finalStatus = input.status === 'not_attended' ? VisitStatuses.MISSED : input.status;
+  const missedReasonId = input.missedReasonId ?? input.missed_reason_id ?? null;
+  const resolvedTherapistId = input.therapistId ?? input.therapist_id ?? null;
+  const resolvedRating = input.therapistRating ?? input.therapist_rating ?? null;
 
   // Validation: Missed requires missedReasonId (except front office single-tap "not_attended")
-  if (finalStatus === VisitStatuses.MISSED && user.roleCode !== Roles.FRONT_OFFICE && !input.missedReasonId) {
+  if (finalStatus === VisitStatuses.MISSED && user.roleCode !== Roles.FRONT_OFFICE && !missedReasonId) {
     const err = new Error('Missed reason is required when marking a visit missed');
     (err as any).statusCode = 400;
     (err as any).code = 'MISSED_REASON_REQUIRED';
@@ -1414,13 +1428,16 @@ export async function markVisitAttendance(
         status: finalStatus,
         markedBy: user.id,
         markedAt: now,
-        missedReasonId: input.missedReasonId || null,
+        therapistId: resolvedTherapistId,
+        therapistRating: resolvedRating,
+        missedReasonId: missedReasonId,
         note: input.note || null,
         updatedAt: now,
       },
       include: {
         missedReason: true,
         marker: { select: { id: true, name: true } },
+        therapist: { select: { id: true, name: true } },
       },
     });
 
@@ -1510,7 +1527,57 @@ export async function markVisitAttendance(
       },
     });
 
-    return { visit: updatedVisit, case: updatedCase };
+    // 6. Check if all scheduled visits in this therapy course are now attended or completed
+    const remainingPlanned = await tx.scheduledVisit.count({
+      where: {
+        scheduleId: visit.scheduleId,
+        status: VisitStatuses.PLANNED,
+      },
+    });
+
+    let autoCompleted = false;
+    if (remainingPlanned === 0 && finalStatus === VisitStatuses.ATTENDED) {
+      await tx.visitSchedule.update({
+        where: { id: visit.scheduleId },
+        data: { status: ScheduleStatuses.COMPLETED, updatedAt: now },
+      });
+
+      const currentCase = await tx.case.findUnique({ where: { id: visit.caseId } });
+      if (currentCase && currentCase.stage === 'in_treatment') {
+        const aftercareOwnerId = (await assignAftercareRoundRobin(currentCase.branchId)) || currentCase.ownerId;
+        await tx.case.update({
+          where: { id: currentCase.id },
+          data: {
+            stage: 'aftercare_follow_up',
+            treatmentCompletedAt: now,
+            team: 'aftercare',
+            ownerId: aftercareOwnerId,
+            updatedAt: now,
+          },
+        });
+
+        await applyCadence(tx, 'case', currentCase.id, 'case.aftercare_opd', now, {
+          ownerId: aftercareOwnerId || undefined,
+          priority: 'warm',
+        });
+
+        await tx.caseHandover.create({
+          data: {
+            caseId: currentCase.id,
+            fromTeam: currentCase.team || 'treatment_followup',
+            toTeam: 'aftercare',
+            fromUserId: user.id,
+            toUserId: aftercareOwnerId,
+            note: `OPD Therapy Course (${visit.schedule.therapy.labelEn}) completed all scheduled sessions. Automatically handed over to Aftercare Desk.`,
+            at: now,
+          },
+        });
+
+        autoCompleted = true;
+      }
+    }
+
+    return { visit: updatedVisit, case: updatedCase, autoCompleted };
   });
 
   await recordAuditLog({

@@ -13,6 +13,8 @@ export const Roles = {
   PRODUCT_SALES_EXECUTIVE: 'product_sales_executive',
   PRODUCT_MANAGER: 'product_manager',
   PHARMACY_STORE: 'pharmacy_store',
+  PRODUCT_FULFILLMENT: 'product_fulfillment',
+  REPORT_VIEWER: 'report_viewer',
 } as const;
 
 export type RoleCode = (typeof Roles)[keyof typeof Roles];
@@ -23,6 +25,9 @@ export const Teams = {
   AFTERCARE: 'aftercare',
   TREATMENT_FOLLOWUP: 'treatment_followup',
   PRODUCT_SALES: 'product_sales',
+  PRODUCT_FULFILLMENT: 'product_fulfillment',
+  LABS: 'labs',
+  PHARMACY: 'pharmacy',
 } as const;
 
 export type TeamCode = (typeof Teams)[keyof typeof Teams];
@@ -98,6 +103,34 @@ export const Permissions = {
   ORDER_FULFILL: 'order.fulfill',
   CUSTOMER_VIEW: 'customer.view',
   CUSTOMER_EDIT: 'customer.edit',
+
+  // Granular Module Access Permissions
+  DASHBOARD_VIEW: 'dashboard.view',
+  IPD_VIEW: 'ipd.view',
+  OPD_VIEW: 'opd.view',
+  AFTERCARE_VIEW: 'aftercare.view',
+  LAB_VIEW: 'lab.view',
+  LAB_MANAGE: 'lab.manage',
+  PHARMACY_VIEW: 'pharmacy.view',
+  PHARMACY_DISPENSE: 'pharmacy.dispense',
+  // Pipeline & Pathway Access Control
+  PIPELINE_MANAGE: 'pipeline.manage',
+  PATHWAY_IPD_VIEW: 'pathway.ipd.view',
+  PATHWAY_OPD_THERAPY_VIEW: 'pathway.opd_therapy.view',
+  PATHWAY_OPD_CONSULT_VIEW: 'pathway.opd_consult.view',
+
+  // Finance: Invoicing & Accounts
+  INVOICE_VIEW: 'invoice.view',
+  INVOICE_CREATE: 'invoice.create',
+  INVOICE_EDIT: 'invoice.edit',
+  INVOICE_VOID: 'invoice.void',
+  PAYMENT_RECORD: 'payment.record',
+  ACCOUNTS_VIEW: 'accounts.view',
+  ACCOUNTS_MANAGE: 'accounts.manage',
+
+  // Therapy Operations
+  THERAPY_VIEW: 'therapy.view',
+  THERAPY_MANAGE: 'therapy.manage',
 } as const;
 
 export type PermissionCode = (typeof Permissions)[keyof typeof Permissions];
@@ -407,4 +440,29 @@ export const ExtensionRequestStatuses = {
 } as const;
 
 export type ExtensionRequestStatusCode = (typeof ExtensionRequestStatuses)[keyof typeof ExtensionRequestStatuses];
+
+export const DiagnosisTypes = {
+  PROVISIONAL: 'provisional',
+  WORKING: 'working',
+  FINAL: 'final',
+} as const;
+
+export type DiagnosisTypeCode = (typeof DiagnosisTypes)[keyof typeof DiagnosisTypes];
+
+export const VitalContexts = {
+  CONSULTATION: 'consultation',
+  INPATIENT_ROUND: 'inpatient_round',
+  PERIODIC_VISIT: 'periodic_visit',
+  OTHER: 'other',
+} as const;
+
+export type VitalContextCode = (typeof VitalContexts)[keyof typeof VitalContexts];
+
+export const VitalPositions = {
+  SITTING: 'sitting',
+  STANDING: 'standing',
+  SUPINE: 'supine',
+} as const;
+
+export type VitalPositionCode = (typeof VitalPositions)[keyof typeof VitalPositions];
 

@@ -4,14 +4,11 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-          <span>Customers</span>
+          <span>{{ t('nav.customers') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold">
             {{ totalCustomers }} Customers
           </span>
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Directory of purchasers, inquirers who haven't bought yet, and upcoming product refills
-        </p>
       </div>
 
       <!-- Quick Action Buttons -->
@@ -21,7 +18,7 @@
           class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
         >
           <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4 text-teal-600" />
-          <span>Orders Desk</span>
+          <span>{{ t('nav.orders') }}</span>
         </NuxtLink>
       </div>
     </div>
@@ -371,6 +368,7 @@
 import { ref, onMounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;

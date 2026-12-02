@@ -1,0 +1,51 @@
+import { useAuthStore } from '~/stores/auth';
+
+export default defineNuxtRouteMiddleware((to) => {
+  if (to.path === '/login' || to.path === '/') return;
+
+  const authStore = useAuthStore();
+  if (!authStore.isAuthenticated || !authStore.user) return;
+
+  const teams = authStore.user.teamCodes || [];
+  const hasAny = (perms: string[]) => perms.some((p) => authStore.hasPermission(p));
+
+  const routeRules: Array<{ prefix: string; check: () => boolean }> = [
+    { prefix: '/leads', check: () => hasAny(['lead.view', 'product_lead.view']) },
+    { prefix: '/follow-ups', check: () => hasAny(['task.view']) },
+    { prefix: '/reception', check: () => hasAny(['visit.view', 'visit.mark', 'schedule.view']) },
+    { prefix: '/consultation', check: () => hasAny(['case.view', 'opd.view']) },
+    { prefix: '/cases', check: () => hasAny(['case.view']) },
+    { prefix: '/patients', check: () => hasAny(['case.view', 'lead.view', 'visit.view']) },
+    { prefix: '/admission', check: () => hasAny(['ipd.view']) || (hasAny(['case.view']) && teams.includes('admission')) },
+    {
+      prefix: '/periodic-treatment',
+      check: () =>
+        hasAny(['pathway.opd_therapy.view', 'opd.view']) ||
+        (hasAny(['case.view']) && teams.includes('treatment_followup')),
+    },
+    { prefix: '/doctor', check: () => hasAny(['opd.view', 'escalation.decide']) },
+    { prefix: '/aftercare', check: () => hasAny(['aftercare.view']) || (hasAny(['case.view']) && teams.includes('aftercare')) },
+    { prefix: '/labs', check: () => hasAny(['lab.view', 'lab.manage']) || teams.includes('labs') },
+    { prefix: '/pharmacy', check: () => hasAny(['pharmacy.view', 'pharmacy.dispense']) || teams.includes('pharmacy') },
+    { prefix: '/orders', check: () => hasAny(['order.view', 'order.fulfill']) || teams.includes('product_fulfillment') },
+    { prefix: '/products', check: () => hasAny(['product.view']) },
+    { prefix: '/customers', check: () => hasAny(['customer.view']) },
+    { prefix: '/reports', check: () => hasAny(['report.view', 'product_report.view', 'followup.report']) },
+    {
+      prefix: '/admin/testimonials',
+      check: () => hasAny(['testimonial.manage', 'testimonial.view', 'settings.manage']),
+    },
+    {
+      prefix: '/admin',
+      check: () => hasAny(['settings.manage', 'user.manage', 'role.manage', 'backup.manage', 'audit.view']),
+    },
+    { prefix: '/exports', check: () => hasAny(['export.request', 'export.approve']) },
+    { prefix: '/audit-logs', check: () => hasAny(['audit.view']) },
+  ];
+
+  const matched = routeRules.find((r) => to.path === r.prefix || to.path.startsWith(`${r.prefix}/`));
+  if (matched && !matched.check()) {
+    return navigateTo('/');
+  }
+});
+

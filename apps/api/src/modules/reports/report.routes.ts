@@ -15,6 +15,17 @@ import {
   getMonthlyStatusTrend,
   getDashboardTodayStats,
 } from './report.service';
+import {
+  getExecutiveDayBookReport,
+  getDoctorConsultationsReport,
+  getTelecallerAuditReport,
+  getTherapyAdherenceReport,
+  getProductSalesLedger,
+  getMarketingRoiReport,
+  getReportsLandingStats,
+  getTherapistPerformanceReport,
+  getGstSummaryReport,
+} from './business-reports.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 
 export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
@@ -438,6 +449,254 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
             branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
             userId: query.userId ? parseInt(query.userId, 10) : undefined,
             months: query.months ? parseInt(query.months, 10) : 6,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // ==========================================
+    // BUSINESS REPORT CENTER SUITE
+    // ==========================================
+
+    // 0. Reports Center Landing KPIs
+    authGroup.get(
+      '/reports/business/landing-stats',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW, Permissions.LEAD_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          period?: 'today' | 'this_month';
+          branchId?: string;
+        };
+        const result = await getReportsLandingStats(
+          {
+            period: query.period,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 1. Executive Day-Book & MIS
+    authGroup.get(
+      '/reports/business/executive-mis',
+      {
+        preHandler: [
+          requirePermission([Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+        };
+        const result = await getExecutiveDayBookReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 2. Doctor Consultations Report
+    authGroup.get(
+      '/reports/business/doctor-consultations',
+      {
+        preHandler: [
+          requirePermission(Permissions.REPORT_VIEW, 'report'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+          status?: string;
+        };
+        const result = await getDoctorConsultationsReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            status: query.status,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 3. Telecaller Calling & Conversion Audit
+    authGroup.get(
+      '/reports/business/telecaller-audit',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.INTERACTION_CREATE, Permissions.LEAD_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+          userId?: string;
+        };
+        const result = await getTelecallerAuditReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            userId: query.userId ? parseInt(query.userId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 4. IPD & Therapy Adherence Report
+    authGroup.get(
+      '/reports/business/therapy-adherence',
+      {
+        preHandler: [
+          requirePermission([Permissions.FOLLOWUP_REPORT, Permissions.REPORT_VIEW], 'case'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          branchId?: string;
+          doctorId?: string;
+          risk?: string;
+        };
+        const result = await getTherapyAdherenceReport(
+          {
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            doctorId: query.doctorId ? parseInt(query.doctorId, 10) : undefined,
+            risk: query.risk,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 5. Product & Pharmacy Sales Ledger
+    authGroup.get(
+      '/reports/business/product-sales',
+      {
+        preHandler: [
+          requirePermission([Permissions.PRODUCT_REPORT_VIEW, Permissions.ORDER_VIEW], 'report' as any),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+          status?: string;
+        };
+        const result = await getProductSalesLedger(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            status: query.status,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 6. Marketing ROI & Source Quality Report
+    authGroup.get(
+      '/reports/business/marketing-roi',
+      {
+        preHandler: [
+          requirePermission([Permissions.REPORT_VIEW, Permissions.LEAD_VIEW], 'report'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+        };
+        const result = await getMarketingRoiReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 14. Therapist Performance & Productivity Audit
+    authGroup.get(
+      '/reports/business/therapist-performance',
+      {
+        preHandler: [
+          requirePermission([Permissions.REPORT_VIEW, Permissions.SCHEDULE_VIEW], 'report'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+        };
+        const result = await getTherapistPerformanceReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 15. GST Tax Summary & GSTR-1 Report
+    authGroup.get(
+      '/reports/business/gst-summary',
+      {
+        preHandler: [
+          requirePermission([Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+        };
+        const result = await getGstSummaryReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
           },
           req.user!
         );

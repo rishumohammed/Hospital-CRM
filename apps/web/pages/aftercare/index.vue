@@ -3,18 +3,28 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-          <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white flex items-center justify-center text-sm font-semibold shadow-md shadow-emerald-500/20">
-            🌿
-          </span>
-          <span>{{ t('aftercare.title') }}</span>
+        <h1 class="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          {{ t('aftercare.title') }}
         </h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          {{ t('desks.aftercare_desc') }}
-        </p>
       </div>
 
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center flex-wrap gap-2">
+        <NuxtLink
+          to="/admin?tab=therapists"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[44px]"
+        >
+          <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600" />
+          <span>Manage Therapists</span>
+        </NuxtLink>
+
+        <NuxtLink
+          to="/reports/therapist-performance"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[44px]"
+        >
+          <UIcon name="i-heroicons-chart-bar" class="w-4 h-4 text-teal-600" />
+          <span>Therapist Ledger</span>
+        </NuxtLink>
+
         <UButton
           @click="loadAllData"
           color="gray"
@@ -120,7 +130,7 @@
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
         ]"
       >
-        All Active Cases ({{ cases.length }})
+        All Active Cases ({{ activeCasesCount }})
       </button>
 
       <button
@@ -194,7 +204,7 @@
 
           <div>
             <h4 class="font-semibold text-slate-900 dark:text-slate-100">
-              <NuxtLink :to="`/cases/${esc.caseId}`" class="hover:text-emerald-600">
+              <NuxtLink :to="`/cases/${esc.caseId}?from=aftercare`" class="hover:text-emerald-600">
                 {{ esc.case?.patient?.name }}
               </NuxtLink>
             </h4>
@@ -253,7 +263,7 @@
 
             <div>
               <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100 hover:text-emerald-600">
-                <NuxtLink :to="`/cases/${c.id}`">
+                <NuxtLink :to="`/cases/${c.id}?from=aftercare`">
                   {{ c.patient?.name }}
                 </NuxtLink>
               </h3>
@@ -300,7 +310,7 @@
 
             <NuxtLink
               v-else
-              :to="`/cases/${c.id}`"
+              :to="`/cases/${c.id}?from=aftercare`"
               class="min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
               View Details
@@ -567,7 +577,7 @@
               color="emerald"
               class="min-h-[44px]"
             >
-              Save Aftercare Call
+              Save After Care Call
             </UButton>
           </div>
         </form>
@@ -675,11 +685,16 @@ const closeForm = ref({
   note: '',
 });
 
+const activeCasesCount = computed(() =>
+  (Array.isArray(cases.value) ? cases.value : []).filter((c: any) => c.stage === 'aftercare_follow_up').length
+);
+
 const filteredCases = computed(() => {
+  const list = Array.isArray(cases.value) ? cases.value : [];
   if (activeTab.value === 'completed') {
-    return cases.value.filter((c: any) => c.stage === 'completed');
+    return list.filter((c: any) => c.stage === 'completed');
   }
-  return cases.value.filter((c: any) => c.stage === 'aftercare_follow_up');
+  return list.filter((c: any) => c.stage === 'aftercare_follow_up');
 });
 
 const currentPage = ref(1);
@@ -729,11 +744,14 @@ function openCloseCaseModal(c: any) {
 }
 
 async function loadAllData() {
-  if (!authStore.token) return;
+  if (!authStore.token) {
+    loading.value = false;
+    return;
+  }
   loading.value = true;
   try {
     const [casesRes, escRes, repRes, ccRes] = await Promise.all([
-      $fetch<any>(`${config.public.apiBase}/cases?stage=aftercare_follow_up`, {
+      $fetch<any>(`${config.public.apiBase}/cases?stages=aftercare_follow_up,completed&pageSize=100`, {
         headers: { authorization: `Bearer ${authStore.token}` },
       }),
       $fetch<any>(`${config.public.apiBase}/escalations`, {
@@ -747,10 +765,28 @@ async function loadAllData() {
       }),
     ]);
 
-    cases.value = casesRes?.data || casesRes || [];
-    escalations.value = escRes?.data || escRes || [];
+    cases.value = Array.isArray(casesRes?.cases)
+      ? casesRes.cases
+      : Array.isArray(casesRes?.data)
+        ? casesRes.data
+        : Array.isArray(casesRes)
+          ? casesRes
+          : [];
+    escalations.value = Array.isArray(escRes?.escalations)
+      ? escRes.escalations
+      : Array.isArray(escRes?.data)
+        ? escRes.data
+        : Array.isArray(escRes)
+          ? escRes
+          : [];
     report.value = repRes;
-    closureCodes.value = ccRes?.data || ccRes || [];
+    closureCodes.value = Array.isArray(ccRes?.items)
+      ? ccRes.items
+      : Array.isArray(ccRes?.data)
+        ? ccRes.data
+        : Array.isArray(ccRes)
+          ? ccRes
+          : [];
   } catch (err) {
     console.error('Failed to load aftercare data:', err);
   } finally {

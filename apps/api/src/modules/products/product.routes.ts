@@ -1,4 +1,8 @@
 import { FastifyPluginAsync } from 'fastify';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import {
   createProductSchema,
   updateProductSchema,
@@ -19,6 +23,8 @@ import {
   restoreProduct,
   getProductPriceHistory,
   getProductStockHistory,
+  listStorefrontProducts,
+  getStorefrontProduct,
 } from './product.service';
 import { previewProductImport, commitProductImport } from './product-import.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
@@ -68,6 +74,7 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
           stockStatus: query.stockStatus,
           status: query.status,
           prescriptionRequired: query.prescriptionRequired !== undefined ? query.prescriptionRequired === 'true' : undefined,
+          sellOnline: query.sellOnline !== undefined && query.sellOnline !== '' ? query.sellOnline === 'true' : undefined,
           minPrice: query.minPrice ? parseFloat(query.minPrice) : undefined,
           maxPrice: query.maxPrice ? parseFloat(query.maxPrice) : undefined,
           campaignId: query.campaignId ? parseInt(query.campaignId, 10) : undefined,
@@ -270,14 +277,16 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const stockStatus = parseResult.data.stockStatus ?? parseResult.data.stock_status!;
+        const stockStatus = parseResult.data.stockStatus ?? parseResult.data.stock_status;
         const updated = await updateProductStock(
           productId,
           stockStatus,
           parseResult.data.note,
           req.user!,
           req.ip,
-          req.headers['user-agent']
+          req.headers['user-agent'],
+          parseResult.data.stockQuantity,
+          parseResult.data.lowStockThreshold
         );
         return reply.send(updated);
       }
@@ -366,5 +375,96 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.send(history);
       }
     );
+
+    // 12. Upload Product Image (returns relative API URL for preview & saving)
+    authGroup.post(
+      '/products/upload-image',
+      { preHandler: [requirePermission(Permissions.PRODUCT_VIEW, 'product')] },
+      async (req, reply) => {
+        const userPerms = req.user?.permissions || {};
+        if (!userPerms[Permissions.PRODUCT_CREATE] && !userPerms[Permissions.PRODUCT_EDIT]) {
+          return reply.status(403).send({
+            error: { code: 'FORBIDDEN', message: 'Missing product.create or product.edit permission' },
+          });
+        }
+
+        const data = await req.file();
+        if (!data) {
+          return reply.status(400).send({
+            error: { code: 'NO_FILE', message: 'No image file provided' },
+          });
+        }
+
+        const allowedMimeToExt: Record<string, string> = {
+          'image/jpeg': '.jpg',
+          'image/jpg': '.jpg',
+          'image/png': '.png',
+          'image/webp': '.webp',
+          'image/gif': '.gif',
+        };
+        const ext = allowedMimeToExt[data.mimetype];
+        if (!ext) {
+          data.file.resume();
+          return reply.status(400).send({
+            error: { code: 'INVALID_FILE_TYPE', message: 'Only JPG, PNG, WEBP, and GIF images are allowed' },
+          });
+        }
+
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'products');
+        await fs.promises.mkdir(uploadDir, { recursive: true });
+
+        const filename = `prod_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
+        const destPath = path.join(uploadDir, filename);
+
+        await pipeline(data.file, fs.createWriteStream(destPath));
+
+        return reply.status(201).send({
+          filename,
+          url: `/api/v1/products/images/${filename}`,
+        });
+      }
+    );
+  });
+
+  // Public Product Image Serving (safe basename lookup)
+  fastify.get('/products/images/:filename', async (req, reply) => {
+    const { filename } = req.params as { filename: string };
+    const safeName = path.basename(filename);
+    if (!safeName || safeName !== filename) {
+      return reply.status(400).send({ error: { code: 'INVALID_FILENAME', message: 'Invalid filename' } });
+    }
+
+    const filePath = path.resolve(process.cwd(), 'uploads', 'products', safeName);
+    if (!fs.existsSync(filePath)) {
+      return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Image not found' } });
+    }
+
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+    };
+    reply.header('Content-Type', mimeMap[ext] || 'application/octet-stream');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(fs.createReadStream(filePath));
+  });
+
+  // Public Storefront Endpoints (for website integration — strictly sellOnline: true)
+  fastify.get('/storefront/products', async (req, reply) => {
+    const query = req.query as { categorySlug?: string; search?: string };
+    const products = await listStorefrontProducts({
+      categorySlug: query.categorySlug,
+      search: query.search,
+    });
+    return reply.send({ data: products });
+  });
+
+  fastify.get('/storefront/products/:slugOrId', async (req, reply) => {
+    const { slugOrId } = req.params as { slugOrId: string };
+    const product = await getStorefrontProduct(slugOrId);
+    return reply.send(product);
   });
 };

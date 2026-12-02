@@ -309,4 +309,132 @@ describe('Milestone 5: Conversion & Patient Cases (Acceptance Test 7)', () => {
     });
     expect(unauthorizedOutcomeRes.statusCode).toBe(403);
   });
+
+  // -------------------------------------------------------------
+  // Test 4: Diagnosis & Blood Pressure (BP) Recording Across Pathways
+  // -------------------------------------------------------------
+  it('records diagnosis and blood pressure in consultation outcome, inpatient rounds, and periodic visits', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/leads',
+      headers: { authorization: `Bearer ${managerToken}` },
+      payload: {
+        name: 'Clinical BP & Diagnosis Patient',
+        mobile: '+919822200099',
+        departmentId: deptId,
+        sourceId,
+        branchId,
+        language: 'en',
+      },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const lead = JSON.parse(createRes.payload);
+    testLeadIds.push(lead.id);
+
+    const convertRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/leads/${lead.id}/convert`,
+      headers: { authorization: `Bearer ${managerToken}` },
+      payload: {},
+    });
+    expect(convertRes.statusCode).toBe(200);
+    const { case: testCase, patient } = JSON.parse(convertRes.payload);
+    testCaseIds.push(testCase.id);
+    testPatientIds.push(patient.id);
+
+    // 1. Consultation outcome with diagnosis + BP
+    const outcomeRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/cases/${testCase.id}/consultation-outcome`,
+      headers: { authorization: `Bearer ${managerToken}` },
+      payload: {
+        careType: 'in_patient',
+        treatingDoctorId: doctor1User.id,
+        diagnosis: 'Lumbar Spondylosis',
+        diagnosisType: 'provisional',
+        systolic: 132,
+        diastolic: 84,
+        pulse: 76,
+        planNote: 'Advised IPD admission for Panchakarma',
+      },
+    });
+    expect(outcomeRes.statusCode).toBe(200);
+    const outcomeBody = JSON.parse(outcomeRes.payload);
+    expect(outcomeBody.case.diagnosis).toBe('Lumbar Spondylosis');
+    expect(outcomeBody.diagnosisRecord?.diagnosis).toBe('Lumbar Spondylosis');
+    expect(outcomeBody.vitalRecord?.systolic).toBe(132);
+    expect(outcomeBody.vitalRecord?.diastolic).toBe(84);
+
+    // 2. Doctor updates diagnosis to working diagnosis
+    const diagRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/cases/${testCase.id}/diagnosis`,
+      headers: { authorization: `Bearer ${doctor1Token}` },
+      payload: {
+        diagnosis: 'Lumbar Spondylosis with Sciatica',
+        diagnosisType: 'working',
+        clinicalNotes: 'MRI confirms L4-L5 disc bulge',
+      },
+    });
+    expect(diagRes.statusCode).toBe(201);
+    const diagBody = JSON.parse(diagRes.payload);
+    expect(diagBody.case.diagnosis).toBe('Lumbar Spondylosis with Sciatica');
+    expect(diagBody.entry.diagnosisType).toBe('working');
+
+    // 3. Non-doctor (admission specialist) cannot update diagnosis -> 403
+    const forbiddenDiagRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/cases/${testCase.id}/diagnosis`,
+      headers: { authorization: `Bearer ${admission1Token}` },
+      payload: {
+        diagnosis: 'Unauthorized edit',
+      },
+    });
+    expect(forbiddenDiagRes.statusCode).toBe(403);
+
+    // 4. Invalid BP (systolic <= diastolic) -> 400
+    const badBpRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/cases/${testCase.id}/vitals`,
+      headers: { authorization: `Bearer ${doctor1Token}` },
+      payload: {
+        systolic: 80,
+        diastolic: 120,
+        context: 'inpatient_round',
+      },
+    });
+    expect(badBpRes.statusCode).toBe(400);
+
+    // 5. Valid BP recorded during inpatient round
+    const goodBpRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/cases/${testCase.id}/vitals`,
+      headers: { authorization: `Bearer ${doctor1Token}` },
+      payload: {
+        systolic: 120,
+        diastolic: 78,
+        pulse: 72,
+        position: 'sitting',
+        context: 'inpatient_round',
+        notes: 'Morning round stable',
+      },
+    });
+    expect(goodBpRes.statusCode).toBe(201);
+    const bpBody = JSON.parse(goodBpRes.payload);
+    expect(bpBody.vital.systolic).toBe(120);
+    expect(bpBody.vital.diastolic).toBe(78);
+    expect(bpBody.vital.context).toBe('inpatient_round');
+
+    // 6. Fetch clinical summary
+    const clinicalRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/cases/${testCase.id}/clinical`,
+      headers: { authorization: `Bearer ${doctor1Token}` },
+    });
+    expect(clinicalRes.statusCode).toBe(200);
+    const clinicalBody = JSON.parse(clinicalRes.payload);
+    expect(clinicalBody.diagnosis).toBe('Lumbar Spondylosis with Sciatica');
+    expect(clinicalBody.diagnoses.length).toBe(2);
+    expect(clinicalBody.vitals.length).toBe(2);
+  });
 });

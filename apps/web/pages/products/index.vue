@@ -4,14 +4,11 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-          <span>Product Catalog</span>
+          <span>{{ t('nav.products') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold">
             {{ pagination.total }} Products
           </span>
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Manage formulations, real-time stock toggles, pricing history, and prescription compliance
-        </p>
       </div>
 
       <!-- Actions Toolbar -->
@@ -42,15 +39,14 @@
         </button>
 
         <!-- Add Product Button -->
-        <button
+        <NuxtLink
           v-if="canCreateProduct"
-          type="button"
-          @click="openAddDrawer"
+          to="/products/new"
           class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5"
         >
           <span class="text-base leading-none">+</span>
           <span>Add Product</span>
-        </button>
+        </NuxtLink>
       </div>
     </div>
 
@@ -159,8 +155,44 @@
             ]"
             @click="setRxFilter('false')"
           >
-            <span>🌿</span>
-            <span>Over-the-Counter (OTC)</span>
+            <span>OTC</span>
+          </button>
+          <span class="text-slate-300 dark:text-slate-600">|</span>
+          <button
+            type="button"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-semibold transition-all border',
+              filters.sellOnline === ''
+                ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            ]"
+            @click="setOnlineFilter('')"
+          >
+            All Channels
+          </button>
+          <button
+            type="button"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-semibold transition-all border',
+              filters.sellOnline === 'true'
+                ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-300'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            ]"
+            @click="setOnlineFilter('true')"
+          >
+            Online Store
+          </button>
+          <button
+            type="button"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-semibold transition-all border',
+              filters.sellOnline === 'false'
+                ? 'bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            ]"
+            @click="setOnlineFilter('false')"
+          >
+            Clinic / Lead Only
           </button>
         </div>
 
@@ -246,9 +278,17 @@
 
               <!-- Category -->
               <td class="py-3 px-4 text-slate-600 dark:text-slate-300">
-                <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-[11px] font-normal">
-                  {{ p.category?.parent ? `${p.category.parent.name} → ${p.category.name}` : (p.category?.name || 'Uncategorized') }}
-                </span>
+                <div class="flex flex-col gap-1 items-start">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-[11px] font-normal">
+                    {{ p.category?.parent ? `${p.category.parent.name} → ${p.category.name}` : (p.category?.name || 'Uncategorized') }}
+                  </span>
+                  <span
+                    :class="p.sellOnline ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'"
+                    class="px-2 py-0.5 rounded-md border text-[10px] font-semibold"
+                  >
+                    {{ p.sellOnline ? 'Online Store' : 'Clinic / Lead Only' }}
+                  </span>
+                </div>
               </td>
 
               <!-- Price -->
@@ -256,29 +296,37 @@
                 ₹{{ Number(p.price).toFixed(2) }}
               </td>
 
-              <!-- Real-time Stock Toggle Button -->
+              <!-- Real-time Stock Toggle Button + Qty -->
               <td class="py-3 px-4 text-center">
-                <button
-                  type="button"
-                  :disabled="isTogglingStock === p.id || !canUpdateStock"
-                  @click="toggleStock(p)"
-                  :class="[
-                    'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-all border shadow-2xs',
-                    p.stockStatus === 'in_stock'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100'
-                      : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
-                  ]"
-                  :title="canUpdateStock ? 'Click to toggle stock status' : 'Stock status'"
-                >
-                  <span
+                <div class="inline-flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    :disabled="isTogglingStock === p.id || !canUpdateStock"
+                    @click="toggleStock(p)"
                     :class="[
-                      'w-2 h-2 rounded-full',
-                      p.stockStatus === 'in_stock' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
+                      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-all border shadow-2xs',
+                      p.stockStatus === 'in_stock'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100'
+                        : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
                     ]"
-                  ></span>
-                  <span>{{ p.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}</span>
-                  <span v-if="isTogglingStock === p.id" class="animate-spin text-[10px]">⟳</span>
-                </button>
+                    :title="canUpdateStock ? 'Click to toggle stock status' : 'Stock status'"
+                  >
+                    <span
+                      :class="[
+                        'w-2 h-2 rounded-full',
+                        p.stockStatus === 'in_stock' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
+                      ]"
+                    ></span>
+                    <span>{{ p.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}</span>
+                    <span v-if="isTogglingStock === p.id" class="animate-spin text-[10px]">⟳</span>
+                  </button>
+                  <span
+                    class="text-[11px] font-mono font-semibold"
+                    :class="(p.stockQuantity ?? 0) <= (p.lowStockThreshold ?? 10) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'"
+                  >
+                    Qty: {{ p.stockQuantity ?? 0 }}
+                  </span>
+                </div>
               </td>
 
               <!-- Lifecycle Status -->
@@ -314,15 +362,14 @@
                 >
                   <UIcon name="i-heroicons-eye" class="w-4 h-4" />
                 </NuxtLink>
-                <button
+                <NuxtLink
                   v-if="canEditProduct"
-                  type="button"
-                  @click="openEditDrawer(p)"
-                  class="p-1.5 rounded-lg text-slate-500 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                  :to="`/products/edit/${p.id}`"
+                  class="p-1.5 rounded-lg text-slate-500 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors inline-block"
                   title="Edit Product"
                 >
                   <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
-                </button>
+                </NuxtLink>
               </td>
             </tr>
           </tbody>
@@ -536,6 +583,29 @@
             </div>
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Stock Quantity</label>
+              <input
+                v-model.number="productForm.stockQuantity"
+                type="number"
+                min="0"
+                placeholder="e.g. 50"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Low Stock Alert Threshold</label>
+              <input
+                v-model.number="productForm.lowStockThreshold"
+                type="number"
+                min="0"
+                placeholder="10"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+          </div>
+
           <!-- Price Change Reason if Editing -->
           <div v-if="editingProductId && isPriceChanged" class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 space-y-1">
             <label class="block text-xs font-semibold text-amber-900 dark:text-amber-200">Price Change Reason (Logged to Audit)</label>
@@ -545,6 +615,42 @@
               placeholder="e.g., Raw herb market price revised"
               class="w-full px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-amber-500/20"
             />
+          </div>
+
+          <!-- GST & HSN Configuration -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">HSN Code</label>
+              <input
+                v-model="productForm.hsnCode"
+                type="text"
+                placeholder="e.g. 30049011"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">GST Rate (%)</label>
+              <select
+                v-model.number="productForm.gstRate"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs"
+              >
+                <option :value="0">0% (Exempt)</option>
+                <option :value="5">5% GST</option>
+                <option :value="12">12% GST</option>
+                <option :value="18">18% GST</option>
+                <option :value="28">28% GST</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tax Mode</label>
+              <select
+                v-model="productForm.taxInclusive"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs"
+              >
+                <option :value="true">GST Inclusive (MRP)</option>
+                <option :value="false">GST Exclusive (+Tax)</option>
+              </select>
+            </div>
           </div>
 
           <!-- Usage Description -->
@@ -612,6 +718,86 @@
               ></textarea>
             </div>
           </div>
+
+          <!-- Online Storefront Toggle & Website Details -->
+          <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold text-slate-900 dark:text-white">Sell Online (Website Storefront)</p>
+                <p class="text-[11px] text-slate-500">When off, this product is only available via Leads &amp; Clinic orders.</p>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input v-model="productForm.sellOnline" type="checkbox" class="rounded text-teal-600 w-4 h-4" />
+                <span class="text-xs font-semibold" :class="productForm.sellOnline ? 'text-teal-600' : 'text-slate-500'">
+                  {{ productForm.sellOnline ? 'Online Enabled' : 'Clinic / Lead Only' }}
+                </span>
+              </label>
+            </div>
+
+            <div v-if="productForm.sellOnline" class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Primary Product Image URL</label>
+                  <input v-model="productForm.imageUrl" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Website URL Slug (auto if blank)</label>
+                  <input v-model="productForm.webSlug" type="text" placeholder="e.g., kudampuli-lehyam" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Short Website Tagline (max 160 chars)</label>
+                <input v-model="productForm.shortDescription" type="text" maxlength="160" placeholder="Brief summary shown on product cards..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Website Description</label>
+                <textarea v-model="productForm.webDescription" rows="3" placeholder="Detailed storefront description, story, and benefits for customers..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs"></textarea>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Key Ingredients</label>
+                  <textarea v-model="productForm.ingredients" rows="2" placeholder="Active botanicals & composition..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs"></textarea>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Key Highlights (one per line)</label>
+                  <textarea v-model="productForm.webHighlightsText" rows="2" placeholder="100% Classical Formula&#10;Doctor Formulated" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs"></textarea>
+                </div>
+              </div>
+
+              <!-- Gallery Images -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">Gallery Images</label>
+                  <button type="button" @click="productForm.galleryImages.push('')" class="text-[11px] font-semibold text-teal-600 hover:underline">+ Add Image URL</button>
+                </div>
+                <div v-for="(img, idx) in productForm.galleryImages" :key="idx" class="flex items-center gap-2">
+                  <input v-model="productForm.galleryImages[idx]" type="url" placeholder="https://.../gallery-image.jpg" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs" />
+                  <button type="button" @click="productForm.galleryImages.splice(idx, 1)" class="text-rose-500 text-xs font-bold px-2">×</button>
+                </div>
+              </div>
+
+              <!-- Testimonial Videos -->
+              <div class="space-y-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+                <div class="flex items-center justify-between">
+                  <label class="inline-flex items-center gap-2 cursor-pointer">
+                    <input v-model="productForm.showTestimonials" type="checkbox" class="rounded text-teal-600" />
+                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Showcase Testimonial Videos on Website</span>
+                  </label>
+                  <button v-if="productForm.showTestimonials" type="button" @click="productForm.testimonialVideos.push({ title: '', url: '' })" class="text-[11px] font-semibold text-teal-600 hover:underline">+ Add Video</button>
+                </div>
+                <div v-if="productForm.showTestimonials" class="space-y-1.5">
+                  <div v-for="(vid, idx) in productForm.testimonialVideos" :key="idx" class="grid grid-cols-12 gap-2 items-center">
+                    <input v-model="vid.title" type="text" placeholder="Video title" class="col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs" />
+                    <input v-model="vid.url" type="url" placeholder="YouTube / Vimeo / MP4 URL" class="col-span-6 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs" />
+                    <button type="button" @click="productForm.testimonialVideos.splice(idx, 1)" class="col-span-1 text-rose-500 text-xs font-bold">×</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Drawer Footer -->
@@ -642,6 +828,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase || 'http://localhost:4000/api/v1';
@@ -700,6 +887,7 @@ const filters = ref({
   stockStatus: '',
   status: '',
   prescriptionRequired: '',
+  sellOnline: '',
 });
 
 // Bulk Stock Modal
@@ -719,6 +907,11 @@ const productForm = ref({
   name: '',
   categoryId: null as number | null,
   price: 0,
+  stockQuantity: 0,
+  lowStockThreshold: 10,
+  hsnCode: '',
+  gstRate: 0,
+  taxInclusive: true,
   usageDescription: '',
   packSize: '',
   shelfLifeMonths: 24,
@@ -726,6 +919,16 @@ const productForm = ref({
   howToUse: '',
   contraindications: '',
   priceChangeReason: '',
+  sellOnline: false,
+  imageUrl: '',
+  webSlug: '',
+  shortDescription: '',
+  webDescription: '',
+  ingredients: '',
+  webHighlightsText: '',
+  galleryImages: [] as string[],
+  showTestimonials: false,
+  testimonialVideos: [] as Array<{ title: string; url: string }>,
 });
 
 const isPriceChanged = computed(() => {
@@ -755,6 +958,12 @@ const debounceSearch = () => {
 
 const setRxFilter = (val: string) => {
   filters.value.prescriptionRequired = val;
+  pagination.value.page = 1;
+  fetchProducts();
+};
+
+const setOnlineFilter = (val: string) => {
+  filters.value.sellOnline = val;
   pagination.value.page = 1;
   fetchProducts();
 };
@@ -793,6 +1002,7 @@ const fetchProducts = async () => {
     if (filters.value.categoryId) params.set('categoryId', String(filters.value.categoryId));
     if (filters.value.stockStatus) params.set('stockStatus', filters.value.stockStatus);
     if (filters.value.status) params.set('status', filters.value.status);
+    if (filters.value.sellOnline !== '') params.set('sellOnline', filters.value.sellOnline);
     if (filters.value.prescriptionRequired !== '') {
       params.set('prescriptionRequired', filters.value.prescriptionRequired);
     }
@@ -882,6 +1092,11 @@ const openAddDrawer = () => {
     name: '',
     categoryId: selectedParentCategoryId.value,
     price: 0,
+    stockQuantity: 0,
+    lowStockThreshold: 10,
+    hsnCode: '',
+    gstRate: 0,
+    taxInclusive: true,
     usageDescription: '',
     packSize: '',
     shelfLifeMonths: 24,
@@ -889,6 +1104,16 @@ const openAddDrawer = () => {
     howToUse: '',
     contraindications: '',
     priceChangeReason: '',
+    sellOnline: false,
+    imageUrl: '',
+    webSlug: '',
+    shortDescription: '',
+    webDescription: '',
+    ingredients: '',
+    webHighlightsText: '',
+    galleryImages: [],
+    showTestimonials: false,
+    testimonialVideos: [],
   };
   showProductDrawer.value = true;
 };
@@ -911,6 +1136,11 @@ const openEditDrawer = (product: any) => {
     name: product.name,
     categoryId: product.categoryId,
     price: Number(product.price),
+    stockQuantity: Number(product.stockQuantity ?? 0),
+    lowStockThreshold: Number(product.lowStockThreshold ?? 10),
+    hsnCode: product.hsnCode || '',
+    gstRate: Number(product.gstRate || 0),
+    taxInclusive: product.taxInclusive !== false,
     usageDescription: product.usageDescription || '',
     packSize: product.packSize || '',
     shelfLifeMonths: product.shelfLifeMonths || 24,
@@ -918,6 +1148,18 @@ const openEditDrawer = (product: any) => {
     howToUse: product.howToUse || '',
     contraindications: product.precautions || product.contraindications || '',
     priceChangeReason: '',
+    sellOnline: Boolean(product.sellOnline),
+    imageUrl: product.imageUrl || '',
+    webSlug: product.webSlug || '',
+    shortDescription: product.shortDescription || '',
+    webDescription: product.webDescription || '',
+    ingredients: product.ingredients || '',
+    webHighlightsText: Array.isArray(product.webHighlights) ? product.webHighlights.join('\n') : '',
+    galleryImages: Array.isArray(product.galleryImages) ? [...product.galleryImages] : [],
+    showTestimonials: Boolean(product.showTestimonials),
+    testimonialVideos: Array.isArray(product.testimonialVideos)
+      ? product.testimonialVideos.map((v: any) => ({ title: v.title || '', url: v.url || '' }))
+      : [],
   };
   showProductDrawer.value = true;
 };
@@ -950,6 +1192,11 @@ const saveProduct = async () => {
       name: productForm.value.name.trim(),
       categoryId: effectiveCategoryId,
       price: Number(productForm.value.price) >= 0 ? Number(productForm.value.price) : 0,
+      stockQuantity: Number(productForm.value.stockQuantity) >= 0 ? Math.floor(Number(productForm.value.stockQuantity)) : 0,
+      lowStockThreshold: Number(productForm.value.lowStockThreshold) >= 0 ? Math.floor(Number(productForm.value.lowStockThreshold)) : 10,
+      hsnCode: productForm.value.hsnCode?.trim() || null,
+      gstRate: Number(productForm.value.gstRate) || 0,
+      taxInclusive: productForm.value.taxInclusive !== false,
       usageDescription: productForm.value.usageDescription?.trim() || productForm.value.name.trim(),
       packSize: productForm.value.packSize?.trim() || null,
       howToUse: productForm.value.howToUse?.trim() || null,
@@ -958,6 +1205,20 @@ const saveProduct = async () => {
       prescriptionRequired: false,
       approvalConfirmed: true,
       status: 'approved',
+      sellOnline: Boolean(productForm.value.sellOnline),
+      imageUrl: productForm.value.imageUrl?.trim() || null,
+      webSlug: productForm.value.webSlug?.trim() || null,
+      shortDescription: productForm.value.shortDescription?.trim() || null,
+      webDescription: productForm.value.webDescription?.trim() || null,
+      ingredients: productForm.value.ingredients?.trim() || null,
+      webHighlights: productForm.value.webHighlightsText
+        ? productForm.value.webHighlightsText.split('\n').map((s) => s.trim()).filter(Boolean)
+        : [],
+      galleryImages: productForm.value.galleryImages.map((s) => s.trim()).filter(Boolean),
+      showTestimonials: Boolean(productForm.value.showTestimonials),
+      testimonialVideos: productForm.value.testimonialVideos
+        .filter((v) => v.url?.trim())
+        .map((v) => ({ title: v.title?.trim() || undefined, url: v.url.trim() })),
     };
 
     if (editingProductId.value && productForm.value.priceChangeReason) {

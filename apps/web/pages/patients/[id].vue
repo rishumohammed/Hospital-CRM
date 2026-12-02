@@ -217,7 +217,7 @@
                 </span>
                 <NuxtLink
                   v-if="canSeeCases"
-                  :to="`/cases/${c.id}`"
+                  :to="`/cases/${c.id}?from=patients`"
                   class="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
                 >
                   Case #{{ c.id }} Detail &rarr;
@@ -242,7 +242,7 @@
               </div>
 
               <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Discharge & Aftercare</span>
+                <span class="text-slate-400 font-semibold block uppercase text-[10px]">Discharge & After Care</span>
                 <span class="font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">
                   {{ c.dischargeDate ? `Discharged: ${formatDate(c.dischargeDate)}` : (c.stage === 'completed' ? 'Completed & Closed' : 'In Treatment') }}
                 </span>

@@ -21,6 +21,7 @@ import { taskRoutes } from './modules/tasks/task.routes';
 import { interactionRoutes } from './modules/interactions/interaction.routes';
 import { notificationRoutes } from './modules/notifications/notification.routes';
 import { caseRoutes } from './modules/cases/case.routes';
+import { labRoutes } from './modules/cases/lab.routes';
 import { patientRoutes } from './modules/patients/patient.routes';
 import { reportRoutes } from './modules/reports/report.routes';
 import { escalationRoutes } from './modules/escalations/escalation.routes';
@@ -35,6 +36,10 @@ import { doctorRoutes } from './modules/doctors/doctor.routes';
 import { backupRoutes } from './modules/backup/backup.routes';
 import { orderRoutes } from './modules/orders/order.routes';
 import { productCustomerRoutes } from './modules/product-customers/product-customer.routes';
+import { roomRoutes } from './modules/rooms/room.routes';
+import { receptionRoutes } from './modules/reception/reception.routes';
+import { financeRoutes } from './modules/finance/finance.routes';
+import { therapyRoutes } from './modules/therapy/therapy.routes';
 
 export async function buildApp() {
   const isTest = process.env.NODE_ENV === 'test';
@@ -184,6 +189,7 @@ export async function buildApp() {
   await fastify.register(interactionRoutes, { prefix: '/api/v1/interactions' });
   await fastify.register(notificationRoutes, { prefix: '/api/v1/notifications' });
   await fastify.register(caseRoutes, { prefix: '/api/v1' });
+  await fastify.register(labRoutes, { prefix: '/api/v1' });
   await fastify.register(patientRoutes, { prefix: '/api/v1' });
   await fastify.register(reportRoutes, { prefix: '/api/v1' });
   await fastify.register(escalationRoutes, { prefix: '/api/v1/escalations' });
@@ -198,6 +204,10 @@ export async function buildApp() {
   await fastify.register(backupRoutes, { prefix: '/api/v1' });
   await fastify.register(orderRoutes, { prefix: '/api/v1' });
   await fastify.register(productCustomerRoutes, { prefix: '/api/v1' });
+  await fastify.register(roomRoutes, { prefix: '/api/v1' });
+  await fastify.register(receptionRoutes, { prefix: '/api/v1' });
+  await fastify.register(financeRoutes, { prefix: '/api/v1' });
+  await fastify.register(therapyRoutes, { prefix: '/api/v1' });
 
   return fastify;
 }

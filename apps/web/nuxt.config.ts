@@ -53,4 +53,18 @@ export default defineNuxtConfig({
   unhead: {
     legacy: true,
   },
+  hooks: {
+    'vite:extendConfig'(config) {
+      config.resolve ??= {};
+      const legacyAlias = { find: /^unhead$/, replacement: 'unhead/legacy' };
+      if (Array.isArray(config.resolve.alias)) {
+        config.resolve.alias.unshift(legacyAlias);
+      } else {
+        config.resolve.alias = [
+          legacyAlias,
+          ...Object.entries(config.resolve.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
+        ];
+      }
+    },
+  },
 });

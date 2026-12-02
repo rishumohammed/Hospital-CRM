@@ -4,18 +4,13 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-          <span>{{ activeLeadType === 'product' ? 'Product Desk: Leads' : 'Support Desk: Leads' }}</span>
+          <span>{{ activeLeadType === 'product' ? 'Product: Leads' : 'Support: Leads' }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold">
             {{ pagination.total }} {{ selectedDateRange === 'today' ? 'Today' : 'Total' }}
           </span>
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          <template v-if="selectedStaffName">
-            Showing inquiries assigned to <strong class="text-teal-700 dark:text-teal-300 font-semibold">{{ selectedStaffName }}</strong>
-          </template>
-          <template v-else>
-            {{ activeLeadType === 'product' ? 'Respond to customer product inquiries, cross-sell remedies, and track orders' : 'Respond to new inquiries within SLA, qualify patients, and book appointments' }}
-          </template>
+        <p v-if="selectedStaffName" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          Showing inquiries assigned to <strong class="text-teal-700 dark:text-teal-300 font-semibold">{{ selectedStaffName }}</strong>
         </p>
       </div>
 
@@ -202,7 +197,7 @@
           v-if="selectedDateRange === 'today' && tasksDueTodayCount > 0"
           @click.stop="navigateTo('/follow-ups')"
           class="mt-2.5 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer"
-          title="Open Follow-up Desk to view today's scheduled callbacks"
+          title="Open Follow-up to view today's scheduled follow-ups"
         >
           <span>📅</span>
           <span>{{ tasksDueTodayCount }} Callbacks Due Today</span>

@@ -1,0 +1,158 @@
+import { FastifyPluginAsync } from 'fastify';
+import {
+  Permissions,
+  createTherapySessionSchema,
+  updateTherapySessionStatusSchema,
+  recordTherapyPaymentSchema,
+  upsertTherapyCatalogSchema,
+} from '@hospital-crm/shared';
+import { authenticate, requirePermission } from '../auth/auth.middleware';
+import {
+  listTherapySessions,
+  createTherapySession,
+  updateTherapySessionStatus,
+  recordTherapyPaymentOrInvoice,
+  listTherapyCatalog,
+  createTherapyCatalogItem,
+  updateTherapyCatalogItem,
+} from './therapy.service';
+
+export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.register(async (authGroup) => {
+    authGroup.addHook('preHandler', authenticate);
+
+    // ==================== THERAPY SESSIONS ====================
+
+    authGroup.get(
+      '/therapy/sessions',
+      { preHandler: [requirePermission(Permissions.THERAPY_VIEW)] },
+      async (req, reply) => {
+        const query = req.query as Record<string, string>;
+        const result = await listTherapySessions({
+          date: query.date,
+          executionStatus: query.executionStatus,
+          paymentStatus: query.paymentStatus,
+          therapyId: query.therapyId ? Number(query.therapyId) : undefined,
+          therapistId: query.therapistId ? Number(query.therapistId) : undefined,
+          branchId: query.branchId ? Number(query.branchId) : undefined,
+          search: query.search,
+        });
+        return reply.send(result);
+      }
+    );
+
+    authGroup.post(
+      '/therapy/sessions',
+      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      async (req, reply) => {
+        const parsed = createTherapySessionSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid therapy session payload',
+            },
+          });
+        }
+        const session = await createTherapySession(parsed.data, req.user!);
+        return reply.status(201).send(session);
+      }
+    );
+
+    authGroup.patch(
+      '/therapy/sessions/:id/status',
+      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const sessionId = parseInt(id, 10);
+        if (isNaN(sessionId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid session ID' } });
+        }
+        const parsed = updateTherapySessionStatusSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid status update payload',
+            },
+          });
+        }
+        const updated = await updateTherapySessionStatus(sessionId, parsed.data);
+        return reply.send(updated);
+      }
+    );
+
+    authGroup.post(
+      '/therapy/sessions/:id/payment',
+      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const sessionId = parseInt(id, 10);
+        if (isNaN(sessionId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid session ID' } });
+        }
+        const parsed = recordTherapyPaymentSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid payment payload',
+            },
+          });
+        }
+        const updated = await recordTherapyPaymentOrInvoice(sessionId, parsed.data, req.user!);
+        return reply.send(updated);
+      }
+    );
+
+    // ==================== THERAPY CATALOG (SETTINGS) ====================
+
+    authGroup.get('/therapy/catalog', async (req, reply) => {
+      const query = req.query as { includeInactive?: string };
+      const items = await listTherapyCatalog(query.includeInactive === 'true');
+      return reply.send({ data: items });
+    });
+
+    authGroup.post(
+      '/therapy/catalog',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const parsed = upsertTherapyCatalogSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid therapy catalog payload',
+            },
+          });
+        }
+        const created = await createTherapyCatalogItem(parsed.data);
+        return reply.status(201).send(created);
+      }
+    );
+
+    authGroup.patch(
+      '/therapy/catalog/:id',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const therapyId = parseInt(id, 10);
+        if (isNaN(therapyId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid therapy ID' } });
+        }
+        const parsed = upsertTherapyCatalogSchema.partial().safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid therapy update payload',
+            },
+          });
+        }
+        const updated = await updateTherapyCatalogItem(therapyId, parsed.data);
+        return reply.send(updated);
+      }
+    );
+  });
+};
+

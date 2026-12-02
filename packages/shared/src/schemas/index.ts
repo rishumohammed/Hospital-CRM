@@ -236,6 +236,7 @@ export const caseFilterSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
   stage: z.string().optional(),
+  stages: z.string().optional(),
   careType: z.string().optional(),
   branchId: z.coerce.number().int().positive().optional(),
   departmentId: z.coerce.number().int().positive().optional(),
@@ -246,6 +247,11 @@ export const caseFilterSchema = z.object({
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   advisedAdmission: z.preprocess((val) => {
+    if (val === 'true' || val === true) return true;
+    if (val === 'false' || val === false) return false;
+    return undefined;
+  }, z.boolean().optional()).optional(),
+  excludeConsultationOnly: z.preprocess((val) => {
     if (val === 'true' || val === true) return true;
     if (val === 'false' || val === false) return false;
     return undefined;
@@ -263,7 +269,48 @@ export const consultationOutcomeSchema = z.object({
   treatingDoctorId: z.number().int().positive().optional().nullable(),
   estimatedAmount: z.number().nonnegative().optional().nullable(),
   planNote: z.string().max(2000).optional().default(''),
+  diagnosis: z.string().trim().max(2000).optional().nullable(),
+  diagnosisType: z.enum(['provisional', 'working', 'final']).optional().default('provisional'),
+  systolic: z.number().int().min(40).max(300).optional().nullable(),
+  diastolic: z.number().int().min(20).max(200).optional().nullable(),
+  pulse: z.number().int().min(20).max(250).optional().nullable(),
+}).refine(
+  (data) => {
+    const hasSys = data.systolic !== undefined && data.systolic !== null;
+    const hasDia = data.diastolic !== undefined && data.diastolic !== null;
+    if (hasSys !== hasDia) return false;
+    if (hasSys && hasDia && data.systolic! <= data.diastolic!) return false;
+    return true;
+  },
+  {
+    message: 'Both systolic and diastolic BP are required when recording BP, and systolic must be greater than diastolic',
+    path: ['systolic'],
+  }
+);
+
+export const recordDiagnosisSchema = z.object({
+  diagnosis: z.string().trim().min(2, 'Diagnosis must be at least 2 characters').max(2000),
+  diagnosisType: z.enum(['provisional', 'working', 'final']).optional().default('provisional'),
+  clinicalNotes: z.string().trim().max(2000).optional().nullable(),
 });
+
+export type RecordDiagnosisInput = z.infer<typeof recordDiagnosisSchema>;
+
+export const recordVitalSchema = z.object({
+  systolic: z.number().int().min(40, 'Systolic BP must be at least 40 mmHg').max(300, 'Systolic BP must be at most 300 mmHg'),
+  diastolic: z.number().int().min(20, 'Diastolic BP must be at least 20 mmHg').max(200, 'Diastolic BP must be at most 200 mmHg'),
+  pulse: z.number().int().min(20).max(250).optional().nullable(),
+  position: z.enum(['sitting', 'standing', 'supine']).optional().nullable(),
+  context: z.enum(['consultation', 'inpatient_round', 'periodic_visit', 'other']).optional().default('other'),
+  scheduledVisitId: z.number().int().positive().optional().nullable(),
+  notes: z.string().trim().max(500).optional().nullable(),
+  recordedAt: z.string().datetime().optional().nullable(),
+}).refine((data) => data.systolic > data.diastolic, {
+  message: 'Systolic BP must be greater than diastolic BP',
+  path: ['systolic'],
+});
+
+export type RecordVitalInput = z.infer<typeof recordVitalSchema>;
 
 export const updateCaseSchema = z.object({
   careType: z
@@ -306,6 +353,16 @@ export const advanceCaseStageSchema = z.object({
   emergencyReason: z.string().max(500).optional().nullable(),
   notStartedReasonId: z.number().int().positive().optional().nullable(),
   closureCodeId: z.number().int().positive().optional().nullable(),
+  bedId: z.number().int().positive().optional().nullable(),
+  wardBed: z.string().max(120).optional().nullable(),
+  careType: z
+    .enum([
+      CareTypes.CONSULTATION_ONLY,
+      CareTypes.OPD_COURSE,
+      CareTypes.IN_PATIENT,
+      CareTypes.PROCEDURE,
+    ])
+    .optional(),
   note: z.string().max(500).optional(),
 });
 
@@ -313,6 +370,7 @@ export const treatmentCompletedSchema = z.object({
   treatmentCompletedAt: z.string().datetime({ message: 'Valid ISO datetime required' }),
   dischargeDate: z.string().datetime().optional().nullable(),
   note: z.string().max(500).optional(),
+  dischargeSummary: z.string().max(10000).optional().nullable(),
 });
 
 export const closeCaseSchema = z.object({
@@ -748,6 +806,10 @@ export const markVisitAttendanceSchema = z.object({
   status: z.enum([VisitStatuses.ATTENDED, VisitStatuses.MISSED]),
   missed_reason_id: z.number().int().positive().optional().nullable(),
   missedReasonId: z.number().int().positive().optional().nullable(),
+  therapist_id: z.number().int().positive().optional().nullable(),
+  therapistId: z.number().int().positive().optional().nullable(),
+  therapist_rating: z.number().int().min(1).max(5).optional().nullable(),
+  therapistRating: z.number().int().min(1).max(5).optional().nullable(),
   note: z.string().max(1000).optional().nullable(),
 }).refine(
   (data) => {
@@ -972,6 +1034,12 @@ export const createProductSchema = z.object({
   precautions: z.string().trim().max(2000).optional().nullable(),
   prescriptionRequired: z.boolean().default(false).optional(),
   prescription_required: z.boolean().default(false).optional(),
+  hsnCode: z.string().trim().max(20).optional().nullable(),
+  hsn_code: z.string().trim().max(20).optional().nullable(),
+  gstRate: z.coerce.number().min(0).max(100).optional(),
+  gst_rate: z.coerce.number().min(0).max(100).optional(),
+  taxInclusive: z.boolean().optional(),
+  tax_inclusive: z.boolean().optional(),
   refillDays: z
     .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
     .optional()
@@ -982,12 +1050,21 @@ export const createProductSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v === '' || v === 0 || !v ? null : Number(v))),
-  imageUrl: z.string().url().max(500).optional().nullable().or(z.literal('')),
-  image_url: z.string().url().max(500).optional().nullable().or(z.literal('')),
+  imageUrl: z.string().max(500).optional().nullable().or(z.literal('')),
+  image_url: z.string().max(500).optional().nullable().or(z.literal('')),
   internalNote: z.string().trim().max(2000).optional().nullable(),
   internal_note: z.string().trim().max(2000).optional().nullable(),
   status: z.enum(['draft', 'approved', 'archived']).default('draft').optional(),
   approvalConfirmed: z.boolean().optional(),
+  stockQuantity: z.coerce.number().int().min(0).optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).optional(),
+  sellOnline: z.boolean().optional(),
+  webSlug: z.string().trim().max(180).optional().nullable(),
+  webDescription: z.string().trim().max(10000).optional().nullable(),
+  galleryImages: z.array(z.string().trim().max(500)).optional().nullable(),
+  testimonialVideos: z.array(z.object({ title: z.string().trim().max(150).optional(), url: z.string().trim().max(500) })).optional().nullable(),
+  showTestimonials: z.boolean().optional(),
+  webHighlights: z.array(z.string().trim().max(250)).optional().nullable(),
 }).refine((data) => data.categoryId !== undefined || data.category_id !== undefined, {
   message: 'Category is required',
 });
@@ -1022,6 +1099,12 @@ export const updateProductSchema = z.object({
   precautions: z.string().trim().max(2000).optional().nullable(),
   prescriptionRequired: z.boolean().optional(),
   prescription_required: z.boolean().optional(),
+  hsnCode: z.string().trim().max(20).optional().nullable(),
+  hsn_code: z.string().trim().max(20).optional().nullable(),
+  gstRate: z.coerce.number().min(0).max(100).optional(),
+  gst_rate: z.coerce.number().min(0).max(100).optional(),
+  taxInclusive: z.boolean().optional(),
+  tax_inclusive: z.boolean().optional(),
   refillDays: z
     .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
     .optional()
@@ -1039,6 +1122,15 @@ export const updateProductSchema = z.object({
   status: z.enum(['draft', 'approved', 'archived']).optional(),
   approvalConfirmed: z.boolean().optional(),
   approval_confirmed: z.boolean().optional(),
+  stockQuantity: z.coerce.number().int().min(0).optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).optional(),
+  sellOnline: z.boolean().optional(),
+  webSlug: z.string().trim().max(180).optional().nullable(),
+  webDescription: z.string().trim().max(10000).optional().nullable(),
+  galleryImages: z.array(z.string().trim().max(500)).optional().nullable(),
+  testimonialVideos: z.array(z.object({ title: z.string().trim().max(150).optional(), url: z.string().trim().max(500) })).optional().nullable(),
+  showTestimonials: z.boolean().optional(),
+  webHighlights: z.array(z.string().trim().max(250)).optional().nullable(),
 });
 
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
@@ -1062,10 +1154,19 @@ export const approveProductSchema = z.object({
 export const updateProductStockSchema = z.object({
   stockStatus: z.enum(['in_stock', 'out_of_stock']).optional(),
   stock_status: z.enum(['in_stock', 'out_of_stock']).optional(),
+  stockQuantity: z.coerce.number().int().min(0).optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).optional(),
   note: z.string().max(500).optional().nullable(),
-}).refine((data) => data.stockStatus !== undefined || data.stock_status !== undefined, {
-  message: 'Stock status is required',
-});
+}).refine(
+  (data) =>
+    data.stockStatus !== undefined ||
+    data.stock_status !== undefined ||
+    data.stockQuantity !== undefined ||
+    data.lowStockThreshold !== undefined,
+  {
+    message: 'Stock status or stock quantity is required',
+  }
+);
 
 export const bulkStockUpdateSchema = z.object({
   productIds: z.array(z.coerce.number().int().positive()).min(1, 'Select at least one product').optional(),
@@ -1227,6 +1328,152 @@ export const updateDoctorSchema = z.object({
 
 export type CreateDoctorInput = z.infer<typeof createDoctorSchema>;
 export type UpdateDoctorInput = z.infer<typeof updateDoctorSchema>;
+
+// Finance: Invoicing & Accounts Schemas
+export const invoiceItemInputSchema = z.object({
+  productId: z.coerce.number().int().positive().optional().nullable(),
+  description: z.string().trim().min(1, 'Item description is required').max(255),
+  hsnSac: z.string().trim().max(20).optional().nullable(),
+  quantity: z.coerce.number().int().positive().default(1),
+  unitPrice: z.coerce.number().min(0, 'Unit price must be 0 or greater'),
+  discount: z.coerce.number().min(0).default(0),
+  gstRate: z.coerce.number().min(0).max(100).default(0),
+  taxInclusive: z.boolean().default(true),
+});
+
+export const createInvoiceSchema = z.object({
+  invoiceType: z.enum(['case_billing', 'order', 'lab', 'pharmacy', 'manual']).default('manual'),
+  status: z.enum(['draft', 'issued']).default('issued'),
+  branchId: z.coerce.number().int().positive().optional(),
+  patientId: z.coerce.number().int().positive().optional().nullable(),
+  caseId: z.coerce.number().int().positive().optional().nullable(),
+  orderId: z.coerce.number().int().positive().optional().nullable(),
+  labInvestigationId: z.coerce.number().int().positive().optional().nullable(),
+  customerId: z.coerce.number().int().positive().optional().nullable(),
+
+  partyName: z.string().trim().min(1, 'Party name is required').max(150).optional(),
+  partyPhone: z.string().trim().max(30).optional().nullable(),
+  partyEmail: z.string().trim().max(150).optional().nullable(),
+  partyAddress: z.string().trim().max(1000).optional().nullable(),
+  partyGstin: z.string().trim().max(20).optional().nullable(),
+
+  discountAmount: z.coerce.number().min(0).default(0),
+  isInterState: z.boolean().default(false),
+  placeOfSupply: z.string().trim().max(100).optional().nullable(),
+  issueDate: z.string().optional().nullable(),
+  dueDate: z.string().optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+  terms: z.string().max(2000).optional().nullable(),
+
+  items: z.array(invoiceItemInputSchema).optional(),
+  initialPayment: z.object({
+    amount: z.coerce.number().positive(),
+    paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'cheque', 'cod']),
+    referenceNumber: z.string().trim().max(100).optional().nullable(),
+    notes: z.string().max(500).optional().nullable(),
+  }).optional().nullable(),
+});
+
+export const updateInvoiceSchema = z.object({
+  status: z.enum(['draft', 'issued', 'overdue']).optional(),
+  dueDate: z.string().optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+  terms: z.string().max(2000).optional().nullable(),
+  partyGstin: z.string().trim().max(20).optional().nullable(),
+  partyAddress: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const voidInvoiceSchema = z.object({
+  reason: z.string().trim().min(3, 'Void reason is required').max(500),
+});
+
+export const recordPaymentSchema = z.object({
+  amount: z.coerce.number().positive('Payment amount must be greater than zero'),
+  paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'cheque', 'cod']),
+  paymentType: z.enum(['payment', 'refund']).default('payment'),
+  referenceNumber: z.string().trim().max(100).optional().nullable(),
+  paymentDate: z.string().optional().nullable(),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+export const createExpenseSchema = z.object({
+  branchId: z.coerce.number().int().positive().optional(),
+  expenseHeaderId: z.coerce.number().int().positive().optional().nullable(),
+  category: z.string().trim().min(1).max(100).optional(),
+  vendorName: z.string().trim().min(2, 'Vendor / payee name is required').max(150),
+  amount: z.coerce.number().positive('Amount must be greater than zero'),
+  paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'cheque']),
+  referenceNumber: z.string().trim().max(100).optional().nullable(),
+  expenseDate: z.string().optional().nullable(),
+  notes: z.string().max(1000).optional().nullable(),
+}).refine((data) => Boolean(data.expenseHeaderId || data.category?.trim()), {
+  message: 'Expense header is required',
+});
+
+export const createExpenseHeaderSchema = z.object({
+  name: z.string().trim().min(2, 'Header name is required').max(100),
+  description: z.string().trim().max(255).optional().nullable(),
+  active: z.boolean().optional().default(true),
+  sortOrder: z.coerce.number().int().optional().default(0),
+});
+
+export const updateExpenseHeaderSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  description: z.string().trim().max(255).optional().nullable(),
+  active: z.boolean().optional(),
+  sortOrder: z.coerce.number().int().optional(),
+});
+
+export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
+export type UpdateInvoiceInput = z.infer<typeof updateInvoiceSchema>;
+export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
+export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
+export type CreateExpenseHeaderInput = z.infer<typeof createExpenseHeaderSchema>;
+export type UpdateExpenseHeaderInput = z.infer<typeof updateExpenseHeaderSchema>;
+
+// Therapy Operations & Catalog Schemas
+export const createTherapySessionSchema = z.object({
+  patientId: z.coerce.number().int().positive('Patient is required'),
+  caseId: z.coerce.number().int().positive().optional().nullable(),
+  branchId: z.coerce.number().int().positive().optional(),
+  therapyId: z.coerce.number().int().positive('Therapy is required'),
+  therapistId: z.coerce.number().int().positive().optional().nullable(),
+  roomId: z.coerce.number().int().positive().optional().nullable(),
+  scheduledDate: z.string().optional().nullable(),
+  billingAmount: z.coerce.number().min(0).optional(),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+export const updateTherapySessionStatusSchema = z.object({
+  executionStatus: z.enum(['queued', 'in_progress', 'completed', 'missed', 'cancelled']).optional(),
+  therapistId: z.coerce.number().int().positive().optional().nullable(),
+  roomId: z.coerce.number().int().positive().optional().nullable(),
+  therapistNotes: z.string().max(2000).optional().nullable(),
+});
+
+export const recordTherapyPaymentSchema = z.object({
+  paymentMethod: z.enum(['cash', 'upi', 'card']),
+  generateInvoice: z.boolean().optional().default(false),
+});
+
+export const upsertTherapyCatalogSchema = z.object({
+  code: z.string().trim().min(2).max(50).optional(),
+  labelEn: z.string().trim().min(2, 'Therapy name is required').max(100),
+  labelMl: z.string().trim().max(100).optional(),
+  price: z.coerce.number().min(0).default(0),
+  durationMinutes: z.coerce.number().int().positive().default(60),
+  gstRate: z.coerce.number().min(0).max(100).default(0),
+  sacCode: z.string().trim().max(20).optional().nullable(),
+  description: z.string().max(1000).optional().nullable(),
+  active: z.boolean().optional().default(true),
+  sort: z.coerce.number().int().optional().default(0),
+});
+
+export type CreateTherapySessionInput = z.infer<typeof createTherapySessionSchema>;
+export type UpdateTherapySessionStatusInput = z.infer<typeof updateTherapySessionStatusSchema>;
+export type RecordTherapyPaymentInput = z.infer<typeof recordTherapyPaymentSchema>;
+export type UpsertTherapyCatalogInput = z.infer<typeof upsertTherapyCatalogSchema>;
+
 
 
 

@@ -2,12 +2,14 @@ import { prisma } from '../../database/client';
 import { UserContext, scopeWhere } from '../rbac/scope';
 import { maskPhoneNumber, Permissions, CareTypes, CaseStages } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
+import { getCasePrescriptions } from './case-pharmacy.service';
 import { applyCadence, cancelOpenCadenceTasks } from '../cadences/cadence.service';
 
 export interface ListCasesParams {
   page?: number;
   pageSize?: number;
   stage?: string;
+  stages?: string;
   careType?: string;
   branchId?: number;
   departmentId?: number;
@@ -18,6 +20,7 @@ export interface ListCasesParams {
   startDate?: string;
   endDate?: string;
   advisedAdmission?: boolean;
+  excludeConsultationOnly?: boolean;
 }
 
 /**
@@ -84,7 +87,14 @@ export async function assignCaseRoundRobin(branchId: number): Promise<number | n
 export async function listCases(
   params: ListCasesParams,
   user: UserContext
-): Promise<{ cases: any[]; total: number; page: number; pageSize: number; totalPages: number }> {
+): Promise<{
+  cases: any[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  stageCounts?: Record<string, number>;
+}> {
   const page = Math.max(1, params.page || 1);
   const pageSize = Math.min(100, Math.max(1, params.pageSize || 20));
   const skip = (page - 1) * pageSize;
@@ -96,10 +106,28 @@ export async function listCases(
 
   if (params.stage) {
     where.stage = params.stage;
+  } else if (params.stages) {
+    const stageList = params.stages
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (stageList.length > 0) {
+      where.stage = { in: stageList };
+    }
   }
 
   if (params.careType) {
     where.careType = params.careType;
+  } else if (params.excludeConsultationOnly) {
+    where.AND = [
+      ...(where.AND || []),
+      {
+        OR: [
+          { careType: { not: CareTypes.CONSULTATION_ONLY } },
+          { careType: null },
+        ],
+      },
+    ];
   }
 
   if (params.branchId) {
@@ -158,14 +186,22 @@ export async function listCases(
 
   if (params.search && params.search.trim()) {
     const search = params.search.trim();
-    where.OR = [
-      { patient: { name: { contains: search } } },
-      { patient: { mobileNorm: { contains: search } } },
-      { patient: { patientCode: { contains: search } } },
+    where.AND = [
+      ...(where.AND || []),
+      {
+        OR: [
+          { patient: { name: { contains: search, mode: 'insensitive' } } },
+          { patient: { mobileNorm: { contains: search, mode: 'insensitive' } } },
+          { patient: { patientCode: { contains: search, mode: 'insensitive' } } },
+        ],
+      },
     ];
   }
 
-  const [total, cases] = await Promise.all([
+  const baseWhere = { ...where };
+  delete baseWhere.stage;
+
+  const [total, cases, stageCountsRaw] = await Promise.all([
     prisma.case.count({ where }),
     prisma.case.findMany({
       where,
@@ -187,6 +223,19 @@ export async function listCases(
         branch: { select: { id: true, code: true, name: true, timezone: true } },
         owner: { select: { id: true, name: true, email: true } },
         treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { id: true, code: true, name: true } } } },
+        diagnosisUpdatedBy: { select: { id: true, name: true } },
+        vitals: {
+          orderBy: { recordedAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            systolic: true,
+            diastolic: true,
+            pulse: true,
+            context: true,
+            recordedAt: true,
+          },
+        },
         tasks: {
           where: { status: 'open' },
           orderBy: { dueAt: 'asc' },
@@ -207,7 +256,32 @@ export async function listCases(
         },
       },
     }),
+    prisma.case.groupBy({
+      by: ['stage'],
+      where: baseWhere,
+      _count: { _all: true },
+    }),
   ]);
+
+  const stageCounts: Record<string, number> = {
+    '': 0,
+    all: 0,
+    visited: 0,
+    plan_given: 0,
+    counseling_estimate: 0,
+    plan_accepted: 0,
+    in_treatment: 0,
+    aftercare_follow_up: 0,
+    completed: 0,
+  };
+  let totalAllStages = 0;
+  for (const row of stageCountsRaw) {
+    const count = row._count._all;
+    stageCounts[row.stage] = count;
+    totalAllStages += count;
+  }
+  stageCounts[''] = totalAllStages;
+  stageCounts['all'] = totalAllStages;
 
   // Mask phone numbers if user role requires it
   const sanitizedCases = cases.map((c: any) => {
@@ -229,6 +303,7 @@ export async function listCases(
     page,
     pageSize,
     totalPages: Math.ceil(total / pageSize),
+    stageCounts,
   };
 }
 
@@ -253,6 +328,20 @@ export async function getCaseById(
       branch: true,
       owner: { select: { id: true, name: true, email: true } },
       treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { id: true, code: true, name: true } } } },
+      diagnosisUpdatedBy: { select: { id: true, name: true } },
+      diagnoses: {
+        orderBy: { recordedAt: 'desc' },
+        include: {
+          recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+        },
+      },
+      vitals: {
+        orderBy: { recordedAt: 'desc' },
+        include: {
+          recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+          scheduledVisit: { select: { id: true, sessionNo: true, scheduledDate: true } },
+        },
+      },
       notStartedReason: true,
       closureCode: true,
       lead: {
@@ -278,6 +367,26 @@ export async function getCaseById(
         include: {
           user: { select: { id: true, name: true } },
           outcome: true,
+        },
+      },
+      labInvestigations: {
+        orderBy: { createdAt: 'desc' },
+        include: {
+          orderedBy: { select: { id: true, name: true, email: true } },
+        },
+      },
+      schedules: {
+        orderBy: { createdAt: 'desc' },
+        include: {
+          therapy: true,
+          visits: {
+            orderBy: { sessionNo: 'asc' },
+            include: {
+              marker: { select: { id: true, name: true } },
+              therapist: { select: { id: true, name: true } },
+              missedReason: true,
+            },
+          },
         },
       },
     },
@@ -403,6 +512,11 @@ export async function recordConsultationOutcome(
     treatingDoctorId?: number | null;
     estimatedAmount?: number | null;
     planNote?: string;
+    diagnosis?: string | null;
+    diagnosisType?: 'provisional' | 'working' | 'final';
+    systolic?: number | null;
+    diastolic?: number | null;
+    pulse?: number | null;
   },
   user: UserContext,
   ip?: string,
@@ -467,6 +581,8 @@ export async function recordConsultationOutcome(
     nextStage = CaseStages.COUNSELING_ESTIMATE;
   }
 
+  const trimmedDiagnosis = input.diagnosis?.trim() || null;
+
   const result = await prisma.$transaction(async (tx: any) => {
     // 1. Update Case
     const updated = await tx.case.update({
@@ -481,6 +597,13 @@ export async function recordConsultationOutcome(
         stage: nextStage,
         team: newTeam,
         ownerId: newOwnerId,
+        ...(trimmedDiagnosis
+          ? {
+              diagnosis: trimmedDiagnosis,
+              diagnosisUpdatedAt: now,
+              diagnosisUpdatedById: user.id,
+            }
+          : {}),
         updatedAt: now,
       },
       include: {
@@ -489,8 +612,48 @@ export async function recordConsultationOutcome(
         branch: true,
         owner: { select: { id: true, name: true, email: true } },
         treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { id: true, code: true, name: true } } } },
+        diagnosisUpdatedBy: { select: { id: true, name: true } },
       },
     });
+
+    // 1b. Create Diagnosis history entry if provided
+    let diagnosisRecord = null;
+    if (trimmedDiagnosis) {
+      diagnosisRecord = await tx.caseDiagnosis.create({
+        data: {
+          caseId,
+          patientId: patientCase.patientId,
+          diagnosis: trimmedDiagnosis,
+          diagnosisType: input.diagnosisType || 'provisional',
+          clinicalNotes: input.planNote?.trim() || null,
+          recordedById: user.id,
+          recordedAt: now,
+        },
+        include: {
+          recordedBy: { select: { id: true, name: true } },
+        },
+      });
+    }
+
+    // 1c. Create BP Vital reading if systolic & diastolic provided
+    let vitalRecord = null;
+    if (input.systolic != null && input.diastolic != null) {
+      vitalRecord = await tx.patientVital.create({
+        data: {
+          caseId,
+          patientId: patientCase.patientId,
+          systolic: input.systolic,
+          diastolic: input.diastolic,
+          pulse: input.pulse ?? null,
+          context: 'consultation',
+          recordedById: user.id,
+          recordedAt: now,
+        },
+        include: {
+          recordedBy: { select: { id: true, name: true } },
+        },
+      });
+    }
 
     // 2. Tasks: follow-ups are case-driven via Next Follow-up, no rigid automated intervals
     const tasksCreated: any[] = [];
@@ -529,7 +692,7 @@ export async function recordConsultationOutcome(
       });
     }
 
-    return { case: updated, tasksCreated };
+    return { case: updated, tasksCreated, diagnosisRecord, vitalRecord };
   });
 
   await recordAuditLog({
@@ -567,6 +730,9 @@ export interface AdvanceStageInput {
   emergencyReason?: string | null;
   notStartedReasonId?: number | null;
   closureCodeId?: number | null;
+  bedId?: number | null;
+  wardBed?: string | null;
+  careType?: string;
   note?: string;
 }
 
@@ -644,10 +810,23 @@ export async function advanceCaseStage(
   if (input.emergencyReason !== undefined) updateData.emergencyReason = input.emergencyReason;
   if (input.notStartedReasonId !== undefined) updateData.notStartedReasonId = input.notStartedReasonId;
   if (input.closureCodeId !== undefined) updateData.closureCodeId = input.closureCodeId;
+  if (input.careType !== undefined) {
+    updateData.careType = input.careType;
+    if (input.careType === CareTypes.IN_PATIENT) {
+      updateData.advisedAdmission = true;
+      updateData.setting = 'inpatient';
+    } else if (input.careType === CareTypes.OPD_COURSE) {
+      updateData.advisedAdmission = false;
+      updateData.setting = 'outpatient';
+    }
+  }
 
   let isEnteringInpatientTreatment = false;
   if (input.stage === CaseStages.IN_TREATMENT) {
-    const isInPatient = patientCase.careType === CareTypes.IN_PATIENT || patientCase.advisedAdmission;
+    const effectiveCareType = input.careType ?? patientCase.careType;
+    const isInPatient =
+      effectiveCareType === CareTypes.IN_PATIENT ||
+      (input.careType === undefined && patientCase.advisedAdmission);
     if (isInPatient) {
       isEnteringInpatientTreatment = true;
       updateData.team = 'treatment_followup';
@@ -665,7 +844,45 @@ export async function advanceCaseStage(
     }
   }
 
+  let targetBedIdToOccupy: number | null = null;
+  if (input.bedId) {
+    const bed = await prisma.bed.findUnique({
+      where: { id: input.bedId },
+      include: { room: { include: { roomType: true } } },
+    });
+    if (!bed || !bed.active || !bed.room.active) {
+      const err = new Error('Selected bed was not found or is inactive');
+      (err as any).statusCode = 404;
+      (err as any).code = 'BED_NOT_FOUND';
+      throw err;
+    }
+    if (bed.status !== 'available' && patientCase.bedId !== bed.id) {
+      const err = new Error('Selected bed is currently occupied or under maintenance');
+      (err as any).statusCode = 409;
+      (err as any).code = 'BED_UNAVAILABLE';
+      throw err;
+    }
+    updateData.bedId = bed.id;
+    updateData.wardBed = `${bed.room.roomType.name}: ${bed.room.roomNumber} / ${bed.bedLabel}`;
+    targetBedIdToOccupy = bed.id;
+  } else if (input.wardBed !== undefined) {
+    updateData.wardBed = input.wardBed;
+  }
+
   const result = await prisma.$transaction(async (tx: any) => {
+    if (targetBedIdToOccupy) {
+      if (patientCase.bedId && patientCase.bedId !== targetBedIdToOccupy) {
+        await tx.bed.update({
+          where: { id: patientCase.bedId },
+          data: { status: 'available' },
+        });
+      }
+      await tx.bed.update({
+        where: { id: targetBedIdToOccupy },
+        data: { status: 'occupied' },
+      });
+    }
+
     const updated = await tx.case.update({
       where: { id: caseId },
       data: updateData,
@@ -916,6 +1133,7 @@ export async function markTreatmentCompleted(
     treatmentCompletedAt: string | Date;
     dischargeDate?: string | Date | null;
     note?: string;
+    dischargeSummary?: string | null;
   },
   ip?: string,
   userAgent?: string
@@ -955,12 +1173,20 @@ export async function markTreatmentCompleted(
   const newOwnerId = (await assignAftercareRoundRobin(patientCase.branchId)) || patientCase.ownerId;
 
   const result = await prisma.$transaction(async (tx: any) => {
+    if (patientCase.bedId) {
+      await tx.bed.update({
+        where: { id: patientCase.bedId },
+        data: { status: 'available' },
+      });
+    }
+
     const updated = await tx.case.update({
       where: { id: caseId },
       data: {
         stage: CaseStages.AFTERCARE_FOLLOW_UP,
         treatmentCompletedAt: treatmentCompletedDate,
         dischargeDate: dischargeDate,
+        ...(input.dischargeSummary !== undefined ? { dischargeSummary: input.dischargeSummary?.trim() || null } : {}),
         team: 'aftercare',
         ownerId: newOwnerId,
         updatedAt: now,
@@ -1096,6 +1322,13 @@ export async function closeCase(
   const now = new Date();
 
   const result = await prisma.$transaction(async (tx: any) => {
+    if (patientCase.bedId) {
+      await tx.bed.update({
+        where: { id: patientCase.bedId },
+        data: { status: 'available' },
+      });
+    }
+
     const updated = await tx.case.update({
       where: { id: caseId },
       data: {
@@ -1171,4 +1404,335 @@ export async function getCaseHandovers(caseId: number, user: UserContext): Promi
     },
     orderBy: { at: 'desc' },
   });
+}
+
+const DIAGNOSIS_ALLOWED_ROLES = new Set(['doctor', 'owner', 'admin', 'center_head']);
+const VITALS_ALLOWED_ROLES = new Set([
+  'doctor',
+  'owner',
+  'admin',
+  'center_head',
+  'treatment_followup_executive',
+  'aftercare_executive',
+  'admission_specialist',
+  'front_office',
+]);
+
+/**
+ * Returns current diagnosis, diagnosis history, and BP/vitals history for a case.
+ */
+export async function getCaseClinicalData(caseId: number, user: UserContext): Promise<any> {
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+    },
+    select: {
+      id: true,
+      patientId: true,
+      careType: true,
+      diagnosis: true,
+      diagnosisUpdatedAt: true,
+      diagnosisUpdatedBy: { select: { id: true, name: true } },
+      diagnoses: {
+        orderBy: { recordedAt: 'desc' },
+        include: {
+          recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+        },
+      },
+      vitals: {
+        orderBy: { recordedAt: 'desc' },
+        include: {
+          recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+          scheduledVisit: { select: { id: true, sessionNo: true, scheduledDate: true } },
+        },
+      },
+    },
+  });
+
+  if (!patientCase) {
+    const exists = await prisma.case.findUnique({ where: { id: caseId } });
+    if (exists) {
+      const err = new Error('Forbidden: Out of scope access');
+      (err as any).statusCode = 403;
+      (err as any).code = 'FORBIDDEN';
+      throw err;
+    }
+    const err = new Error('Case not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  return patientCase;
+}
+
+/**
+ * Records or updates a patient's diagnosis on a case (Doctor / Admin / Center Head / Owner).
+ */
+export async function recordCaseDiagnosis(
+  caseId: number,
+  input: {
+    diagnosis: string;
+    diagnosisType?: 'provisional' | 'working' | 'final';
+    clinicalNotes?: string | null;
+  },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+): Promise<any> {
+  if (!DIAGNOSIS_ALLOWED_ROLES.has(user.roleCode)) {
+    const err = new Error('Forbidden: Only doctors or clinical administrators can record or update diagnosis');
+    (err as any).statusCode = 403;
+    (err as any).code = 'FORBIDDEN';
+    throw err;
+  }
+
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+    },
+  });
+
+  if (!patientCase) {
+    const exists = await prisma.case.findUnique({ where: { id: caseId } });
+    if (exists) {
+      const err = new Error('Forbidden: Out of scope access');
+      (err as any).statusCode = 403;
+      (err as any).code = 'FORBIDDEN';
+      throw err;
+    }
+    const err = new Error('Case not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const now = new Date();
+  const trimmedDiagnosis = input.diagnosis.trim();
+
+  const result = await prisma.$transaction(async (tx: any) => {
+    const updatedCase = await tx.case.update({
+      where: { id: caseId },
+      data: {
+        diagnosis: trimmedDiagnosis,
+        diagnosisUpdatedAt: now,
+        diagnosisUpdatedById: user.id,
+        updatedAt: now,
+      },
+      select: {
+        id: true,
+        diagnosis: true,
+        diagnosisUpdatedAt: true,
+        diagnosisUpdatedBy: { select: { id: true, name: true } },
+      },
+    });
+
+    const entry = await tx.caseDiagnosis.create({
+      data: {
+        caseId,
+        patientId: patientCase.patientId,
+        diagnosis: trimmedDiagnosis,
+        diagnosisType: input.diagnosisType || 'provisional',
+        clinicalNotes: input.clinicalNotes?.trim() || null,
+        recordedById: user.id,
+        recordedAt: now,
+      },
+      include: {
+        recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+      },
+    });
+
+    return { case: updatedCase, entry };
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'CASE_DIAGNOSIS_RECORDED',
+    entity: 'case',
+    entityId: caseId,
+    before: { diagnosis: patientCase.diagnosis },
+    after: {
+      diagnosis: trimmedDiagnosis,
+      diagnosisType: input.diagnosisType || 'provisional',
+    },
+    ip,
+    userAgent,
+  });
+
+  return result;
+}
+
+/**
+ * Records a Blood Pressure (BP) / vital reading for a case.
+ */
+export async function recordCaseVital(
+  caseId: number,
+  input: {
+    systolic: number;
+    diastolic: number;
+    pulse?: number | null;
+    position?: 'sitting' | 'standing' | 'supine' | null;
+    context?: 'consultation' | 'inpatient_round' | 'periodic_visit' | 'other';
+    scheduledVisitId?: number | null;
+    notes?: string | null;
+    recordedAt?: string | null;
+  },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+): Promise<any> {
+  let isAllowed = VITALS_ALLOWED_ROLES.has(user.roleCode);
+  if (!isAllowed) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { dutyNurse: true },
+    });
+    isAllowed = Boolean(dbUser?.dutyNurse);
+  }
+
+  if (!isAllowed) {
+    const err = new Error('Forbidden: Only doctors, duty nurses, or clinical staff can record vitals');
+    (err as any).statusCode = 403;
+    (err as any).code = 'FORBIDDEN';
+    throw err;
+  }
+
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+    },
+  });
+
+  if (!patientCase) {
+    const exists = await prisma.case.findUnique({ where: { id: caseId } });
+    if (exists) {
+      const err = new Error('Forbidden: Out of scope access');
+      (err as any).statusCode = 403;
+      (err as any).code = 'FORBIDDEN';
+      throw err;
+    }
+    const err = new Error('Case not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const recordedAt = input.recordedAt ? new Date(input.recordedAt) : new Date();
+
+  const vital = await prisma.patientVital.create({
+    data: {
+      caseId,
+      patientId: patientCase.patientId,
+      systolic: input.systolic,
+      diastolic: input.diastolic,
+      pulse: input.pulse ?? null,
+      position: input.position ?? null,
+      context: input.context || 'other',
+      scheduledVisitId: input.scheduledVisitId ?? null,
+      notes: input.notes?.trim() || null,
+      recordedById: user.id,
+      recordedAt,
+    },
+    include: {
+      recordedBy: { select: { id: true, name: true, role: { select: { code: true, name: true } } } },
+      scheduledVisit: { select: { id: true, sessionNo: true, scheduledDate: true } },
+    },
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'CASE_VITAL_RECORDED',
+    entity: 'case',
+    entityId: caseId,
+    after: {
+      systolic: input.systolic,
+      diastolic: input.diastolic,
+      pulse: input.pulse ?? null,
+      context: input.context || 'other',
+    },
+    ip,
+    userAgent,
+  });
+
+  return vital;
+}
+
+/**
+ * Returns a complete clinical Discharge Summary payload for an inpatient (or treated) case.
+ */
+export async function getCaseDischargeSummary(caseId: number, user: UserContext): Promise<any> {
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+    },
+    include: {
+      patient: true,
+      branch: true,
+      department: true,
+      treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { code: true, name: true } } } },
+      bed: { include: { room: { include: { roomType: true } } } },
+      diagnoses: {
+        orderBy: { recordedAt: 'desc' },
+        include: {
+          recordedBy: { select: { id: true, name: true } },
+        },
+      },
+      vitals: {
+        orderBy: { recordedAt: 'asc' },
+        include: {
+          recordedBy: { select: { id: true, name: true } },
+        },
+      },
+      schedules: {
+        include: {
+          therapy: true,
+          visits: {
+            select: { id: true, status: true, scheduledDate: true },
+          },
+        },
+      },
+      labInvestigations: {
+        orderBy: { orderedAt: 'desc' },
+        select: {
+          id: true,
+          testName: true,
+          category: true,
+          status: true,
+          doctorReview: true,
+          orderedAt: true,
+          reviewedAt: true,
+        },
+      },
+    },
+  });
+
+  if (!patientCase) {
+    const exists = await prisma.case.findUnique({ where: { id: caseId } });
+    if (exists) {
+      const err = new Error('Forbidden: Out of scope access');
+      (err as any).statusCode = 403;
+      (err as any).code = 'FORBIDDEN';
+      throw err;
+    }
+    const err = new Error('Case not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const prescriptions = await getCasePrescriptions(caseId, user);
+
+  return {
+    case: patientCase,
+    prescriptions,
+    generatedAt: new Date().toISOString(),
+  };
 }

@@ -1,0 +1,406 @@
+import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { prisma } from '../../database/client';
+import { authenticate, requirePermission } from '../auth/auth.middleware';
+import { maskPhoneNumber, Permissions, CaseStages, LeadStatuses } from '@hospital-crm/shared';
+import { recordAuditLog } from '../audit/audit.service';
+
+const appointmentStatusSchema = z.object({
+  status: z.enum(['booked', 'visited', 'missed', 'cancelled']),
+  startsAt: z.string().datetime().optional(),
+});
+
+const walkInSchema = z.object({
+  name: z.string().min(1).max(100),
+  mobile: z.string().min(6).max(20),
+  branchId: z.number().int().positive(),
+  departmentId: z.number().int().positive(),
+  treatingDoctorId: z.number().int().positive().optional().nullable(),
+  language: z.string().max(10).optional().default('en'),
+  concern: z.string().max(1000).optional().default(''),
+});
+
+function normalizeMobile(raw: string): string {
+  const digits = raw.replace(/[^0-9+]/g, '');
+  if (digits.startsWith('+')) return digits;
+  if (digits.length === 10) return `+91${digits}`;
+  return `+${digits}`;
+}
+
+function generatePatientCode(): string {
+  const now = new Date();
+  const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const timePart = Date.now().toString().slice(-5);
+  const randPart = Math.floor(100 + Math.random() * 900);
+  return `PAT-${yearMonth}-${timePart}${randPart}`;
+}
+
+export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
+  fastify.register(async (authGroup) => {
+    authGroup.addHook('preHandler', authenticate);
+
+    // 1. Get Reception Queue (Today's / Selected Date Appointments + Bed Availability)
+    authGroup.get(
+      '/reception/queue',
+      { preHandler: [requirePermission(Permissions.VISIT_VIEW)] },
+      async (req, reply) => {
+        const user = req.user!;
+        const q = req.query as { date?: string; branchId?: string; search?: string };
+
+        const dateStr = q.date || new Date().toISOString().slice(0, 10);
+        const start = new Date(`${dateStr}T00:00:00.000+05:30`);
+        const end = new Date(`${dateStr}T23:59:59.999+05:30`);
+
+        const where: any = {
+          startsAt: { gte: start, lte: end },
+        };
+
+        const roleCode = String(user.roleCode || '').toLowerCase();
+        if (!['owner', 'admin', 'super_admin'].includes(roleCode)) {
+          if (user.branchIds && user.branchIds.length > 0) {
+            where.branchId = { in: user.branchIds };
+          }
+        }
+        if (q.branchId) {
+          const bId = parseInt(q.branchId, 10);
+          if (!isNaN(bId)) where.branchId = bId;
+        }
+
+        if (q.search && q.search.trim()) {
+          const s = q.search.trim();
+          where.OR = [
+            { doctorName: { contains: s, mode: 'insensitive' } },
+            { lead: { name: { contains: s, mode: 'insensitive' } } },
+            { lead: { mobileNorm: { contains: s, mode: 'insensitive' } } },
+            { case: { patient: { name: { contains: s, mode: 'insensitive' } } } },
+            { case: { patient: { mobileNorm: { contains: s, mode: 'insensitive' } } } },
+            { case: { patient: { patientCode: { contains: s, mode: 'insensitive' } } } },
+          ];
+        }
+
+        const bedBranchFilter = where.branchId ? { branchId: where.branchId } : {};
+
+        const [appointments, availableBedsCount, waitingConsultationCount] = await Promise.all([
+          prisma.appointment.findMany({
+            where,
+            orderBy: { startsAt: 'asc' },
+            include: {
+              branch: { select: { id: true, name: true, code: true } },
+              lead: {
+                select: {
+                  id: true,
+                  name: true,
+                  mobileNorm: true,
+                  status: true,
+                  concern: true,
+                  department: { select: { id: true, labelEn: true } },
+                },
+              },
+              case: {
+                select: {
+                  id: true,
+                  stage: true,
+                  careType: true,
+                  patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+                  department: { select: { id: true, labelEn: true } },
+                  treatingDoctor: { select: { id: true, name: true } },
+                },
+              },
+            },
+          }),
+          prisma.bed.count({
+            where: {
+              active: true,
+              status: 'available',
+              room: { active: true, ...bedBranchFilter },
+            },
+          }),
+          prisma.case.count({
+            where: {
+              archivedAt: null,
+              stage: CaseStages.VISITED,
+              ...(where.branchId ? { branchId: where.branchId } : {}),
+            },
+          }),
+        ]);
+
+        const maskedAppointments = appointments.map((a: any) => ({
+          ...a,
+          lead: a.lead
+            ? {
+                ...a.lead,
+                mobileNorm: user.maskPhone ? maskPhoneNumber(a.lead.mobileNorm) : a.lead.mobileNorm,
+              }
+            : null,
+          case: a.case
+            ? {
+                ...a.case,
+                patient: a.case.patient
+                  ? {
+                      ...a.case.patient,
+                      mobileNorm: user.maskPhone ? maskPhoneNumber(a.case.patient.mobileNorm) : a.case.patient.mobileNorm,
+                    }
+                  : null,
+              }
+            : null,
+        }));
+
+        return reply.send({
+          appointments: maskedAppointments,
+          stats: {
+            totalAppointments: appointments.length,
+            booked: appointments.filter((a: any) => a.status === 'booked').length,
+            arrived: appointments.filter((a: any) => a.status === 'visited').length,
+            missed: appointments.filter((a: any) => a.status === 'missed').length,
+            waitingConsultation: waitingConsultationCount,
+            availableBeds: availableBedsCount,
+          },
+        });
+      }
+    );
+
+    // 2. Check-In an Appointment (Marks visited & creates Patient + Case in 'visited' stage if from Lead)
+    authGroup.post(
+      '/reception/appointments/:id/check-in',
+      { preHandler: [requirePermission(Permissions.VISIT_MARK)] },
+      async (req, reply) => {
+        const id = parseInt((req.params as any).id, 10);
+        if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid appointment ID' } });
+
+        const appointment = await prisma.appointment.findUnique({
+          where: { id },
+          include: { lead: true, case: true },
+        });
+        if (!appointment) {
+          return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Appointment not found' } });
+        }
+
+        const now = new Date();
+        const result = await prisma.$transaction(async (tx: any) => {
+          let caseId = appointment.caseId;
+
+          if (!caseId && appointment.lead) {
+            const lead = appointment.lead;
+            // Check if a case already exists for this lead
+            const existingCase = await tx.case.findFirst({
+              where: { leadId: lead.id, archivedAt: null },
+            });
+
+            if (existingCase) {
+              caseId = existingCase.id;
+            } else {
+              // Find or create patient
+              let patient = null;
+              if (lead.convertedPatientId) {
+                patient = await tx.patient.findFirst({
+                  where: { id: lead.convertedPatientId, archivedAt: null },
+                });
+              }
+              if (!patient) {
+                const candidates = await tx.patient.findMany({
+                  where: { mobileNorm: lead.mobileNorm, branchId: lead.branchId, archivedAt: null },
+                });
+                patient =
+                  candidates.find((p: any) => p.name.trim().toLowerCase() === lead.name.trim().toLowerCase()) || null;
+              }
+              if (!patient) {
+                patient = await tx.patient.create({
+                  data: {
+                    patientCode: generatePatientCode(),
+                    name: lead.name,
+                    mobileNorm: lead.mobileNorm,
+                    language: lead.language || 'en',
+                    branchId: lead.branchId,
+                  },
+                });
+              }
+
+              // Resolve departmentId (fallback to first department if lead has none)
+              let deptId = lead.departmentId;
+              if (!deptId) {
+                const firstDept = await tx.department.findFirst({ orderBy: { id: 'asc' } });
+                deptId = firstDept?.id || 1;
+              }
+
+              const newCase = await tx.case.create({
+                data: {
+                  patientId: patient.id,
+                  leadId: lead.id,
+                  branchId: lead.branchId,
+                  departmentId: deptId,
+                  stage: CaseStages.VISITED,
+                  setting: 'opd',
+                  team: 'treatment_followup',
+                  ownerId: req.user!.id,
+                  advisedAdmission: false,
+                },
+              });
+              caseId = newCase.id;
+
+              await tx.lead.update({
+                where: { id: lead.id },
+                data: {
+                  status: LeadStatuses.CONVERTED,
+                  convertedPatientId: patient.id,
+                  updatedAt: now,
+                },
+              });
+            }
+          }
+
+          const updatedAppt = await tx.appointment.update({
+            where: { id },
+            data: {
+              status: 'visited',
+              caseId,
+              updatedAt: now,
+            },
+          });
+
+          return { appointment: updatedAppt, caseId };
+        });
+
+        await recordAuditLog({
+          userId: req.user!.id,
+          action: 'RECEPTION_CHECK_IN',
+          entity: 'appointment',
+          entityId: id,
+          after: { status: 'visited', caseId: result.caseId },
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+        });
+
+        return reply.send(result);
+      }
+    );
+
+    // 3. Update Appointment Status / Reschedule
+    authGroup.post(
+      '/reception/appointments/:id/status',
+      { preHandler: [requirePermission(Permissions.VISIT_MARK)] },
+      async (req, reply) => {
+        const id = parseInt((req.params as any).id, 10);
+        if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid appointment ID' } });
+
+        const parsed = appointmentStatusSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid appointment status payload', details: parsed.error.format() },
+          });
+        }
+
+        const updated = await prisma.appointment.update({
+          where: { id },
+          data: {
+            status: parsed.data.status,
+            ...(parsed.data.startsAt ? { startsAt: new Date(parsed.data.startsAt) } : {}),
+            updatedAt: new Date(),
+          },
+        });
+
+        return reply.send(updated);
+      }
+    );
+
+    // 4. Walk-In Registration & Immediate Check-in to Consultation Queue
+    authGroup.post(
+      '/reception/walk-in',
+      { preHandler: [requirePermission(Permissions.VISIT_MARK)] },
+      async (req, reply) => {
+        const parsed = walkInSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'Invalid walk-in payload', details: parsed.error.format() },
+          });
+        }
+
+        const data = parsed.data;
+        const mobileNorm = normalizeMobile(data.mobile);
+        const now = new Date();
+
+        let doctorName = 'OPD Doctor';
+        if (data.treatingDoctorId) {
+          const doc = await prisma.user.findUnique({ where: { id: data.treatingDoctorId }, select: { name: true } });
+          if (doc?.name) doctorName = doc.name;
+        }
+
+        const result = await prisma.$transaction(async (tx: any) => {
+          const candidates = await tx.patient.findMany({
+            where: { mobileNorm, branchId: data.branchId, archivedAt: null },
+          });
+          let patient =
+            candidates.find((p: any) => p.name.trim().toLowerCase() === data.name.trim().toLowerCase()) || null;
+
+          if (!patient) {
+            patient = await tx.patient.create({
+              data: {
+                patientCode: generatePatientCode(),
+                name: data.name.trim(),
+                mobileNorm,
+                language: data.language || 'en',
+                branchId: data.branchId,
+              },
+            });
+          }
+
+          const newCase = await tx.case.create({
+            data: {
+              patientId: patient.id,
+              branchId: data.branchId,
+              departmentId: data.departmentId,
+              treatingDoctorId: data.treatingDoctorId ?? null,
+              stage: CaseStages.VISITED,
+              setting: 'opd',
+              team: 'treatment_followup',
+              ownerId: req.user!.id,
+              advisedAdmission: false,
+            },
+            include: {
+              patient: true,
+              department: true,
+              treatingDoctor: { select: { id: true, name: true } },
+            },
+          });
+
+          const appointment = await tx.appointment.create({
+            data: {
+              caseId: newCase.id,
+              branchId: data.branchId,
+              doctorName,
+              startsAt: now,
+              status: 'visited',
+              createdBy: req.user!.id,
+            },
+          });
+
+          if (data.concern && data.concern.trim()) {
+            await tx.interaction.create({
+              data: {
+                caseId: newCase.id,
+                userId: req.user!.id,
+                channel: 'in_person',
+                outcome: 'walk_in_registered',
+                note: `Walk-in Chief Complaint: ${data.concern.trim()}`,
+              },
+            });
+          }
+
+          return { patient, case: newCase, appointment };
+        });
+
+        await recordAuditLog({
+          userId: req.user!.id,
+          action: 'RECEPTION_WALK_IN',
+          entity: 'case',
+          entityId: result.case.id,
+          after: { patientCode: result.patient.patientCode, stage: CaseStages.VISITED },
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+        });
+
+        return reply.status(201).send(result);
+      }
+    );
+  });
+};
+

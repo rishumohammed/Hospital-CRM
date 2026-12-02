@@ -1,0 +1,438 @@
+<template>
+  <div class="space-y-6 max-w-6xl mx-auto pb-12">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <NuxtLink
+          to="/invoices"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+        >
+          <UIcon name="i-heroicons-arrow-left" class="w-4 h-4" />
+          Back to Invoices
+        </NuxtLink>
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Create Invoice</h1>
+          <p class="text-xs text-slate-500">Create a manual multi-item invoice or generate one from an Order, Case, or Lab.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Source Type Selector -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Invoice Source</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button
+          v-for="src in sourceTypes"
+          :key="src.value"
+          type="button"
+          @click="selectSourceType(src.value)"
+          :class="[
+            'px-4 py-2.5 rounded-xl border text-xs font-semibold transition text-center',
+            createForm.invoiceType === src.value
+              ? 'border-teal-600 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 ring-2 ring-teal-500/20'
+              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+          ]"
+        >
+          {{ src.label }}
+        </button>
+      </div>
+
+      <!-- Link Source Picker (for order / case_billing / lab) -->
+      <div v-if="createForm.invoiceType !== 'manual'" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-3">
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+          Select {{ formatType(createForm.invoiceType) }} to auto-fill items &amp; party details
+        </label>
+        <input
+          v-model="sourceSearch"
+          type="text"
+          placeholder="Search by ID, name, or number..."
+          class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+          @input="fetchSourceOptions"
+        />
+        <select
+          v-model="selectedSourceId"
+          class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+        >
+          <option :value="null">-- Choose record --</option>
+          <option v-for="opt in sourceOptions" :key="opt.id" :value="opt.id">
+            {{ opt.label }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Manual Party & Line Items -->
+    <template v-if="createForm.invoiceType === 'manual'">
+      <!-- Party & Dates -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Party &amp; Billing Details</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Party / Patient Name *</label>
+            <input
+              v-model="createForm.partyName"
+              type="text"
+              placeholder="Full name"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Phone</label>
+            <input
+              v-model="createForm.partyPhone"
+              type="text"
+              placeholder="10-digit phone"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Party GSTIN (optional)</label>
+            <input
+              v-model="createForm.partyGstin"
+              type="text"
+              placeholder="22AAAAA0000A1Z5"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 uppercase font-mono"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Due Date</label>
+            <input
+              v-model="createForm.dueDate"
+              type="date"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Items Table -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Line Items</span>
+            <span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 text-xs font-bold font-mono">
+              {{ createForm.items.length }} {{ createForm.items.length === 1 ? 'item' : 'items' }}
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="addMultipleLineItems(5)"
+              class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+            >
+              + Add 5 Rows
+            </button>
+            <button
+              type="button"
+              @click="addLineItem"
+              class="px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-900/40 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition"
+            >
+              + Add Item
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[780px]">
+            <thead>
+              <tr class="border-b border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="px-4 py-2.5 w-10">#</th>
+                <th class="px-3 py-2.5">Description *</th>
+                <th class="px-3 py-2.5 w-28">HSN / SAC</th>
+                <th class="px-3 py-2.5 w-24">Qty</th>
+                <th class="px-3 py-2.5 w-32">Unit Price (₹)</th>
+                <th class="px-3 py-2.5 w-28">Discount (₹)</th>
+                <th class="px-3 py-2.5 w-24">GST %</th>
+                <th class="px-3 py-2.5 w-32 text-right">Amount (₹)</th>
+                <th class="px-3 py-2.5 w-12"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-xs">
+              <tr v-for="(item, idx) in createForm.items" :key="idx" class="hover:bg-slate-50/50 dark:hover:bg-slate-700/20">
+                <td class="px-4 py-2.5 font-mono text-slate-400">{{ idx + 1 }}</td>
+                <td class="px-3 py-2.5">
+                  <input
+                    v-model="item.description"
+                    placeholder="Item / service description *"
+                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                  />
+                </td>
+                <td class="px-3 py-2.5">
+                  <input
+                    v-model="item.hsnSac"
+                    placeholder="HSN/SAC"
+                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
+                  />
+                </td>
+                <td class="px-3 py-2.5">
+                  <input
+                    v-model.number="item.quantity"
+                    type="number"
+                    min="1"
+                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-center font-bold"
+                  />
+                </td>
+                <td class="px-3 py-2.5">
+                  <input
+                    v-model.number="item.unitPrice"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-right font-mono"
+                  />
+                </td>
+                <td class="px-3 py-2.5">
+                  <input
+                    v-model.number="item.discount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-right font-mono"
+                  />
+                </td>
+                <td class="px-3 py-2.5">
+                  <select
+                    v-model.number="item.gstRate"
+                    class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                  >
+                    <option :value="0">0%</option>
+                    <option :value="5">5%</option>
+                    <option :value="12">12%</option>
+                    <option :value="18">18%</option>
+                    <option :value="28">28%</option>
+                  </select>
+                </td>
+                <td class="px-3 py-2.5 text-right font-mono font-semibold text-slate-800 dark:text-slate-100">
+                  ₹{{ formatMoney(lineAmount(item)) }}
+                </td>
+                <td class="px-3 py-2.5 text-center">
+                  <button
+                    v-if="createForm.items.length > 1"
+                    type="button"
+                    @click="createForm.items.splice(idx, 1)"
+                    class="text-rose-500 hover:text-rose-700 font-bold px-1.5 py-1"
+                    title="Remove item"
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-5 py-3 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-900/30">
+          <button
+            type="button"
+            @click="addLineItem"
+            class="text-xs font-semibold text-teal-600 hover:underline"
+          >
+            + Add Another Item
+          </button>
+
+          <div class="flex items-center gap-6 text-xs">
+            <div class="text-slate-500">
+              Estimated Total:
+              <span class="ml-1.5 text-base font-bold font-mono text-slate-900 dark:text-white">
+                ₹{{ formatMoney(estimatedGrandTotal) }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Notes & Submit Bar -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Due Date (optional)</label>
+          <input
+            v-if="createForm.invoiceType !== 'manual'"
+            v-model="createForm.dueDate"
+            type="date"
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+          />
+          <p v-else class="text-xs text-slate-400 pt-2">Set in Party &amp; Billing Details above.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notes</label>
+          <input
+            v-model="createForm.notes"
+            type="text"
+            placeholder="Optional invoice notes..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+          />
+        </div>
+      </div>
+
+      <p v-if="formError" class="text-xs font-semibold text-rose-600">{{ formError }}</p>
+
+      <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <NuxtLink
+          to="/invoices"
+          class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+        >
+          Cancel
+        </NuxtLink>
+        <button
+          type="button"
+          :disabled="isSubmitting"
+          @click="submitCreateInvoice"
+          class="px-6 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold disabled:opacity-50 transition"
+        >
+          {{ isSubmitting ? 'Creating...' : 'Create Invoice' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, computed } from 'vue';
+import { useAuthStore } from '~/stores/auth';
+
+const authStore = useAuthStore();
+const router = useRouter();
+const config = useRuntimeConfig();
+const apiBase = config.public.apiBase;
+
+const sourceTypes = [
+  { label: 'Manual Invoice', value: 'manual' },
+  { label: 'From Order', value: 'order' },
+  { label: 'From Case', value: 'case_billing' },
+  { label: 'From Lab', value: 'lab' },
+];
+
+const isSubmitting = ref(false);
+const formError = ref('');
+const sourceSearch = ref('');
+const sourceOptions = ref<any[]>([]);
+const selectedSourceId = ref<number | null>(null);
+
+const createForm = reactive({
+  invoiceType: 'manual' as 'manual' | 'order' | 'case_billing' | 'lab',
+  partyName: '',
+  partyPhone: '',
+  partyGstin: '',
+  dueDate: '',
+  notes: '',
+  items: [{ description: '', hsnSac: '', quantity: 1, unitPrice: 0, gstRate: 0, discount: 0, taxInclusive: true }],
+});
+
+const authHeaders = (): Record<string, string> => {
+  const token = authStore.token || authStore.accessToken;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
+const formatMoney = (val: any) =>
+  Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const formatType = (t: string) => {
+  const map: Record<string, string> = {
+    case_billing: 'Clinical Case',
+    order: 'Order / Pharmacy',
+    lab: 'Lab Test',
+    pharmacy: 'Pharmacy',
+    manual: 'Manual',
+  };
+  return map[t] || t;
+};
+
+const lineAmount = (item: any) => {
+  const gross = Math.max(0, (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) - (Number(item.discount) || 0));
+  return gross;
+};
+
+const estimatedGrandTotal = computed(() =>
+  createForm.items.reduce((sum, item) => sum + lineAmount(item), 0)
+);
+
+const selectSourceType = (type: any) => {
+  createForm.invoiceType = type;
+  selectedSourceId.value = null;
+  if (type !== 'manual') {
+    fetchSourceOptions();
+  }
+};
+
+const fetchSourceOptions = async () => {
+  const params = new URLSearchParams({ type: createForm.invoiceType });
+  if (sourceSearch.value.trim()) params.set('search', sourceSearch.value.trim());
+  const res = await fetch(`${apiBase}/invoices/sources?${params.toString()}`, {
+    headers: authHeaders(),
+    credentials: 'include',
+  });
+  if (res.ok) {
+    const json = await res.json();
+    sourceOptions.value = json.data || [];
+  }
+};
+
+const addLineItem = () => {
+  createForm.items.push({ description: '', hsnSac: '', quantity: 1, unitPrice: 0, gstRate: 0, discount: 0, taxInclusive: true });
+};
+
+const addMultipleLineItems = (count: number) => {
+  for (let i = 0; i < count; i++) {
+    addLineItem();
+  }
+};
+
+const submitCreateInvoice = async () => {
+  formError.value = '';
+  const payload: any = {
+    invoiceType: createForm.invoiceType,
+    notes: createForm.notes || undefined,
+    dueDate: createForm.dueDate || undefined,
+  };
+
+  if (createForm.invoiceType === 'manual') {
+    if (!createForm.partyName.trim()) {
+      formError.value = 'Party name is required';
+      return;
+    }
+    const validItems = createForm.items.filter((i) => i.description.trim());
+    if (validItems.length === 0) {
+      formError.value = 'Add at least one item with a description';
+      return;
+    }
+    payload.partyName = createForm.partyName.trim();
+    payload.partyPhone = createForm.partyPhone || undefined;
+    payload.partyGstin = createForm.partyGstin || undefined;
+    payload.items = validItems;
+  } else {
+    if (!selectedSourceId.value) {
+      formError.value = 'Please select a source record';
+      return;
+    }
+    if (createForm.invoiceType === 'order') payload.orderId = selectedSourceId.value;
+    if (createForm.invoiceType === 'case_billing') payload.caseId = selectedSourceId.value;
+    if (createForm.invoiceType === 'lab') payload.labInvestigationId = selectedSourceId.value;
+  }
+
+  isSubmitting.value = true;
+  try {
+    const res = await fetch(`${apiBase}/invoices`, {
+      method: 'POST',
+      headers: authHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      formError.value = err?.error?.message || 'Failed to create invoice';
+      return;
+    }
+    const created = await res.json().catch(() => null);
+    const createdId = created?.data?.id || created?.id;
+    await router.push(createdId ? `/invoices/${createdId}` : '/invoices');
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+</script>
+

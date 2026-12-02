@@ -29,10 +29,13 @@ export async function seedDatabase() {
   // 2. Seed Teams
   const teamDefs = [
     { code: Teams.SUPPORT, name: 'Support Team' },
-    { code: Teams.ADMISSION, name: 'Admission Team' },
-    { code: Teams.AFTERCARE, name: 'Aftercare Team' },
-    { code: Teams.TREATMENT_FOLLOWUP, name: 'Treatment Follow-up Team' },
+    { code: Teams.ADMISSION, name: 'IPD Team' },
+    { code: Teams.AFTERCARE, name: 'After Care Team' },
+    { code: Teams.TREATMENT_FOLLOWUP, name: 'OPD / Treatment Team' },
     { code: Teams.PRODUCT_SALES, name: 'Product Sales Team' },
+    { code: Teams.PRODUCT_FULFILLMENT, name: 'Product Fulfillment Team' },
+    { code: Teams.LABS, name: 'Labs Team' },
+    { code: Teams.PHARMACY, name: 'Pharmacy Team' },
   ];
 
   const seededTeams: Record<string, any> = {};
@@ -43,7 +46,7 @@ export async function seedDatabase() {
       create: { code: t.code, name: t.name },
     });
   }
-  console.log('✓ Teams seeded: Support, Admission, Aftercare, Treatment Follow-up, Product Sales');
+  console.log('✓ Teams seeded: Support, IPD, After Care, OPD / Treatment, Product Sales, Product Fulfillment, Labs, Pharmacy');
 
   // 3. Seed Roles & Starter Permissions Matrix
   const roleDefinitions = [
@@ -61,6 +64,8 @@ export async function seedDatabase() {
     { code: Roles.PRODUCT_SALES_EXECUTIVE, name: 'Product Sales Executive', maskPhone: false },
     { code: Roles.PRODUCT_MANAGER, name: 'Product Manager', maskPhone: false },
     { code: Roles.PHARMACY_STORE, name: 'Pharmacy Store', maskPhone: false },
+    { code: Roles.PRODUCT_FULFILLMENT, name: 'Product Fulfillment', maskPhone: false },
+    { code: Roles.REPORT_VIEWER, name: 'Dashboard & Reports Only', maskPhone: false },
   ];
 
   const seededRoles: Record<string, any> = {};
@@ -90,6 +95,7 @@ export async function seedDatabase() {
       roleCode: Roles.ADMIN,
       permissions: [
         { permission: Permissions.SETTINGS_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.PIPELINE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.USER_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.ROLE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.CADENCE_MANAGE, scope: Scopes.ALL },
@@ -151,6 +157,18 @@ export async function seedDatabase() {
         { permission: Permissions.ORDER_FULFILL, scope: Scopes.BRANCH },
         { permission: Permissions.CUSTOMER_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.CUSTOMER_EDIT, scope: Scopes.BRANCH },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.IPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.OPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.AFTERCARE_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.LAB_MANAGE, scope: Scopes.BRANCH },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PHARMACY_DISPENSE, scope: Scopes.BRANCH },
+        { permission: Permissions.PIPELINE_MANAGE, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.BRANCH },
       ],
     },
     // 4. Telecaller Manager: branch-level for leads & cases, report: branch
@@ -186,6 +204,14 @@ export async function seedDatabase() {
         { permission: Permissions.CHECKIN_CREATE, scope: Scopes.BRANCH },
         { permission: Permissions.FOLLOWUP_REPORT, scope: Scopes.BRANCH },
         { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.IPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.AFTERCARE_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.BRANCH },
       ],
     },
     // 5. Support Telecaller: own leads, own tasks, own reports
@@ -205,6 +231,7 @@ export async function seedDatabase() {
         { permission: Permissions.EXPORT_REQUEST, scope: Scopes.OWN },
         { permission: Permissions.TESTIMONIAL_SEND, scope: Scopes.OWN },
         { permission: Permissions.TESTIMONIAL_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.TEAM },
       ],
     },
     // 6. Admission Specialist: own cases & tasks
@@ -221,6 +248,11 @@ export async function seedDatabase() {
         { permission: Permissions.EXPORT_REQUEST, scope: Scopes.OWN },
         { permission: Permissions.TESTIMONIAL_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.SCHEDULE_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.IPD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.OWN },
       ],
     },
     // 7. Aftercare Executive: own cases & tasks
@@ -237,6 +269,13 @@ export async function seedDatabase() {
         { permission: Permissions.EXPORT_REQUEST, scope: Scopes.OWN },
         { permission: Permissions.TESTIMONIAL_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.SCHEDULE_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.AFTERCARE_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.OWN },
       ],
     },
     // 8. Treatment Follow-up Executive: own & team cases, tasks, visits, checkins
@@ -257,6 +296,7 @@ export async function seedDatabase() {
         { permission: Permissions.CHECKIN_CREATE, scope: Scopes.TEAM },
         { permission: Permissions.FOLLOWUP_REPORT, scope: Scopes.TEAM },
         { permission: Permissions.TESTIMONIAL_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.TEAM },
       ],
     },
     // 9. Front Office (Reception): branch today's visits board & attendance marking
@@ -267,6 +307,12 @@ export async function seedDatabase() {
         { permission: Permissions.VISIT_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.VISIT_MARK, scope: Scopes.BRANCH },
         { permission: Permissions.CASE_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.BRANCH },
       ],
     },
     // 10. Doctor: own patients' cases, schedules, extensions, escalations
@@ -287,6 +333,14 @@ export async function seedDatabase() {
         { permission: Permissions.CHECKIN_CREATE, scope: Scopes.OWN },
         { permission: Permissions.FOLLOWUP_REPORT, scope: Scopes.OWN },
         { permission: Permissions.TESTIMONIAL_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.OPD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.LAB_MANAGE, scope: Scopes.OWN },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.OWN },
       ],
     },
     // 11. Auditor / Managing Director (Read-Only): read-only all with report export generation
@@ -307,6 +361,15 @@ export async function seedDatabase() {
         { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_LEAD_VIEW, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_REPORT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.IPD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.OPD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.AFTERCARE_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.LAB_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PATHWAY_IPD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.ALL },
       ],
     },
     // 12. Product Manager: owns catalog, categories, relations, campaigns, reports, and leads
@@ -365,10 +428,33 @@ export async function seedDatabase() {
     {
       roleCode: Roles.PHARMACY_STORE,
       permissions: [
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_STOCK_UPDATE, scope: Scopes.ALL },
         { permission: Permissions.ORDER_VIEW, scope: Scopes.ALL },
         { permission: Permissions.ORDER_FULFILL, scope: Scopes.ALL },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PHARMACY_DISPENSE, scope: Scopes.ALL },
+      ],
+    },
+    // 15. Product Fulfillment: dedicated orders & courier dispatch
+    {
+      roleCode: Roles.PRODUCT_FULFILLMENT,
+      permissions: [
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.ORDER_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.ORDER_EDIT, scope: Scopes.ALL },
+        { permission: Permissions.ORDER_FULFILL, scope: Scopes.ALL },
+      ],
+    },
+    // 16. Dashboard & Reports Only: executive/viewer read-only analytics
+    {
+      roleCode: Roles.REPORT_VIEWER,
+      permissions: [
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.REPORT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PRODUCT_REPORT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.FOLLOWUP_REPORT, scope: Scopes.ALL },
       ],
     },
   ];

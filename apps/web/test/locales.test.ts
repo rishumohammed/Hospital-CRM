@@ -1,26 +1,40 @@
 import { describe, it, expect } from 'vitest';
 import en from '../locales/en.json';
-import ml from '../locales/ml.json';
 
-describe('Locales configuration', () => {
-  it('both English and Malayalam locale files are valid and contain core navigation keys', () => {
+describe('Locales configuration (English-Only Indian Hospital Standard)', () => {
+  it('English locale file is valid and contains core navigation keys', () => {
     expect(en.app_name).toBeDefined();
-    expect(ml.app_name).toBeDefined();
     expect(en.nav.my_work).toBe('Dashboard');
-    expect(ml.nav.my_work).toBe('എന്റെ ജോലികൾ');
-
-    // Ensure all top-level keys in en exist in ml
-    const enKeys = Object.keys(en);
-    const mlKeys = Object.keys(ml);
-    expect(mlKeys).toEqual(expect.arrayContaining(enKeys));
+    expect(en.nav.support_desk).toBe('Support');
+    expect(en.nav.doctor_view).toBe('OPD');
+    expect(en.nav.admission_desk).toBe('IPD');
+    expect(en.nav.aftercare_desk).toBe('After Care');
+    expect(en.nav.cases).toBe('Cases');
+    expect(en.nav.patients).toBe('Patients');
+    expect(en.nav.labs).toBe('Labs');
+    expect(en.nav.pharmacy).toBe('Pharmacy');
+    expect(en.nav.products).toBe('Products & Stock');
+    expect(en.nav.customers).toBe('Customers');
   });
 
-  it('contains desk definitions in both languages', () => {
-    expect(en.desks.support_title).toContain('Support Desk');
-    expect(ml.desks.support_title).toContain('സപ്പോർട്ട് ഡെസ്ക്');
-    expect(en.desks.admission_title).toContain('Admission Desk');
-    expect(ml.desks.admission_title).toContain('അഡ്മിഷൻ ഡെസ്ക്');
-    expect(en.desks.aftercare_title).toContain('Aftercare Desk');
-    expect(ml.desks.aftercare_title).toContain('ആഫ്റ്റർകെയർ ഡെസ്ക്');
+  it('keeps desk, case, and report labels consistent with navigation', () => {
+    expect(en.desks.support_title).toBe(en.nav.support_desk);
+    expect(en.desks.doctor_title).toBe(en.nav.doctor_view);
+    expect(en.desks.admission_title).toBe(en.nav.admission_desk);
+    expect(en.desks.aftercare_title).toBe(en.nav.aftercare_desk);
+    expect(en.admission.title).toBe(en.nav.admission_desk);
+    expect(en.aftercare.title).toBe(en.nav.aftercare_desk);
+    expect(en.cases.title).toBe(en.nav.cases);
+    expect(en.cases.doctor_desk).toBe(en.nav.doctor_view);
+    expect(en.reports.support_tab).toBe(en.nav.support_desk);
+    expect(en.reports.admission_tab).toBe(en.nav.admission_desk);
+    expect(en.reports.aftercare_tab).toBe(en.nav.aftercare_desk);
+  });
+
+  it('contains standard care types and pathway keys', () => {
+    expect(en.cases.opd_course).toBe('OPD Therapy Course (Day Care)');
+    expect(en.cases.in_patient).toBe('IPD Inpatient Admission');
+    expect(en.cases.consultation_only).toBe('OPD Consultation');
+    expect(en.cases.ipd_pathway).toBe('IPD Admissions (Inpatient)');
   });
 });

@@ -52,13 +52,37 @@
 
       <!-- Navigation Links Groups -->
       <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
-        <!-- Group 1: Core Telecalling -->
+        <!-- Standalone Dashboard Link -->
         <div>
+          <NuxtLink
+            to="/"
+            :title="isCollapsed && !isMobileMenuOpen ? t('nav.my_work') : undefined"
+            :class="[
+              'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all group',
+              isActive('/')
+                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60'
+            ]"
+            @click="isMobileMenuOpen = false"
+          >
+            <UIcon
+              name="i-heroicons-squares-2x2"
+              :class="[
+                'w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110',
+                isActive('/') ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400'
+              ]"
+            />
+            <span v-show="!isCollapsed || isMobileMenuOpen" class="truncate">{{ t('nav.my_work') }}</span>
+          </NuxtLink>
+        </div>
+
+        <!-- Group 1: CRM -->
+        <div v-if="coreNavItems.length > 0">
           <div
             v-if="!isCollapsed || isMobileMenuOpen"
             class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
           >
-            {{ t('nav.my_work') }} &amp; {{ t('nav.leads') }}
+            CRM
           </div>
           <div class="space-y-1">
             <NuxtLink
@@ -92,7 +116,7 @@
             v-if="!isCollapsed || isMobileMenuOpen"
             class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
           >
-            Clinical Desks
+            Clinical
           </div>
           <div class="space-y-1">
             <NuxtLink
@@ -120,17 +144,119 @@
           </div>
         </div>
 
-        <!-- Group 3: Products -->
+        <!-- Group 3: Lab & Pharmacy (Separate Section) -->
+        <div v-if="labPharmacyNavItems.length > 0">
+          <div
+            v-if="!isCollapsed || isMobileMenuOpen"
+            class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Lab, Pharmacy &amp; Therapy
+          </div>
+          <div class="space-y-1">
+            <NuxtLink
+              v-for="item in labPharmacyNavItems"
+              :key="item.to"
+              :to="item.to"
+              :title="isCollapsed && !isMobileMenuOpen ? item.label : undefined"
+              :class="[
+                'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all group',
+                isActive(item.to)
+                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60'
+              ]"
+              @click="isMobileMenuOpen = false"
+            >
+              <UIcon
+                :name="item.icon"
+                :class="[
+                  'w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110',
+                  isActive(item.to) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400'
+                ]"
+              />
+              <span v-show="!isCollapsed || isMobileMenuOpen" class="truncate">{{ item.label }}</span>
+            </NuxtLink>
+          </div>
+        </div>
+
+        <!-- Group 4: Product Fulfillment -->
+        <div v-if="fulfillmentNavItems.length > 0">
+          <div
+            v-if="!isCollapsed || isMobileMenuOpen"
+            class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Product Fulfillment
+          </div>
+          <div class="space-y-1">
+            <NuxtLink
+              v-for="item in fulfillmentNavItems"
+              :key="item.to"
+              :to="item.to"
+              :title="isCollapsed && !isMobileMenuOpen ? item.label : undefined"
+              :class="[
+                'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all group',
+                isActive(item.to)
+                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60'
+              ]"
+              @click="isMobileMenuOpen = false"
+            >
+              <UIcon
+                :name="item.icon"
+                :class="[
+                  'w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110',
+                  isActive(item.to) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400'
+                ]"
+              />
+              <span v-show="!isCollapsed || isMobileMenuOpen" class="truncate">{{ item.label }}</span>
+            </NuxtLink>
+          </div>
+        </div>
+
+        <!-- Group 5: Products & Catalog -->
         <div v-if="productNavItems.length > 0">
           <div
             v-if="!isCollapsed || isMobileMenuOpen"
             class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
           >
-            Products
+            Products &amp; Catalog
           </div>
           <div class="space-y-1">
             <NuxtLink
               v-for="item in productNavItems"
+              :key="item.to"
+              :to="item.to"
+              :title="isCollapsed && !isMobileMenuOpen ? item.label : undefined"
+              :class="[
+                'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all group',
+                isActive(item.to)
+                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60'
+              ]"
+              @click="isMobileMenuOpen = false"
+            >
+              <UIcon
+                :name="item.icon"
+                :class="[
+                  'w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110',
+                  isActive(item.to) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400'
+                ]"
+              />
+              <span v-show="!isCollapsed || isMobileMenuOpen" class="truncate">{{ item.label }}</span>
+            </NuxtLink>
+          </div>
+        </div>
+
+        <!-- Group: Finance -->
+        <div v-if="financeNavItems.length > 0">
+          <div
+            v-if="!isCollapsed || isMobileMenuOpen"
+            class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Finance
+          </div>
+          <div class="space-y-1">
+            <NuxtLink
+              v-for="item in financeNavItems"
               :key="item.to"
               :to="item.to"
               :title="isCollapsed && !isMobileMenuOpen ? item.label : undefined"
@@ -429,74 +555,92 @@ const userRoleCode = computed(() => {
   return (authStore.user as any).roleCode || String(authStore.user.role || '');
 });
 
-// Navigation Groups Filtered by Permissions and Roles
+// Navigation Groups Filtered Strictly by Permissions & Teams
 const coreNavItems = computed(() => {
-  const items: { to: string; label: string; icon: string }[] = [
-    { to: '/', label: t('nav.my_work'), icon: 'i-heroicons-squares-2x2' },
-  ];
-  const role = userRoleCode.value;
+  const items: { to: string; label: string; icon: string }[] = [];
 
-  // Leads: For Support Telecallers, Product Callers, Management, and Executive Auditor
-  const isLeadHandler = [
-    'owner', 'admin', 'center_head', 'telecaller_manager',
-    'support_telecaller', 'caller',
-    'product_sales_executive', 'product_caller', 'product_manager',
-    'auditor'
-  ].includes(role);
-  const canSeeLeads = isLeadHandler && (authStore.hasPermission('lead.view') || authStore.hasPermission('product_lead.view'));
-  if (canSeeLeads) {
+  if (authStore.hasPermission('lead.view') || authStore.hasPermission('product_lead.view')) {
     items.push({ to: '/leads', label: t('nav.leads'), icon: 'i-heroicons-user-group' });
   }
 
-  // Follow-up: directly below Leads
-  items.push({ to: '/follow-ups', label: t('nav.dues_followup') || 'Follow-up', icon: 'i-heroicons-clock' });
-
-  // Cases: Strictly for Clinical, Inpatient, Aftercare staff, and Management
-  const isCaseHandler = [
-    'owner', 'admin', 'center_head', 'doctor', 'admission_specialist',
-    'ipd_manager', 'aftercare_executive', 'treatment_followup_executive', 'telecaller_manager', 'auditor'
-  ].includes(role);
-  if (isCaseHandler || authStore.hasPermission('case.view')) {
-    items.push({ to: '/cases', label: t('nav.cases') || 'Cases', icon: 'i-heroicons-briefcase' });
+  if (authStore.hasPermission('task.view')) {
+    items.push({ to: '/follow-ups', label: t('nav.dues_followup') || 'Follow-up', icon: 'i-heroicons-clock' });
   }
 
-  // Patients (Centralized Patient Directory): MD, Branch Manager, Reception, Doctors, Case Handlers & Telecaller Support Team
-  const canSeePatients = [
-    'owner', 'admin', 'center_head', 'doctor', 'front_office',
-    'admission_specialist', 'ipd_manager', 'aftercare_executive', 'treatment_followup_executive', 'telecaller_manager', 'auditor',
-    'support_telecaller', 'caller'
-  ].includes(role);
-  if (canSeePatients && (authStore.hasPermission('case.view') || authStore.hasPermission('lead.view') || authStore.hasPermission('visit.view') || role === 'front_office')) {
+  if (authStore.hasPermission('visit.view') || authStore.hasPermission('visit.mark') || authStore.hasPermission('schedule.view')) {
+    const label = t('nav.reception');
+    items.push({ to: '/reception', label: label === 'nav.reception' ? 'Reception' : label, icon: 'i-heroicons-clipboard-document-check' });
+  }
+
+  if (authStore.hasPermission('case.view') || authStore.hasPermission('lead.view') || authStore.hasPermission('visit.view')) {
     items.push({ to: '/patients', label: t('nav.patients') || 'Patients', icon: 'i-heroicons-user-circle' });
   }
+
   return items;
 });
 
 const deskNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
-  const role = userRoleCode.value;
   const teams = authStore.user?.teamCodes || [];
 
-  // 1. Admission Desk
-  const canSeeAdmission =
-    ['owner', 'admin', 'center_head', 'admission_specialist', 'auditor'].includes(role) ||
-    teams.includes('admission');
-  if (canSeeAdmission && authStore.hasPermission('case.view')) {
+  if (authStore.hasPermission('case.view') || authStore.hasPermission('opd.view')) {
+    const label = t('nav.consultation');
+    items.push({ to: '/consultation', label: label === 'nav.consultation' ? 'Consultation' : label, icon: 'i-heroicons-heart' });
+  }
+
+  if (authStore.hasPermission('case.view')) {
+    items.push({ to: '/cases', label: t('nav.cases') || 'Cases', icon: 'i-heroicons-briefcase' });
+  }
+
+  if (authStore.hasPermission('ipd.view') || (authStore.hasPermission('case.view') && teams.includes('admission'))) {
     items.push({ to: '/admission', label: t('nav.admission_desk'), icon: 'i-heroicons-building-office-2' });
   }
 
-  // 2. Doctor Desk: strictly for Doctors, Medical Center Heads, Admins, Owners, and Executive Auditor
-  const canSeeDoctor = ['owner', 'admin', 'center_head', 'doctor', 'auditor'].includes(role);
-  if (canSeeDoctor) {
-    items.push({ to: '/doctor', label: t('nav.doctor_view'), icon: 'i-heroicons-academic-cap' });
+  if (
+    authStore.hasPermission('pathway.opd_therapy.view') ||
+    authStore.hasPermission('opd.view') ||
+    (authStore.hasPermission('case.view') && teams.includes('treatment_followup'))
+  ) {
+    const label = t('nav.periodic_treatment');
+    items.push({ to: '/periodic-treatment', label: label === 'nav.periodic_treatment' ? 'Periodic Treatment' : label, icon: 'i-heroicons-calendar-days' });
   }
 
-  // 3. Aftercare Desk
-  const canSeeAftercare =
-    ['owner', 'admin', 'center_head', 'aftercare_executive', 'treatment_followup_executive', 'auditor'].includes(role) ||
-    teams.includes('aftercare');
-  if (canSeeAftercare && authStore.hasPermission('case.view')) {
+  if (authStore.hasPermission('aftercare.view') || (authStore.hasPermission('case.view') && teams.includes('aftercare'))) {
     items.push({ to: '/aftercare', label: t('nav.aftercare_desk'), icon: 'i-heroicons-heart' });
+  }
+
+  return items;
+});
+
+const labPharmacyNavItems = computed(() => {
+  const items: { to: string; label: string; icon: string }[] = [];
+  const teams = authStore.user?.teamCodes || [];
+
+  if (authStore.hasPermission('lab.view') || authStore.hasPermission('lab.manage') || teams.includes('labs')) {
+    items.push({ to: '/labs', label: t('nav.labs'), icon: 'i-heroicons-beaker' });
+  }
+
+  if (authStore.hasPermission('pharmacy.view') || authStore.hasPermission('pharmacy.dispense') || teams.includes('pharmacy')) {
+    items.push({ to: '/pharmacy', label: t('nav.pharmacy'), icon: 'i-heroicons-building-storefront' });
+  }
+
+  if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage') || authStore.hasPermission('visit.view')) {
+    items.push({ to: '/therapy', label: 'Therapy', icon: 'i-heroicons-sparkles' });
+  }
+
+  return items;
+});
+
+const fulfillmentNavItems = computed(() => {
+  const items: { to: string; label: string; icon: string }[] = [];
+  const teams = authStore.user?.teamCodes || [];
+
+  if (
+    authStore.hasPermission('order.view') ||
+    authStore.hasPermission('order.fulfill') ||
+    teams.includes('product_fulfillment')
+  ) {
+    items.push({ to: '/orders', label: t('nav.orders'), icon: 'i-heroicons-shopping-bag' });
   }
 
   return items;
@@ -504,41 +648,49 @@ const deskNavItems = computed(() => {
 
 const productNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
-  if (authStore.hasPermission('product.view') || authStore.hasPermission('product_lead.view') || authStore.hasPermission('order.view')) {
-    items.push({ to: '/orders', label: 'Orders', icon: 'i-heroicons-clipboard-document-check' });
-    items.push({ to: '/customers', label: 'Customers', icon: 'i-heroicons-user-group' });
-    items.push({ to: '/products', label: 'Products', icon: 'i-heroicons-shopping-bag' });
+
+  if (authStore.hasPermission('product.view')) {
+    items.push({ to: '/products', label: t('nav.products'), icon: 'i-heroicons-archive-box' });
   }
+  if (authStore.hasPermission('customer.view')) {
+    items.push({ to: '/customers', label: t('nav.customers'), icon: 'i-heroicons-user-group' });
+  }
+
+  return items;
+});
+
+const financeNavItems = computed(() => {
+  const items: { to: string; label: string; icon: string }[] = [];
+
+  if (authStore.hasPermission('invoice.view')) {
+    items.push({ to: '/invoices', label: 'Invoices', icon: 'i-heroicons-document-text' });
+  }
+  if (authStore.hasPermission('accounts.view')) {
+    items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
+    items.push({ to: '/accounts', label: 'Accounts', icon: 'i-heroicons-banknotes' });
+  }
+
   return items;
 });
 
 const canAccessAdmin = computed(() => {
-  const role = userRoleCode.value;
-  if (['telecaller_manager', 'support_telecaller', 'caller', 'doctor', 'admission_specialist', 'aftercare_executive'].includes(role)) {
-    return false;
-  }
   return (
     authStore.hasPermission('settings.manage') ||
     authStore.hasPermission('user.manage') ||
-    ['owner', 'admin', 'center_head', 'product_manager'].includes(role)
+    authStore.hasPermission('role.manage') ||
+    authStore.hasPermission('backup.manage') ||
+    authStore.hasPermission('audit.view')
   );
 });
 
 const managementNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
-  const role = userRoleCode.value;
 
-  // Operational & Management Reports: available to Telecallers, Doctors, Clinical Desk staff, and Management
-  const canSeeReports =
+  if (
     authStore.hasPermission('report.view') ||
     authStore.hasPermission('product_report.view') ||
-    authStore.hasPermission('followup.report') ||
-    [
-      'owner', 'admin', 'center_head', 'telecaller_manager', 'product_manager', 'auditor',
-      'support_telecaller', 'caller', 'product_sales_executive', 'product_caller',
-      'doctor', 'admission_specialist', 'aftercare_executive', 'treatment_followup_executive', 'front_office'
-    ].includes(role);
-  if (canSeeReports) {
+    authStore.hasPermission('followup.report')
+  ) {
     items.push({ to: '/reports', label: t('nav.reports'), icon: 'i-heroicons-chart-bar' });
   }
 
@@ -552,6 +704,22 @@ const managementNavItems = computed(() => {
 const isActive = (path: string) => {
   if (path === '/') return route.path === '/';
   if (path === '/admin') return route.path === '/admin';
+  if ((route.path.startsWith('/cases/') || route.path.startsWith('/leads/')) && typeof route.query.from === 'string') {
+    const fromMap: Record<string, string> = {
+      reception: '/reception',
+      consultation: '/consultation',
+      admission: '/admission',
+      'periodic-treatment': '/periodic-treatment',
+      aftercare: '/aftercare',
+      doctor: '/doctor',
+      labs: '/labs',
+      patients: '/patients',
+    };
+    const sourceNav = fromMap[route.query.from];
+    if (sourceNav) {
+      return path === sourceNav;
+    }
+  }
   return route.path === path || route.path.startsWith(`${path}/`);
 };
 
@@ -583,12 +751,14 @@ const userRoleName = computed(() => {
       telecaller_manager: 'Patient Experience Lead',
       support_telecaller: 'Support Telecaller',
       admission_specialist: 'Admission Specialist',
-      aftercare_executive: 'Aftercare Executive',
+      aftercare_executive: 'After Care Executive',
       treatment_followup_executive: 'Treatment Follow-up Executive',
       product_manager: 'Product Manager',
       product_sales_executive: 'Product Sales Executive',
       front_office: 'Front Office / Reception',
       pharmacy_store: 'Pharmacy Store',
+      product_fulfillment: 'Product Fulfillment',
+      report_viewer: 'Dashboard & Reports Only',
       auditor: 'Managing Director (Read-Only)',
     };
     return roleMap[code] || code.replace(/_/g, ' ');

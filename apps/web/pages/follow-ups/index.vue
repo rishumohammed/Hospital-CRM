@@ -9,9 +9,6 @@
             {{ totalTasks }} Total
           </span>
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          {{ activeDesk === 'product' ? 'Track customer product inquiries, callback requests, and order follow-ups.' : 'Track overdue calls, callbacks due today, and scheduled patient follow-ups.' }}
-        </p>
       </div>
 
       <div class="flex items-center space-x-3">

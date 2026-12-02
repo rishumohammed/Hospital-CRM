@@ -5,15 +5,9 @@
       <div>
         <div class="flex items-center gap-2.5">
           <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Patients Directory
+            {{ t('nav.patients') }}
           </h1>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
-            All Patients
-          </span>
         </div>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Complete list of registered patients, their treatment history, and doctor notes.
-        </p>
       </div>
 
       <div v-if="canSeeCases" class="flex items-center gap-2">
@@ -22,7 +16,7 @@
           class="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1.5 min-h-[40px] shadow-2xs"
         >
           <UIcon name="i-heroicons-queue-list" class="w-4 h-4 text-teal-600" />
-          <span>Clinical Stage Pipeline</span>
+          <span>{{ t('nav.cases') }}</span>
         </NuxtLink>
       </div>
     </div>
@@ -206,6 +200,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const rawApiBase = config.public.apiBase || 'http://localhost:4000/api/v1';

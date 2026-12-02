@@ -2,7 +2,16 @@ import { prisma } from '../../database/client';
 import { logger } from '../../logger';
 import { recordAuditLog } from '../audit/audit.service';
 import { UserContext, scopeWhere } from '../rbac/scope';
-import { Permissions, OrderStatuses, OrderStatus } from '@hospital-crm/shared';
+import { deductProductStock } from '../products/product.service';
+import {
+  Permissions,
+  OrderStatuses,
+  OrderStatus,
+  calculateLineGst,
+  summarizeDocumentGst,
+  isInterStateSupply,
+  round2,
+} from '@hospital-crm/shared';
 
 export function normalizePhoneNumber(phone: string): string {
   if (!phone) return '';
@@ -48,10 +57,15 @@ export interface CreateOrderInput {
   state?: string;
   pincode?: string;
   customerNotes?: string;
-  paymentMethod?: string; // cod | prepaid | upi
+  paymentMethod?: string; // cod | prepaid | upi | cash | card
   paymentStatus?: string; // pending | paid | cod_pending | failed
   shippingCharge?: number;
   discount?: number;
+  orderChannel?: 'counter_otc' | 'counter_rx' | 'courier';
+  instantDispense?: boolean;
+  externalRxRef?: string;
+  branchId?: number;
+  customerGstin?: string;
   items: Array<{
     productId: number;
     quantity: number;
@@ -64,7 +78,16 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
     throw new Error('Order must contain at least one product item.');
   }
 
-  const phoneNorm = normalizePhoneNumber(input.phoneNumber);
+  const isCounterSale = input.orderChannel === 'counter_otc' || input.orderChannel === 'counter_rx';
+  const effectiveName = input.recipientName?.trim() || (isCounterSale ? 'Walk-in Customer' : '');
+  const effectivePhone = input.phoneNumber?.trim() || '';
+
+  if (!isCounterSale) {
+    if (!effectiveName) throw new Error('Recipient name is required.');
+    if (effectivePhone.length < 8) throw new Error('Phone number is required.');
+  }
+
+  const phoneNorm = effectivePhone ? normalizePhoneNumber(effectivePhone) : 'WALKIN_GUEST';
   const secondaryPhoneNorm = input.secondaryPhone ? normalizePhoneNumber(input.secondaryPhone) : null;
 
   return await prisma.$transaction(async (tx) => {
@@ -72,7 +95,7 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
     let customerId = input.customerId;
 
     if (!customerId) {
-      // Find existing customer by normalized phone
+      // Find existing customer by normalized phone (or walk-in guest)
       const existingCustomer = await tx.productCustomer.findFirst({
         where: {
           OR: [
@@ -84,22 +107,24 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
 
       if (existingCustomer) {
         customerId = existingCustomer.id;
-        // Update contact details if new ones provided
-        await tx.productCustomer.update({
-          where: { id: existingCustomer.id },
-          data: {
-            name: input.recipientName || existingCustomer.name,
-            address: input.shippingAddress || existingCustomer.address,
-            city: input.city || existingCustomer.city,
-            state: input.state || existingCustomer.state,
-            pincode: input.pincode || existingCustomer.pincode,
-          },
-        });
+        if (effectivePhone) {
+          // Update contact details if new ones provided
+          await tx.productCustomer.update({
+            where: { id: existingCustomer.id },
+            data: {
+              name: effectiveName || existingCustomer.name,
+              address: input.shippingAddress || existingCustomer.address,
+              city: input.city || existingCustomer.city,
+              state: input.state || existingCustomer.state,
+              pincode: input.pincode || existingCustomer.pincode,
+            },
+          });
+        }
       } else {
         const newCustomer = await tx.productCustomer.create({
           data: {
-            name: input.recipientName,
-            phone: input.phoneNumber,
+            name: effectiveName,
+            phone: effectivePhone || 'N/A',
             phoneNorm,
             secondaryPhone: input.secondaryPhone,
             secondaryPhoneNorm,
@@ -114,7 +139,27 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
       }
     }
 
-    // 2. Fetch and Validate Products
+    // 2. Fetch Branch & Validate Products
+    const targetBranchId = input.branchId || user.branchIds?.[0];
+    const branch = targetBranchId
+      ? await tx.branch.findUnique({ where: { id: targetBranchId } })
+      : await tx.branch.findFirst({ where: { archivedAt: null }, orderBy: { id: 'asc' } });
+
+    const customerGstin = input.customerGstin?.trim().toUpperCase() || null;
+    const isInterState = isCounterSale
+      ? false
+      : isInterStateSupply(branch?.state, input.state, customerGstin, branch?.stateCode);
+    const placeOfSupply = isCounterSale
+      ? branch?.state || null
+      : input.state?.trim() || branch?.state || null;
+
+    if (customerGstin && customerId) {
+      await tx.productCustomer.update({
+        where: { id: customerId },
+        data: { gstin: customerGstin },
+      });
+    }
+
     const productIds = input.items.map((i) => i.productId);
     const products = await tx.product.findMany({
       where: { id: { in: productIds } },
@@ -122,32 +167,91 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
 
     const productMap = new Map(products.map((p) => [p.id, p]));
 
-    let subtotal = 0;
-    const orderItemsData = input.items.map((item) => {
+    let rawSubtotal = 0;
+    const rxRequiredNames: string[] = [];
+    const preparedItems = input.items.map((item) => {
       const product = productMap.get(item.productId);
       if (!product) {
         throw new Error(`Product with ID ${item.productId} was not found.`);
       }
+      if (product.prescriptionRequired) {
+        rxRequiredNames.push(product.name);
+      }
       const unitPrice = item.unitPrice !== undefined ? Number(item.unitPrice) : Number(product.price);
       const quantity = Math.max(1, item.quantity);
-      const totalPrice = unitPrice * quantity;
-      subtotal += totalPrice;
+      const lineGross = round2(unitPrice * quantity);
+      rawSubtotal += lineGross;
 
       return {
-        productId: product.id,
-        quantity,
+        product,
         unitPrice,
-        totalPrice,
-        refillDays: product.refillDays,
+        quantity,
+        lineGross,
+        gstRate: Number(product.gstRate || 0),
+        taxInclusive: product.taxInclusive !== false,
       };
     });
 
+    if (input.orderChannel === 'counter_otc' && rxRequiredNames.length > 0 && !input.externalRxRef?.trim()) {
+      throw new Error(
+        `Prescription required for: ${rxRequiredNames.join(', ')}. Enter an External Rx Reference / Doctor Name to dispense.`
+      );
+    }
+
     const shippingCharge = input.shippingCharge ? Number(input.shippingCharge) : 0;
     const discount = input.discount ? Number(input.discount) : 0;
-    const totalAmount = Math.max(0, subtotal + shippingCharge - discount);
+
+    // Distribute order-level discount proportionally across items for accurate line GST
+    let remainingDiscount = discount;
+    const gstResults: ReturnType<typeof calculateLineGst>[] = [];
+    const orderItemsData = preparedItems.map((item, idx) => {
+      const itemDiscount =
+        discount > 0 && rawSubtotal > 0
+          ? idx === preparedItems.length - 1
+            ? round2(remainingDiscount)
+            : round2((item.lineGross / rawSubtotal) * discount)
+          : 0;
+      remainingDiscount = round2(remainingDiscount - itemDiscount);
+
+      const gst = calculateLineGst({
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        discount: itemDiscount,
+        gstRate: item.gstRate,
+        taxInclusive: item.taxInclusive,
+        isInterState,
+      });
+      gstResults.push(gst);
+
+      return {
+        productId: item.product.id,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        totalPrice: gst.lineTotal,
+        hsnCode: item.product.hsnCode || null,
+        gstRate: item.gstRate,
+        taxInclusive: item.taxInclusive,
+        taxableAmount: gst.taxableAmount,
+        cgstAmount: gst.cgstAmount,
+        sgstAmount: gst.sgstAmount,
+        igstAmount: gst.igstAmount,
+        totalTax: gst.totalTax,
+        refillDays: item.product.refillDays,
+      };
+    });
+
+    const docGst = summarizeDocumentGst(gstResults, shippingCharge);
+    const subtotal = round2(rawSubtotal);
+    const totalAmount = docGst.grandTotal;
 
     // 3. Generate sequential order number
     const orderNumber = await generateOrderNumber(tx);
+
+    const now = new Date();
+    const isInstant = input.instantDispense === true;
+    const finalNotes = input.externalRxRef?.trim()
+      ? `${input.customerNotes ? input.customerNotes + ' | ' : ''}External Rx: ${input.externalRxRef.trim()}`
+      : input.customerNotes;
 
     // 4. Create Order
     const order = await tx.order.create({
@@ -155,21 +259,31 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
         orderNumber,
         customerId: customerId!,
         leadId: input.leadId,
-        status: OrderStatuses.ORDER_RECEIVED,
+        branchId: branch?.id || null,
+        status: isInstant ? OrderStatuses.DELIVERED : OrderStatuses.ORDER_RECEIVED,
+        ...(isInstant ? { deliveredAt: now, deliveredById: user.id } : {}),
         paymentMethod: input.paymentMethod || 'cod',
         paymentStatus: input.paymentStatus || 'pending',
         subtotal,
         shippingCharge,
         discount,
+        taxableAmount: docGst.taxableAmount,
+        cgstAmount: docGst.cgstAmount,
+        sgstAmount: docGst.sgstAmount,
+        igstAmount: docGst.igstAmount,
+        totalTax: docGst.totalTax,
+        isInterState,
+        placeOfSupply,
+        customerGstin,
         totalAmount,
-        recipientName: input.recipientName,
-        phoneNumber: input.phoneNumber,
+        recipientName: effectiveName,
+        phoneNumber: effectivePhone || 'N/A',
         secondaryPhone: input.secondaryPhone,
         shippingAddress: input.shippingAddress,
         city: input.city,
         state: input.state,
         pincode: input.pincode,
-        customerNotes: input.customerNotes,
+        customerNotes: finalNotes,
         createdById: user.id,
         items: {
           create: orderItemsData,
@@ -182,6 +296,14 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
         customer: true,
       },
     });
+
+    // Deduct stock quantity for ordered items
+    await deductProductStock(
+      tx,
+      input.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      user.id,
+      `Order #${orderNumber}`
+    );
 
     // 5. If linked to lead, update lead status & attach customer
     if (input.leadId) {
@@ -609,6 +731,30 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
     where.status = query.status;
   }
 
+  if ((query as any).channel === 'counter') {
+    const counterFilter = {
+      OR: [
+        { shippingAddress: { startsWith: 'Campus Walk-in' } },
+        { shippingAddress: { startsWith: 'Hospital Pharmacy' } },
+        { customerNotes: { contains: 'Hospital Pharmacy' } },
+        { customerNotes: { contains: 'OTC Counter Sale' } },
+      ],
+    };
+    where.AND = [...(where.AND || []), counterFilter];
+  } else if ((query as any).channel === 'courier') {
+    const courierFilter = {
+      NOT: {
+        OR: [
+          { shippingAddress: { startsWith: 'Campus Walk-in' } },
+          { shippingAddress: { startsWith: 'Hospital Pharmacy' } },
+          { customerNotes: { contains: 'Hospital Pharmacy' } },
+          { customerNotes: { contains: 'OTC Counter Sale' } },
+        ],
+      },
+    };
+    where.AND = [...(where.AND || []), courierFilter];
+  }
+
   if (query.courierPartnerId) {
     where.courierPartnerId = Number(query.courierPartnerId);
   }
@@ -621,14 +767,22 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
 
   if (query.search) {
     const s = query.search.trim();
-    where.OR = [
-      { orderNumber: { contains: s } },
-      { recipientName: { contains: s } },
-      { phoneNumber: { contains: s } },
-      { trackingNumber: { contains: s } },
-      { customer: { name: { contains: s } } },
-      { customer: { phone: { contains: s } } },
-    ];
+    const searchCondition = {
+      OR: [
+        { orderNumber: { contains: s } },
+        { recipientName: { contains: s } },
+        { phoneNumber: { contains: s } },
+        { trackingNumber: { contains: s } },
+        { customer: { name: { contains: s } } },
+        { customer: { phone: { contains: s } } },
+      ],
+    };
+    if (where.OR) {
+      where.AND = [{ OR: where.OR }, searchCondition];
+      delete where.OR;
+    } else {
+      where.OR = searchCondition.OR;
+    }
   }
 
   const page = Math.max(1, Number(query.page) || 1);

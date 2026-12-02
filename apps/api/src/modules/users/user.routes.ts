@@ -17,7 +17,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // List Users
   fastify.get(
     '/users',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const query = request.query as any;
       const page = Math.max(1, parseInt(query.page || '1', 10));
@@ -124,7 +124,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Create User
   fastify.post(
     '/users',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const parseResult = createUserSchema.safeParse(request.body);
       if (!parseResult.success) {
@@ -207,7 +207,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Get Single User
   fastify.get(
     '/users/:id',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const id = parseInt((request.params as any).id, 10);
       const user = await prisma.user.findUnique({
@@ -249,7 +249,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Update User
   fastify.patch(
     '/users/:id',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const id = parseInt((request.params as any).id, 10);
       const parseResult = updateUserSchema.safeParse(request.body);
@@ -368,7 +368,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Deactivate User with Reassignment Wizard
   fastify.post(
     '/users/:id/deactivate',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const id = parseInt((request.params as any).id, 10);
       const parseResult = deactivateUserSchema.safeParse(request.body);
@@ -501,7 +501,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Soft Delete User (Archive)
   fastify.delete(
     '/users/:id',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const id = parseInt((request.params as any).id, 10);
       const user = await prisma.user.findUnique({
@@ -589,7 +589,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Reactivate User
   fastify.post(
     '/users/:id/reactivate',
-    { preHandler: [requirePermission(Permissions.USER_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const id = parseInt((request.params as any).id, 10);
       const user = await prisma.user.findUnique({ where: { id } });

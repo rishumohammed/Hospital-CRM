@@ -5,6 +5,29 @@ import { prisma } from '../../database/client';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { logAudit } from '../audit/audit.service';
 
+const createRoleSchema = z.object({
+  code: z
+    .string()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9_]+$/, 'Role code must be lowercase letters, numbers, and underscores only'),
+  name: z.string().min(2).max(100),
+  maskPhone: z.boolean().default(false),
+  permissions: z
+    .array(
+      z.object({
+        permission: z.string().min(1),
+        scope: z.enum([Scopes.OWN, Scopes.TEAM, Scopes.BRANCH, Scopes.ALL]),
+      })
+    )
+    .default([]),
+});
+
+const updateRoleSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  maskPhone: z.boolean().optional(),
+});
+
 const updateRolePermissionsSchema = z.object({
   permissions: z.array(
     z.object({
@@ -26,10 +49,126 @@ const createPermissionGrantSchema = z.object({
 export const rbacRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
 
+  // Grouped Permissions Catalog for Role Builder UI
+  fastify.get(
+    '/permissions',
+    { preHandler: [requirePermission(Permissions.ROLE_MANAGE)] },
+    async (_request, reply) => {
+      const groups = [
+        {
+          group: 'Core',
+          items: [
+            { permission: Permissions.DASHBOARD_VIEW, label: 'Dashboard Access', description: 'View main dashboard' },
+            { permission: Permissions.LEAD_VIEW, label: 'Leads (View)', description: 'View treatment leads' },
+            { permission: Permissions.LEAD_CREATE, label: 'Leads (Create)', description: 'Create new leads' },
+            { permission: Permissions.LEAD_EDIT, label: 'Leads (Edit)', description: 'Edit lead details' },
+            { permission: Permissions.LEAD_REASSIGN, label: 'Leads (Reassign)', description: 'Reassign leads to staff' },
+            { permission: Permissions.LEAD_MERGE, label: 'Leads (Merge)', description: 'Merge duplicate leads' },
+            { permission: Permissions.LEAD_CLOSE, label: 'Leads (Close)', description: 'Close or mark leads lost' },
+            { permission: Permissions.TASK_VIEW, label: 'Follow-up (View)', description: 'View Follow-up queue & tasks' },
+            { permission: Permissions.TASK_MANAGE, label: 'Follow-up (Manage)', description: 'Complete & snooze tasks' },
+            { permission: Permissions.INTERACTION_CREATE, label: 'Log Calls & Interactions', description: 'Log calls & notes' },
+            { permission: Permissions.CASE_VIEW, label: 'Cases & Patients (View)', description: 'View patient cases & directory' },
+            { permission: Permissions.CASE_EDIT, label: 'Cases (Edit)', description: 'Update case stages & notes' },
+            { permission: Permissions.CASE_REASSIGN, label: 'Cases (Reassign)', description: 'Reassign cases' },
+          ],
+        },
+        {
+          group: 'Clinical',
+          items: [
+            { permission: Permissions.IPD_VIEW, label: 'IPD', description: 'Access IPD queue & counseling' },
+            { permission: Permissions.OPD_VIEW, label: 'OPD', description: 'Access OPD queue & consultations' },
+            { permission: Permissions.AFTERCARE_VIEW, label: 'After Care', description: 'Access After Care queue & reviews' },
+            { permission: Permissions.SCHEDULE_VIEW, label: 'Schedules (View)', description: 'View therapy schedules' },
+            { permission: Permissions.SCHEDULE_MANAGE, label: 'Schedules (Manage)', description: 'Create & update schedules' },
+            { permission: Permissions.SCHEDULE_APPROVE_EXTENSION, label: 'Approve Schedule Extensions', description: 'Doctor approval for extensions' },
+            { permission: Permissions.VISIT_VIEW, label: 'Visits (View)', description: 'View clinic visits' },
+            { permission: Permissions.VISIT_MARK, label: 'Visits (Mark)', description: 'Mark patient arrival/visited' },
+            { permission: Permissions.CHECKIN_CREATE, label: 'Check-ins (Create)', description: 'Record therapy check-ins' },
+            { permission: Permissions.ESCALATION_CREATE, label: 'Escalations (Create)', description: 'Raise red-flag escalations' },
+            { permission: Permissions.ESCALATION_DECIDE, label: 'Escalations (Decide)', description: 'Resolve doctor escalations' },
+            { permission: Permissions.LAB_VIEW, label: 'Labs (View)', description: 'Access Labs register' },
+            { permission: Permissions.LAB_MANAGE, label: 'Labs (Manage)', description: 'Create/update lab orders & results' },
+            { permission: Permissions.PHARMACY_VIEW, label: 'Pharmacy (View)', description: 'Access Pharmacy dispensary' },
+            { permission: Permissions.PHARMACY_DISPENSE, label: 'Pharmacy (Dispense)', description: 'Dispense prescriptions & bill' },
+            { permission: Permissions.THERAPY_VIEW, label: 'Therapy (View)', description: 'Access Therapy sessions & queue' },
+            { permission: Permissions.THERAPY_MANAGE, label: 'Therapy (Manage)', description: 'Book, assign, complete & bill therapy sessions' },
+            { permission: Permissions.PATHWAY_IPD_VIEW, label: 'Pipeline: IPD Admissions', description: 'View IPD Admissions pathway & cases' },
+            { permission: Permissions.PATHWAY_OPD_THERAPY_VIEW, label: 'Pipeline: OPD Therapy Courses', description: 'View OPD Therapy Courses pathway & cases' },
+            { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, label: 'Pipeline: OPD Consultations', description: 'View OPD Consultations pathway & cases' },
+          ],
+        },
+        {
+          group: 'Products & Fulfillment',
+          items: [
+            { permission: Permissions.ORDER_VIEW, label: 'Product Fulfillment / Orders (View)', description: 'View orders & dispatch queue' },
+            { permission: Permissions.ORDER_CREATE, label: 'Orders (Create)', description: 'Create new product orders' },
+            { permission: Permissions.ORDER_EDIT, label: 'Orders (Edit)', description: 'Edit order details' },
+            { permission: Permissions.ORDER_FULFILL, label: 'Orders (Fulfill)', description: 'Pack, dispatch, and deliver orders' },
+            { permission: Permissions.PRODUCT_VIEW, label: 'Products & Stock (View)', description: 'View product catalog & stock' },
+            { permission: Permissions.PRODUCT_CREATE, label: 'Products (Create)', description: 'Add new products' },
+            { permission: Permissions.PRODUCT_EDIT, label: 'Products (Edit)', description: 'Edit product details' },
+            { permission: Permissions.PRODUCT_APPROVE, label: 'Products (Approve)', description: 'Approve catalog items' },
+            { permission: Permissions.PRODUCT_ARCHIVE, label: 'Products (Archive)', description: 'Archive catalog items' },
+            { permission: Permissions.PRODUCT_STOCK_UPDATE, label: 'Products (Stock Update)', description: 'Update inventory stock' },
+            { permission: Permissions.PRODUCT_IMPORT, label: 'Products (Import)', description: 'Bulk import products' },
+            { permission: Permissions.PRODUCT_CATEGORY_MANAGE, label: 'Product Categories', description: 'Manage product categories' },
+            { permission: Permissions.PRODUCT_RELATION_MANAGE, label: 'Product Relations', description: 'Manage cross-sell relations' },
+            { permission: Permissions.PRODUCT_CAMPAIGN_MANAGE, label: 'Product Campaigns', description: 'Manage product campaigns' },
+            { permission: Permissions.PRODUCT_LEAD_VIEW, label: 'Product Leads (View)', description: 'View product inquiry leads' },
+            { permission: Permissions.PRODUCT_LEAD_CREATE, label: 'Product Leads (Create)', description: 'Create product leads' },
+            { permission: Permissions.PRODUCT_LEAD_EDIT, label: 'Product Leads (Edit)', description: 'Edit product leads' },
+            { permission: Permissions.PRODUCT_LEAD_REASSIGN, label: 'Product Leads (Reassign)', description: 'Reassign product leads' },
+            { permission: Permissions.CUSTOMER_VIEW, label: 'Customers (View)', description: 'View customers directory' },
+            { permission: Permissions.CUSTOMER_EDIT, label: 'Customers (Edit)', description: 'Edit customer details' },
+          ],
+        },
+        {
+          group: 'Analytics & Admin',
+          items: [
+            { permission: Permissions.REPORT_VIEW, label: 'Reports (Clinical & Support)', description: 'View hospital & support reports' },
+            { permission: Permissions.FOLLOWUP_REPORT, label: 'Reports (Follow-up)', description: 'View therapy adherence reports' },
+            { permission: Permissions.PRODUCT_REPORT_VIEW, label: 'Reports (Products & Sales)', description: 'View product sales & ROI reports' },
+            { permission: Permissions.EXPORT_REQUEST, label: 'Exports (Request)', description: 'Request CSV data exports' },
+            { permission: Permissions.EXPORT_APPROVE, label: 'Exports (Approve)', description: 'Approve CSV export requests' },
+            { permission: Permissions.TESTIMONIAL_VIEW, label: 'Testimonials (View)', description: 'View approved testimonials' },
+            { permission: Permissions.TESTIMONIAL_SEND, label: 'Testimonials (Send)', description: 'Send testimonials to leads' },
+            { permission: Permissions.TESTIMONIAL_VOID, label: 'Testimonials (Void)', description: 'Void sent testimonial records' },
+            { permission: Permissions.TESTIMONIAL_MANAGE, label: 'Testimonials (Manage)', description: 'Manage testimonial library' },
+            { permission: Permissions.SETTINGS_MANAGE, label: 'Settings (Manage)', description: 'Manage system settings & picklists' },
+            { permission: Permissions.PIPELINE_MANAGE, label: 'Pipelines (Manage)', description: 'Configure pipeline stages, order & access' },
+            { permission: Permissions.USER_MANAGE, label: 'Users (Manage)', description: 'Create & edit staff accounts' },
+            { permission: Permissions.ROLE_MANAGE, label: 'Roles & Permissions (Manage)', description: 'Create & configure roles' },
+            { permission: Permissions.CADENCE_MANAGE, label: 'Cadences (Manage)', description: 'Configure follow-up cadences' },
+            { permission: Permissions.ASSIGNMENT_RULE_MANAGE, label: 'Assignment Rules', description: 'Configure round-robin rules' },
+            { permission: Permissions.IMPORT_RUN, label: 'Bulk Import', description: 'Run bulk data imports' },
+            { permission: Permissions.AUDIT_VIEW, label: 'Audit Logs (View)', description: 'View system audit logs' },
+            { permission: Permissions.BACKUP_VIEW, label: 'Backups (View)', description: 'View database backups' },
+            { permission: Permissions.BACKUP_MANAGE, label: 'Backups (Manage)', description: 'Create & restore backups' },
+          ],
+        },
+        {
+          group: 'Finance & Accounts',
+          items: [
+            { permission: Permissions.INVOICE_VIEW, label: 'Invoices (View)', description: 'View invoices and payment status' },
+            { permission: Permissions.INVOICE_CREATE, label: 'Invoices (Create)', description: 'Create manual or source-linked invoices' },
+            { permission: Permissions.INVOICE_EDIT, label: 'Invoices (Edit)', description: 'Update invoice notes, due date & status' },
+            { permission: Permissions.INVOICE_VOID, label: 'Invoices (Void)', description: 'Void issued invoices' },
+            { permission: Permissions.PAYMENT_RECORD, label: 'Payments (Record)', description: 'Record invoice payments & refunds' },
+            { permission: Permissions.ACCOUNTS_VIEW, label: 'Accounts & Ledger (View)', description: 'View collections, receivables & ledger' },
+            { permission: Permissions.ACCOUNTS_MANAGE, label: 'Accounts (Manage Expenses)', description: 'Record & manage clinic expenses & payouts' },
+          ],
+        },
+      ];
+
+      return reply.send(groups);
+    }
+  );
+
   // List Roles
   fastify.get(
     '/roles',
-    { preHandler: [requirePermission(Permissions.ROLE_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.ROLE_MANAGE, Permissions.USER_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (_request, reply) => {
       const roles = await prisma.role.findMany({
         include: {
@@ -74,6 +213,137 @@ export const rbacRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return reply.send(role);
+    }
+  );
+
+  // Create Custom Role
+  fastify.post(
+    '/roles',
+    { preHandler: [requirePermission(Permissions.ROLE_MANAGE)] },
+    async (request, reply) => {
+      const parseResult = createRoleSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid role payload',
+            details: parseResult.error.format(),
+          },
+        });
+      }
+
+      const { code, name, maskPhone, permissions } = parseResult.data;
+      const existing = await prisma.role.findUnique({ where: { code } });
+      if (existing) {
+        return reply.status(409).send({
+          error: { code: 'DUPLICATE_ROLE', message: `Role code "${code}" already exists` },
+        });
+      }
+
+      const created = await prisma.$transaction(async (tx) => {
+        const role = await tx.role.create({
+          data: { code, name, maskPhone },
+        });
+        if (permissions.length > 0) {
+          await tx.rolePermission.createMany({
+            data: permissions.map((p) => ({
+              roleId: role.id,
+              permission: p.permission,
+              scope: p.scope,
+            })),
+          });
+        }
+        return tx.role.findUnique({
+          where: { id: role.id },
+          include: {
+            permissions: true,
+            _count: { select: { users: true } },
+          },
+        });
+      });
+
+      await logAudit(prisma, {
+        userId: request.user!.id,
+        action: 'ROLE_CREATED',
+        entity: 'role',
+        entityId: created!.id,
+        after: { code, name, maskPhone, permissionsCount: permissions.length },
+        req: request,
+      });
+
+      return reply.status(201).send({
+        id: created!.id,
+        code: created!.code,
+        name: created!.name,
+        maskPhone: created!.maskPhone,
+        userCount: created!._count.users,
+        permissions: created!.permissions.map((p) => ({
+          id: p.id,
+          permission: p.permission,
+          scope: p.scope,
+        })),
+      });
+    }
+  );
+
+  // Update Role Metadata (name, maskPhone)
+  fastify.patch(
+    '/roles/:id',
+    { preHandler: [requirePermission(Permissions.ROLE_MANAGE)] },
+    async (request, reply) => {
+      const id = parseInt((request.params as any).id, 10);
+      const parseResult = updateRoleSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid role update payload',
+            details: parseResult.error.format(),
+          },
+        });
+      }
+
+      const existing = await prisma.role.findUnique({ where: { id } });
+      if (!existing) {
+        return reply.status(404).send({
+          error: { code: 'NOT_FOUND', message: 'Role not found' },
+        });
+      }
+
+      const updated = await prisma.role.update({
+        where: { id },
+        data: {
+          ...(parseResult.data.name !== undefined ? { name: parseResult.data.name } : {}),
+          ...(parseResult.data.maskPhone !== undefined ? { maskPhone: parseResult.data.maskPhone } : {}),
+        },
+        include: {
+          permissions: true,
+          _count: { select: { users: true } },
+        },
+      });
+
+      await logAudit(prisma, {
+        userId: request.user!.id,
+        action: 'ROLE_UPDATED',
+        entity: 'role',
+        entityId: id,
+        before: { name: existing.name, maskPhone: existing.maskPhone },
+        after: { name: updated.name, maskPhone: updated.maskPhone },
+        req: request,
+      });
+
+      return reply.send({
+        id: updated.id,
+        code: updated.code,
+        name: updated.name,
+        maskPhone: updated.maskPhone,
+        userCount: updated._count.users,
+        permissions: updated.permissions.map((p) => ({
+          id: p.id,
+          permission: p.permission,
+          scope: p.scope,
+        })),
+      });
     }
   );
 

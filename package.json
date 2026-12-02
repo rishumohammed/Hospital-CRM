@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev": "pnpm --config.verify-deps-before-run=false --parallel --filter \"./apps/*\" dev",
     "setup:drive": "subst S: \"%CD%\"",
     "dev:api": "pnpm --filter @hospital-crm/api dev",
     "dev:web": "pnpm --filter @hospital-crm/web dev",

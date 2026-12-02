@@ -6,6 +6,8 @@ import {
   advanceCaseStageSchema,
   treatmentCompletedSchema,
   closeCaseSchema,
+  recordDiagnosisSchema,
+  recordVitalSchema,
   Permissions,
 } from '@hospital-crm/shared';
 import {
@@ -17,7 +19,15 @@ import {
   markTreatmentCompleted,
   closeCase,
   getCaseHandovers,
+  getCaseClinicalData,
+  recordCaseDiagnosis,
+  recordCaseVital,
+  getCaseDischargeSummary,
 } from './case.service';
+import {
+  dispenseCasePrescription,
+  getCasePrescriptions,
+} from './case-pharmacy.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 
 export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
@@ -259,6 +269,154 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
         const handovers = await getCaseHandovers(caseId, req.user!);
         return reply.send({ handovers });
+      }
+    );
+
+    // 9. Dispense Case Prescription to Pharmacy
+    authGroup.post(
+      '/cases/:id/prescriptions',
+      { preHandler: [requirePermission(Permissions.CASE_EDIT, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const order = await dispenseCasePrescription(
+          caseId,
+          req.body as any,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.status(201).send(order);
+      }
+    );
+
+    // 10. List Case Prescriptions / Orders
+    authGroup.get(
+      '/cases/:id/prescriptions',
+      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const orders = await getCasePrescriptions(caseId, req.user!);
+        return reply.send({ orders });
+      }
+    );
+
+    // 11. Get Clinical Data (Diagnosis & BP/Vitals history)
+    authGroup.get(
+      '/cases/:id/clinical',
+      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const data = await getCaseClinicalData(caseId, req.user!);
+        return reply.send(data);
+      }
+    );
+
+    // 12. Record / Update Case Diagnosis
+    authGroup.post(
+      '/cases/:id/diagnosis',
+      { preHandler: [requirePermission(Permissions.CASE_EDIT, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const parseResult = recordDiagnosisSchema.safeParse(req.body);
+        if (!parseResult.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid diagnosis payload',
+              details: parseResult.error.format(),
+            },
+          });
+        }
+
+        const result = await recordCaseDiagnosis(
+          caseId,
+          parseResult.data,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.status(201).send(result);
+      }
+    );
+
+    // 13. Record Blood Pressure (BP) / Vitals
+    authGroup.post(
+      '/cases/:id/vitals',
+      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const parseResult = recordVitalSchema.safeParse(req.body);
+        if (!parseResult.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid vitals payload',
+              details: parseResult.error.format(),
+            },
+          });
+        }
+
+        const vital = await recordCaseVital(
+          caseId,
+          parseResult.data,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.status(201).send({ vital });
+      }
+    );
+
+    // 14. Get Inpatient Discharge Summary
+    authGroup.get(
+      '/cases/:id/discharge-summary',
+      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const summary = await getCaseDischargeSummary(caseId, req.user!);
+        return reply.send(summary);
       }
     );
   });

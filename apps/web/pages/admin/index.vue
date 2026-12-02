@@ -2,13 +2,19 @@
   <div class="space-y-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div>
+      <div class="flex items-center gap-3">
+        <button
+          v-if="activeTab !== null"
+          type="button"
+          @click="closeTab"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-left" class="w-4 h-4" />
+          <span>Settings</span>
+        </button>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
-          {{ t('nav.settings') }}
+          {{ activeTab ? (currentTabMeta?.label || t('nav.settings')) : t('nav.settings') }}
         </h1>
-        <p class="text-sm text-slate-500">
-          User directory, master picklists, SLA settings, and audit logs
-        </p>
       </div>
 
       <!-- Quick Action Buttons -->
@@ -19,6 +25,20 @@
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add New User
+        </button>
+        <button
+          v-if="activeTab === 'roles' && canManageRoles"
+          @click="openCreateRoleModal"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add New Role
+        </button>
+        <button
+          v-if="activeTab === 'therapists' && canManageUsers"
+          @click="openCreateTherapistModal"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add New Therapist
         </button>
         <button
           v-if="activeTab === 'doctors' && canManageSettings"
@@ -50,6 +70,20 @@
           + Add Courier Partner
         </button>
         <button
+          v-if="activeTab === 'expense_headers' && canManageSettings"
+          @click="openCreateExpenseHeader"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add Expense Header
+        </button>
+        <button
+          v-if="activeTab === 'therapy_catalog' && canManageSettings"
+          @click="openCreateTherapy"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add Therapy
+        </button>
+        <button
           v-if="activeTab === 'backups' && canManageBackups"
           @click="triggerBackup"
           :disabled="creatingBackup"
@@ -62,34 +96,93 @@
       </div>
     </div>
 
-    <!-- Admin Navigation Tabs -->
-    <div class="border-b border-slate-200 dark:border-slate-700 flex space-x-6 overflow-x-auto">
-      <button
-        v-for="tab in tabList"
-        :key="tab.id"
-        @click="switchTab(tab.id)"
-        :class="[
-          'pb-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap min-h-[44px]',
-          activeTab === tab.id
-            ? 'border-teal-600 text-teal-600 dark:text-teal-400'
-            : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-        ]"
-      >
-        {{ tab.label }}
-      </button>
+    <!-- Settings Cards Overview (when no section is selected) -->
+    <div v-if="activeTab === null" class="space-y-8">
+      <div v-for="group in settingsCardGroups" :key="group.title" class="space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">
+          {{ group.title }}
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <button
+            v-for="card in group.items"
+            :key="card.id"
+            type="button"
+            @click="switchTab(card.id)"
+            class="group text-left bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-2xs hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700 transition-all cursor-pointer flex items-start gap-4"
+          >
+            <div class="w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 group-hover:bg-teal-600 group-hover:text-white transition-colors">
+              <UIcon :name="card.icon" class="w-5 h-5" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 truncate">
+                  {{ card.label }}
+                </h3>
+                <UIcon name="i-heroicons-chevron-right" class="w-4 h-4 text-slate-300 group-hover:text-teal-600 shrink-0 transition-transform group-hover:translate-x-0.5" />
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
+                {{ card.description }}
+              </p>
+            </div>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 1: USERS DIRECTORY -->
     <div v-if="activeTab === 'users' && canManageUsers" class="space-y-4">
       <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-          <input
-            v-model="userSearch"
-            type="text"
-            placeholder="Filter users by name or email..."
-            class="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm max-w-sm w-full focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
-          <span class="text-xs text-slate-500 font-medium">{{ users.length }} users loaded</span>
+        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap flex-1">
+            <input
+              v-model="userSearch"
+              type="text"
+              placeholder="Filter users by name or email..."
+              class="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm max-w-sm w-full focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                @click="userRoleFilter = 'all'"
+                :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors', userRoleFilter === 'all' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
+              >
+                All Staff
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'therapists'"
+                :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1', userRoleFilter === 'therapists' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
+              >
+                <span>🌿 Therapists</span>
+                <span class="text-[10px] opacity-80">({{ therapistUsers.length }})</span>
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'doctors'"
+                :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors', userRoleFilter === 'doctors' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
+              >
+                Doctors
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'telecallers'"
+                :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors', userRoleFilter === 'telecallers' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
+              >
+                Telecallers
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button
+              v-if="userRoleFilter === 'therapists'"
+              type="button"
+              @click="switchTab('therapists')"
+              class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>Open Dedicated Therapists Tab →</span>
+            </button>
+            <span class="text-xs text-slate-500 font-medium">{{ filteredUsers.length }} users shown</span>
+          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -194,6 +287,214 @@
                       :title="isSoleManagingDirector(u) ? 'Required: Organization must retain at least one active Managing Director' : 'Soft Delete User'"
                     >
                       <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: THERAPISTS DIRECTORY -->
+    <div v-if="activeTab === 'therapists' && (canManageUsers || canManageSettings)" class="space-y-4">
+      <!-- KPI Metrics & Direct Link to Performance Ledger Banner -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Therapists</div>
+          <div class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{{ therapistUsers.length }}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">Therapy &amp; Panchakarma Staff</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active Status</div>
+          <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+            {{ therapistUsers.filter((t: any) => t.status === 'active').length }} Active
+          </div>
+          <div class="text-[10px] text-slate-500 mt-0.5">Available for session allocation</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Branches Covered</div>
+          <div class="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">
+            {{ branches.length }} Branches
+          </div>
+          <div class="text-[10px] text-slate-500 mt-0.5">Hospital Wide Coverage</div>
+        </div>
+
+        <div class="bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-950/40 dark:to-emerald-950/30 p-4 rounded-2xl border border-teal-200 dark:border-teal-800/60 shadow-2xs flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-bold text-teal-800 dark:text-teal-300 uppercase tracking-wider flex items-center gap-1">
+              <span>⭐ Productivity Ledger</span>
+            </div>
+            <p class="text-xs text-teal-700 dark:text-teal-300 mt-1">
+              Track session counts, adherence &amp; comfort ratings
+            </p>
+          </div>
+          <NuxtLink
+            to="/reports/therapist-performance"
+            class="mt-2 text-xs font-bold text-teal-700 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-100 flex items-center gap-1"
+          >
+            <span>View Performance Ledger</span>
+            <UIcon name="i-heroicons-arrow-top-right-on-square" class="w-3.5 h-3.5" />
+          </NuxtLink>
+        </div>
+      </div>
+
+      <!-- Filter and Search Toolbar -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-1 flex-wrap">
+          <input
+            v-model="therapistSearch"
+            type="text"
+            placeholder="Search therapists by name, mobile, email..."
+            class="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm max-w-sm w-full focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+
+          <select
+            v-model="therapistBranchFilter"
+            class="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+          >
+            <option :value="null">All Branches</option>
+            <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+
+          <select
+            v-model="therapistStatusFilter"
+            class="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+          >
+            <option value="all">Status: All</option>
+            <option value="active">Active Only</option>
+            <option value="inactive">Inactive Only</option>
+          </select>
+        </div>
+
+        <div class="text-xs text-slate-500 font-medium">
+          {{ filteredTherapists.length }} therapists found
+        </div>
+      </div>
+
+      <!-- Table Container -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                <th class="py-3.5 px-4">Therapist Name &amp; Contact</th>
+                <th class="py-3.5 px-4">Role &amp; Team</th>
+                <th class="py-3.5 px-4">Branch Allocation</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              <tr v-if="filteredTherapists.length === 0">
+                <td colspan="5" class="py-12 text-center text-slate-400">
+                  <div class="max-w-sm mx-auto space-y-2">
+                    <p class="font-medium text-slate-600 dark:text-slate-300">No therapist accounts match criteria.</p>
+                    <p class="text-xs text-slate-400">
+                      Add a therapist or assign existing staff to Treatment Follow-up team.
+                    </p>
+                    <button
+                      type="button"
+                      @click="openCreateTherapistModal"
+                      class="mt-2 px-3 py-1.5 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 cursor-pointer"
+                    >
+                      + Add New Therapist
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr
+                v-else
+                v-for="t in filteredTherapists"
+                :key="t.id"
+                class="hover:bg-slate-50/60 dark:hover:bg-slate-700/40 transition-colors"
+              >
+                <td class="py-3.5 px-4">
+                  <div class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <span>{{ t.name }}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 font-semibold uppercase">
+                      ID #{{ t.id }}
+                    </span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">{{ t.email }} • {{ t.mobile }}</div>
+                </td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+                    {{ t.role?.name || t.role?.code || 'Therapist' }}
+                  </span>
+                  <div class="mt-1 flex flex-wrap gap-1">
+                    <span
+                      v-for="tm in t.teams"
+                      :key="tm.id"
+                      class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                    >
+                      {{ tm.name || tm.code }}
+                    </span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-4">
+                  <div class="flex flex-wrap gap-1">
+                    <span
+                      v-for="b in t.branches"
+                      :key="b.id"
+                      class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                    >
+                      {{ b.name || b.code }}
+                    </span>
+                    <span v-if="!t.branches || t.branches.length === 0" class="text-xs text-slate-400">
+                      Unassigned
+                    </span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-4">
+                  <span
+                    :class="[
+                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold',
+                      t.status === 'active'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
+                    ]"
+                  >
+                    ● {{ t.status }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <NuxtLink
+                      :to="`/reports/therapist-performance?branchId=${t.branches?.[0]?.id || ''}`"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                      title="View Ratings &amp; Performance Report"
+                    >
+                      <UIcon name="i-heroicons-chart-bar" class="w-4 h-4" />
+                    </NuxtLink>
+                    <button
+                      type="button"
+                      @click="openEditUserModal(t)"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      title="Edit therapist details or branch allocation"
+                    >
+                      <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
+                    </button>
+                    <button
+                      v-if="t.status === 'active'"
+                      type="button"
+                      @click="initiateDeactivation(t)"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                      title="Deactivate therapist"
+                    >
+                      <UIcon name="i-heroicons-no-symbol" class="w-4 h-4" />
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      @click="reactivateUser(t)"
+                      class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                      title="Reactivate therapist"
+                    >
+                      <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
                     </button>
                   </div>
                 </td>
@@ -705,6 +1006,147 @@
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <!-- TAB: EXPENSE HEADERS -->
+    <div v-if="activeTab === 'expense_headers' && canManageSettings" class="space-y-4">
+      <div v-if="showExpenseHeaderForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingExpenseHeaderId ? 'Edit Expense Header' : 'New Expense Header' }}</h3>
+          <button @click="showExpenseHeaderForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Header Name *</label>
+            <input v-model="expenseHeaderForm.name" type="text" placeholder="e.g. Lab Outsourcing" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Description</label>
+            <input v-model="expenseHeaderForm.description" type="text" placeholder="Optional description" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
+            <input v-model.number="expenseHeaderForm.sortOrder" type="number" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input v-model="expenseHeaderForm.active" type="checkbox" class="rounded text-teal-600" />
+            Active (available in Expenses)
+          </label>
+          <div class="flex gap-2">
+            <button @click="showExpenseHeaderForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">Cancel</button>
+            <button @click="saveExpenseHeader" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Save Header</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Header Name</th>
+              <th class="px-4 py-3">Description</th>
+              <th class="px-4 py-3 text-center">Expenses</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
+            <tr v-for="h in expenseHeaders" :key="h.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
+              <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ h.name }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">{{ h.description || '—' }}</td>
+              <td class="px-4 py-3 text-center text-xs font-mono text-slate-600 dark:text-slate-300">{{ h._count?.expenses || 0 }}</td>
+              <td class="px-4 py-3">
+                <span :class="h.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ h.active ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right space-x-2">
+                <button @click="openEditExpenseHeader(h)" class="text-xs font-semibold text-teal-600 hover:underline">Edit</button>
+                <button @click="toggleExpenseHeaderActive(h)" class="text-xs font-semibold text-slate-500 hover:underline">
+                  {{ h.active ? 'Disable' : 'Enable' }}
+                </button>
+                <button v-if="(h._count?.expenses || 0) === 0" @click="removeExpenseHeader(h.id)" class="text-xs font-semibold text-rose-500 hover:underline">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB: THERAPY CATALOG -->
+    <div v-if="activeTab === 'therapy_catalog' && canManageSettings" class="space-y-4">
+      <div v-if="showTherapyForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingTherapyId ? 'Edit Therapy' : 'New Therapy Service' }}</h3>
+          <button @click="showTherapyForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Therapy Name *</label>
+            <input v-model="therapyForm.labelEn" type="text" placeholder="e.g. Abhyanga" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Duration (mins)</label>
+            <input v-model.number="therapyForm.durationMinutes" type="number" min="5" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Fee / Price (₹)</label>
+            <input v-model.number="therapyForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <select v-model.number="therapyForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="0">0% (Exempt)</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input v-model="therapyForm.active" type="checkbox" class="rounded text-teal-600" />
+            Active
+          </label>
+          <div class="flex gap-2">
+            <button @click="showTherapyForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">Cancel</button>
+            <button @click="saveTherapyCatalog" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Save Therapy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Therapy</th>
+              <th class="px-4 py-3">Duration</th>
+              <th class="px-4 py-3 text-right">Fee</th>
+              <th class="px-4 py-3 text-right">GST</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
+            <tr v-for="th in therapyCatalog" :key="th.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
+              <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ th.labelEn }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">{{ th.durationMinutes || 60 }} mins</td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">₹{{ Number(th.price || 0).toFixed(2) }}</td>
+              <td class="px-4 py-3 text-right text-xs text-slate-500">{{ Number(th.gstRate || 0) }}%</td>
+              <td class="px-4 py-3">
+                <span :class="th.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ th.active ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button @click="openEditTherapy(th)" class="text-xs font-semibold text-teal-600 hover:underline">Edit</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -1347,6 +1789,969 @@
       </div>
     </div>
 
+    <!-- TAB: ROLES & PERMISSIONS -->
+    <div v-if="activeTab === 'roles' && canManageRoles" class="space-y-4">
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">System Roles &amp; Module Access</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Create custom roles (e.g. Dashboard &amp; Reports Only, Product Fulfillment) and configure module-level permissions.
+            </p>
+          </div>
+          <button
+            @click="openCreateRoleModal"
+            class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-all whitespace-nowrap"
+          >
+            + Create Role
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Role Name</th>
+                <th class="py-3 px-4">Code</th>
+                <th class="py-3 px-4">Phone Masking</th>
+                <th class="py-3 px-4">Permissions</th>
+                <th class="py-3 px-4">Users</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
+              <tr v-for="r in rbacRoles" :key="r.id" class="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
+                <td class="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">{{ r.name }}</td>
+                <td class="py-3 px-4 font-mono text-xs text-slate-500">{{ r.code }}</td>
+                <td class="py-3 px-4">
+                  <span
+                    :class="r.maskPhone ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'"
+                    class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  >
+                    {{ r.maskPhone ? 'Masked' : 'Visible' }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
+                  {{ (r.permissions || []).length }} enabled
+                </td>
+                <td class="py-3 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {{ r.userCount ?? 0 }}
+                </td>
+                <td class="py-3 px-4 text-right">
+                  <button
+                    @click="openEditRoleModal(r)"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors"
+                  >
+                    Configure Access
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="rbacRoles.length === 0">
+                <td colspan="6" class="py-8 text-center text-xs text-slate-400">Loading roles...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: PIPELINES MANAGEMENT -->
+    <div v-if="activeTab === 'pipelines' && canManagePipelines" class="space-y-6">
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Clinical Care Pipelines &amp; Stage Access</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Configure pathway visibility, stage labels, stage ordering, and role restrictions. All changes are audit-logged.
+          </p>
+        </div>
+        <div class="flex items-center flex-wrap gap-2">
+          <button
+            type="button"
+            @click="openAddPathwayModal"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold shadow-sm"
+          >
+            <UIcon name="i-heroicons-plus" class="w-4 h-4" />
+            <span>Add Pathway</span>
+          </button>
+          <button
+            type="button"
+            @click="resetPipelineDefaults"
+            class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+          >
+            Reset Defaults
+          </button>
+          <button
+            type="button"
+            @click="savePipelineConfig"
+            :disabled="savingPipelines"
+            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+          >
+            {{ savingPipelines ? 'Saving...' : 'Save Pipeline Configuration' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="pipelineSaveMessage" class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+        {{ pipelineSaveMessage }}
+      </div>
+
+      <div class="space-y-5">
+        <div
+          v-for="pathway in pipelineConfig"
+          :key="pathway.key"
+          class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden"
+        >
+          <div class="p-4 border-b border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 flex-1 flex-wrap">
+              <span class="text-xl">{{ pathway.icon || '📋' }}</span>
+              <input
+                v-model="pathway.label"
+                type="text"
+                class="min-h-[38px] px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-slate-100 w-full max-w-sm focus:ring-2 focus:ring-teal-500"
+              />
+              <span class="text-[11px] font-mono text-slate-400">{{ pathway.key }}</span>
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide"
+                :class="isSystemPathway(pathway.key)
+                  ? 'bg-slate-200/70 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                  : 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'"
+              >
+                {{ isSystemPathway(pathway.key) ? 'System' : 'Custom' }}
+              </span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                @click="openAddStageModal(pathway)"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-xs font-semibold"
+              >
+                <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
+                <span>Add Stage</span>
+              </button>
+              <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input v-model="pathway.active" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500" />
+                <span :class="pathway.active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'">
+                  {{ pathway.active ? 'Active Pathway' : 'Inactive' }}
+                </span>
+              </label>
+              <button
+                v-if="!isSystemPathway(pathway.key)"
+                type="button"
+                @click="confirmDeletePathway(pathway)"
+                class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                title="Remove custom pathway (older case records remain intact)"
+              >
+                <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+              </button>
+              <span
+                v-else
+                class="p-1.5 text-slate-400"
+                title="Built-in system pathway: uncheck Active Pathway to hide without affecting older data"
+              >
+                <UIcon name="i-heroicons-lock-closed" class="w-4 h-4" />
+              </span>
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-100 dark:divide-slate-700">
+            <div
+              v-if="!pathway.stages || pathway.stages.length === 0"
+              class="p-6 text-center text-xs text-slate-400"
+            >
+              No stages configured yet. Click <span class="font-semibold text-teal-600">+ Add Stage</span> above to add one.
+            </div>
+            <div
+              v-for="(stage, idx) in pathway.stages"
+              :key="stage.key"
+              class="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-700/20"
+            >
+              <div class="flex items-center gap-2.5 flex-1">
+                <div class="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    @click="movePipelineStage(pathway.key, idx, -1)"
+                    :disabled="idx === 0"
+                    class="px-1.5 py-0.5 text-[10px] rounded border border-slate-200 dark:border-slate-600 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    title="Move Up"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    @click="movePipelineStage(pathway.key, idx, 1)"
+                    :disabled="idx === pathway.stages.length - 1"
+                    class="px-1.5 py-0.5 text-[10px] rounded border border-slate-200 dark:border-slate-600 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    title="Move Down"
+                  >
+                    ↓
+                  </button>
+                </div>
+                <input
+                  v-model="stage.label"
+                  type="text"
+                  class="min-h-[36px] px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 w-full max-w-xs focus:ring-2 focus:ring-teal-500"
+                />
+                <span class="text-[10px] font-mono text-slate-400 hidden sm:inline">{{ stage.key }}</span>
+                <span
+                  v-if="!isSystemStage(stage.key)"
+                  class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold uppercase bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 hidden sm:inline"
+                >
+                  Custom
+                </span>
+              </div>
+
+              <div class="flex items-center flex-wrap gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400 font-medium whitespace-nowrap">Allowed Roles:</span>
+                  <button
+                    type="button"
+                    @click="openStageRolesModal(pathway, stage)"
+                    class="inline-flex items-center justify-between gap-2 min-h-[34px] min-w-[210px] max-w-[260px] px-3 py-1 rounded-xl border text-xs font-medium transition-colors text-left"
+                    :class="stage.allowedRoles && stage.allowedRoles.length > 0
+                      ? 'bg-teal-50/70 border-teal-200 text-teal-800 hover:bg-teal-100/70 dark:bg-teal-950/50 dark:border-teal-800 dark:text-teal-300'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'"
+                    :title="stage.allowedRoles && stage.allowedRoles.length > 0
+                      ? stage.allowedRoles.map((c) => roles.find((r) => r.code === c)?.name || c).join(', ')
+                      : 'All permitted roles can use this stage'"
+                  >
+                    <span class="truncate">{{ formatAllowedRolesSummary(stage.allowedRoles) }}</span>
+                    <UIcon name="i-heroicons-chevron-down" class="w-3.5 h-3.5 shrink-0 opacity-60" />
+                  </button>
+                </div>
+
+                <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer min-w-[78px]">
+                  <input v-model="stage.active" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500" />
+                  <span :class="stage.active ? 'text-emerald-600' : 'text-slate-400'">
+                    {{ stage.active ? 'Enabled' : 'Hidden' }}
+                  </span>
+                </label>
+
+                <button
+                  v-if="!isSystemStage(stage.key)"
+                  type="button"
+                  @click="removeCustomStage(pathway.key, stage.key)"
+                  class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  title="Remove custom stage (older case records remain intact)"
+                >
+                  <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+                </button>
+                <span
+                  v-else
+                  class="p-1.5 text-slate-300 dark:text-slate-600"
+                  title="Built-in stage: uncheck Enabled to hide without affecting older data"
+                >
+                  <UIcon name="i-heroicons-lock-closed" class="w-3.5 h-3.5" />
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ROOMS & BEDS MANAGEMENT -->
+    <div v-if="activeTab === 'rooms' && canManageSettings" class="space-y-6">
+      <!-- Sub-View Switcher -->
+      <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          @click="roomsSubView = 'rooms'"
+          :class="[
+            'px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            roomsSubView === 'rooms'
+              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          ]"
+        >
+          Rooms &amp; Live Beds ({{ roomsList.length }})
+        </button>
+        <button
+          type="button"
+          @click="roomsSubView = 'types'"
+          :class="[
+            'px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            roomsSubView === 'types'
+              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          ]"
+        >
+          Room Types ({{ roomTypes.length }})
+        </button>
+      </div>
+
+      <!-- Room Types Section -->
+      <div v-if="roomsSubView === 'types'" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Room Types</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Define ward/room categories (e.g. General Ward, Semi-Private, Private Room, Suite).</p>
+          </div>
+          <button
+            type="button"
+            @click="openAddRoomTypeModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm"
+          >
+            <UIcon name="i-heroicons-plus" class="w-4 h-4" />
+            <span>Add Room Type</span>
+          </button>
+        </div>
+
+        <div v-if="roomTypes.length === 0" class="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
+          No room types configured yet. Click <strong>+ Add Room Type</strong> to create one.
+        </div>
+
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div
+            v-for="rt in roomTypes"
+            :key="rt.id"
+            class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 flex items-start justify-between gap-2"
+          >
+            <div class="min-w-0">
+              <div class="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{{ rt.name }}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+                <span v-if="rt.dailyRate">₹{{ Number(rt.dailyRate).toLocaleString('en-IN') }}/day</span>
+                <span v-else>No daily rate</span>
+                <span>•</span>
+                <span>{{ rt._count?.rooms || 0 }} room(s)</span>
+              </div>
+              <p v-if="rt.description" class="text-[11px] text-slate-400 mt-1 truncate">{{ rt.description }}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" @click="openAddRoomTypeModal(rt)" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Edit">
+                <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
+              </button>
+              <button type="button" @click="deleteRoomType(rt)" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete">
+                <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rooms & Beds Inventory Section -->
+      <template v-if="roomsSubView === 'rooms'">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Total Beds</p>
+            <p class="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1">{{ bedStats.total }}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Available</p>
+            <p class="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1">{{ bedStats.available }}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Occupied</p>
+            <p class="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">{{ bedStats.occupied }}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <p class="text-[11px] font-semibold text-slate-400 uppercase">Maintenance</p>
+            <p class="text-2xl font-semibold text-slate-500 mt-1">{{ bedStats.maintenance }}</p>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Rooms &amp; Live Bed Availability</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Beds are automatically marked Occupied on IPD admission and released upon Discharge.</p>
+          </div>
+          <div class="flex items-center flex-wrap gap-2">
+            <select
+              v-model="roomFilterBranchId"
+              class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-medium"
+            >
+              <option value="">All Branches</option>
+              <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+            </select>
+            <select
+              v-model="roomFilterTypeId"
+              class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-medium"
+            >
+              <option value="">All Room Types</option>
+              <option v-for="rt in roomTypes" :key="rt.id" :value="rt.id">{{ rt.name }}</option>
+            </select>
+            <button
+              type="button"
+              @click="openAddRoomModal"
+              :disabled="roomTypes.length === 0"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              <UIcon name="i-heroicons-plus" class="w-4 h-4" />
+              <span>Add Room</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="loadingRooms" class="py-8 text-center text-xs text-slate-400">Loading rooms &amp; beds...</div>
+        <div v-else-if="filteredRooms.length === 0" class="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
+          No rooms found. Add a Room Type above first, then click <strong>+ Add Room</strong>.
+        </div>
+
+        <div v-else class="space-y-4">
+          <div
+            v-for="room in filteredRooms"
+            :key="room.id"
+            class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden"
+          >
+            <div class="p-3.5 bg-slate-50/70 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="font-semibold text-sm text-slate-900 dark:text-slate-100">Room {{ room.roomNumber }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                  {{ room.roomType?.name }}
+                </span>
+                <span v-if="room.floor" class="text-xs text-slate-500">Floor: {{ room.floor }}</span>
+                <span class="text-xs text-slate-400">• {{ room.branch?.name }}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="openAddBedModal(room)"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 text-xs font-semibold"
+                >
+                  <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
+                  <span>Add Bed</span>
+                </button>
+                <button
+                  type="button"
+                  @click="deleteRoom(room)"
+                  class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  title="Delete Room"
+                >
+                  <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              <div
+                v-for="b in room.beds"
+                :key="b.id"
+                :class="[
+                  'p-3 rounded-xl border text-xs flex flex-col justify-between gap-2',
+                  b.status === 'available'
+                    ? 'bg-emerald-50/50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800'
+                    : b.status === 'occupied'
+                    ? 'bg-amber-50/70 border-amber-200 dark:bg-amber-950/30 dark:border-amber-800'
+                    : 'bg-slate-100 border-slate-200 dark:bg-slate-800 dark:border-slate-700'
+                ]"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-slate-900 dark:text-slate-100">🛏️ {{ b.bedLabel }}</span>
+                  <span
+                    :class="[
+                      'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                      b.status === 'available'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'
+                        : b.status === 'occupied'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300'
+                        : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                    ]"
+                  >
+                    {{ b.status }}
+                  </span>
+                </div>
+
+                <div v-if="b.occupiedByCase" class="text-[11px] text-amber-900 dark:text-amber-200 font-medium truncate">
+                  Patient: {{ b.occupiedByCase.patient?.name }} ({{ b.occupiedByCase.patient?.patientCode }})
+                </div>
+
+                <div v-if="b.status !== 'occupied'" class="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                  <button
+                    type="button"
+                    @click="toggleBedMaintenance(b)"
+                    class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:underline"
+                  >
+                    {{ b.status === 'maintenance' ? 'Mark Available' : 'Set Maintenance' }}
+                  </button>
+                  <button
+                    type="button"
+                    @click="deleteBed(b)"
+                    class="text-[11px] text-rose-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- MODAL: ADD / EDIT ROOM TYPE -->
+    <div v-if="showRoomTypeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">{{ editingRoomTypeId ? 'Edit Room Type' : 'Add Room Type' }}</h3>
+          <button type="button" @click="showRoomTypeModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        <div v-if="roomTypeError" class="p-2.5 rounded-xl bg-rose-50 text-xs text-rose-700 font-medium">{{ roomTypeError }}</div>
+        <form @submit.prevent="saveRoomType" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Room Type Name *</label>
+            <input v-model="roomTypeForm.name" type="text" required placeholder="e.g. Private Room, General Ward, Suite" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Daily Rate (₹, Optional)</label>
+            <input v-model.number="roomTypeForm.dailyRate" type="number" min="0" placeholder="e.g. 2500" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description (Optional)</label>
+            <input v-model="roomTypeForm.description" type="text" placeholder="e.g. AC single room with attendant bed" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button type="button" @click="showRoomTypeModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" :disabled="savingRoomType" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50">{{ savingRoomType ? 'Saving...' : 'Save Room Type' }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD ROOM -->
+    <div v-if="showRoomModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Add Room &amp; Beds</h3>
+          <button type="button" @click="showRoomModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        <div v-if="roomModalError" class="p-2.5 rounded-xl bg-rose-50 text-xs text-rose-700 font-medium">{{ roomModalError }}</div>
+        <form @submit.prevent="saveRoom" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Branch *</label>
+            <select v-model="roomForm.branchId" required class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+              <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Room Type *</label>
+            <select v-model="roomForm.roomTypeId" required class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+              <option v-for="rt in roomTypes" :key="rt.id" :value="rt.id">{{ rt.name }}</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Room Number / Name *</label>
+              <input v-model="roomForm.roomNumber" type="text" required placeholder="e.g. 104, GW-1" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Floor</label>
+              <input v-model="roomForm.floor" type="text" placeholder="e.g. 1st Floor" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Beds (comma-separated) *</label>
+            <input v-model="roomForm.bedLabelsText" type="text" required placeholder="e.g. Bed A, Bed B" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button type="button" @click="showRoomModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" :disabled="savingRoom" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50">{{ savingRoom ? 'Saving...' : 'Create Room' }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD BED TO ROOM -->
+    <div v-if="showAddBedModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Add Bed — Room {{ targetRoomForBed?.roomNumber }}</h3>
+          <button type="button" @click="showAddBedModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        <div v-if="bedModalError" class="p-2.5 rounded-xl bg-rose-50 text-xs text-rose-700 font-medium">{{ bedModalError }}</div>
+        <form @submit.prevent="saveNewBed" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Bed Label *</label>
+            <input v-model="newBedLabel" type="text" required placeholder="e.g. Bed C" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button type="button" @click="showAddBedModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" :disabled="savingBed" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50">{{ savingBed ? 'Adding...' : 'Add Bed' }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: PIPELINE STAGE ALLOWED ROLES -->
+    <div
+      v-if="editingStageRoles"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 shrink-0">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Allowed Roles — {{ editingStageRoles.stageLabel }}
+            </h3>
+            <p class="text-xs text-slate-500">
+              {{ editingStageRoles.pathwayLabel }} · Leave all unchecked to allow all permitted roles
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="editingStageRoles = null"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 py-2.5 border-b border-slate-100 dark:border-slate-700 shrink-0 text-xs">
+          <span class="text-slate-500 font-medium">
+            {{ editingStageRoles.allowedRoles.length === 0 ? 'Currently: All permitted roles' : `${editingStageRoles.allowedRoles.length} role(s) selected` }}
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="editingStageRoles.allowedRoles = []"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium"
+            >
+              Allow All
+            </button>
+            <button
+              type="button"
+              @click="editingStageRoles.allowedRoles = roles.map((r) => r.code)"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium"
+            >
+              Select All
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto py-3 pr-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label
+              v-for="r in roles"
+              :key="r.code"
+              class="flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors"
+              :class="editingStageRoles.allowedRoles.includes(r.code)
+                ? 'bg-teal-50 border-teal-300 text-teal-800 dark:bg-teal-950/60 dark:border-teal-700 dark:text-teal-300'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'"
+            >
+              <input
+                type="checkbox"
+                :checked="editingStageRoles.allowedRoles.includes(r.code)"
+                @change="toggleStageRole(r.code)"
+                class="rounded text-teal-600 focus:ring-teal-500"
+              />
+              <span class="truncate">{{ r.name }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 mt-2 border-t border-slate-100 dark:border-slate-700 shrink-0">
+          <button
+            type="button"
+            @click="editingStageRoles = null"
+            class="px-4 py-2 min-h-[40px] rounded-xl text-slate-600 dark:text-slate-400 font-semibold text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="applyStageRoles"
+            class="px-5 py-2 min-h-[40px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition-colors shadow-sm shadow-teal-600/20"
+          >
+            Apply Roles
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD PIPELINE PATHWAY -->
+    <div
+      v-if="showAddPathwayModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Add Clinical Pathway</h3>
+          <button type="button" @click="showAddPathwayModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div v-if="pipelineModalError" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+          {{ pipelineModalError }}
+        </div>
+
+        <form @submit.prevent="createPathway" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pathway Name *</label>
+            <input
+              v-model="newPathwayForm.label"
+              @input="syncNewPathwayKey"
+              type="text"
+              required
+              placeholder="e.g. Rehabilitation & Physio"
+              class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Pathway Key * <span class="text-[11px] font-normal text-slate-400">(immutable identifier)</span>
+            </label>
+            <input
+              v-model="newPathwayForm.key"
+              type="text"
+              required
+              pattern="[a-z0-9_]+"
+              placeholder="e.g. rehab_physio"
+              class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Icon</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="ico in ['🏥', '🌿', '🩺', '💊', '🧪', '🧘', '🦴', '❤️', '📋']"
+                :key="ico"
+                type="button"
+                @click="newPathwayForm.icon = ico"
+                class="w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition-colors"
+                :class="newPathwayForm.icon === ico
+                  ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/60'
+                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'"
+              >
+                {{ ico }}
+              </button>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer pt-1">
+            <input v-model="newPathwayForm.includeStarterStages" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500" />
+            <span>Include starter stages (Visited, In Treatment, Completed)</span>
+          </label>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button type="button" @click="showAddPathwayModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
+              Add Pathway
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD STAGE TO PATHWAY -->
+    <div
+      v-if="showAddStageModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Add Pipeline Stage</h3>
+            <p class="text-xs text-slate-500">{{ newStageForm.pathwayLabel }}</p>
+          </div>
+          <button type="button" @click="showAddStageModal = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div v-if="pipelineModalError" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+          {{ pipelineModalError }}
+        </div>
+
+        <form @submit.prevent="createStage" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Stage Name *</label>
+            <input
+              v-model="newStageForm.label"
+              @input="syncNewStageKey"
+              type="text"
+              required
+              placeholder="e.g. Insurance Pre-Auth"
+              class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Stage Key * <span class="text-[11px] font-normal text-slate-400">(immutable identifier)</span>
+            </label>
+            <input
+              v-model="newStageForm.key"
+              type="text"
+              required
+              pattern="[a-z0-9_]+"
+              placeholder="e.g. insurance_pre_auth"
+              class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button type="button" @click="showAddStageModal = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
+              Add Stage
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: CONFIRM REMOVE CUSTOM PATHWAY -->
+    <div
+      v-if="deletingCustomPathway"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+          Remove Custom Pathway?
+        </h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Removing <strong>{{ deletingCustomPathway.label }}</strong> (<code class="font-mono">{{ deletingCustomPathway.key }}</code>) only removes it from active pipeline configuration. All older case records in the database remain completely intact.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" @click="deletingCustomPathway = null" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">
+            Cancel
+          </button>
+          <button type="button" @click="executeDeletePathway" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+            Remove Pathway
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CREATE / EDIT ROLE & PERMISSIONS -->
+    <div
+      v-if="showRoleModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              {{ isEditingRole ? `Configure Role: ${roleForm.name}` : 'Create Custom Role' }}
+            </h3>
+            <p class="text-xs text-slate-500">Assign module access and data visibility scope for this role</p>
+          </div>
+          <button
+            @click="showRoleModal = false"
+            class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="saveRole" class="flex-1 overflow-y-auto space-y-5 pr-1">
+          <div v-if="roleModalError" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+            {{ roleModalError }}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Role Name <span class="text-rose-500">*</span>
+              </label>
+              <input
+                v-model="roleForm.name"
+                type="text"
+                required
+                placeholder="e.g. Dashboard & Reports Only"
+                class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Role Code <span class="text-rose-500">*</span>
+              </label>
+              <input
+                v-model="roleForm.code"
+                type="text"
+                :disabled="isEditingRole"
+                required
+                placeholder="e.g. report_viewer"
+                class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500 disabled:opacity-60"
+              />
+            </div>
+            <div class="flex items-end pb-1.5">
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input v-model="roleForm.maskPhone" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500" />
+                <span>Mask Patient Phone Numbers</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div
+              v-for="grp in permissionGroups"
+              :key="grp.group"
+              class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden"
+            >
+              <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">{{ grp.group }}</span>
+                <div class="flex items-center gap-2 text-[11px]">
+                  <button type="button" @click="setGroupPermissions(grp.items, 'all')" class="text-teal-600 hover:underline font-semibold">Select All</button>
+                  <span class="text-slate-300">|</span>
+                  <button type="button" @click="setGroupPermissions(grp.items, null)" class="text-slate-500 hover:underline">Clear</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3">
+                <div
+                  v-for="item in grp.items"
+                  :key="item.permission"
+                  class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-100 dark:border-slate-700/70 bg-white dark:bg-slate-900/30"
+                >
+                  <label class="flex items-start gap-2 cursor-pointer flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      :checked="!!roleForm.permissionMap[item.permission]"
+                      @change="toggleRolePermission(item.permission)"
+                      class="mt-0.5 rounded text-teal-600 focus:ring-teal-500"
+                    />
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{{ item.label }}</div>
+                      <div class="text-[10px] text-slate-400 truncate">{{ item.description }}</div>
+                    </div>
+                  </label>
+                  <select
+                    v-if="roleForm.permissionMap[item.permission]"
+                    v-model="roleForm.permissionMap[item.permission]"
+                    class="text-[11px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 font-semibold"
+                  >
+                    <option value="own">Own</option>
+                    <option value="team">Team</option>
+                    <option value="branch">Branch</option>
+                    <option value="all">All</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button
+              type="button"
+              @click="showRoleModal = false"
+              class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              :disabled="savingRole"
+              class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+            >
+              {{ savingRole ? 'Saving...' : (isEditingRole ? 'Save Role Permissions' : 'Create Role') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- MODAL: ADD / EDIT PICKLIST OPTION -->
     <div
       v-if="showPicklistModal"
@@ -1615,10 +3020,10 @@
     <!-- MODAL: ADD / EDIT USER -->
     <div
       v-if="showUserModal"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
     >
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 my-8">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 shrink-0">
           <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <UIcon :name="isEditingUser ? 'i-heroicons-pencil-square' : 'i-heroicons-user-plus'" class="w-5 h-5 text-teal-600" />
             <span>{{ isEditingUser ? `Edit User: ${userForm.name}` : 'Add New User' }}</span>
@@ -1632,11 +3037,12 @@
           </button>
         </div>
 
-        <div v-if="userModalError" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium">
+        <div v-if="userModalError" class="mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium shrink-0">
           {{ userModalError }}
         </div>
 
-        <form @submit.prevent="saveUser" class="space-y-4">
+        <form @submit.prevent="saveUser" class="flex flex-col flex-1 min-h-0 mt-4">
+          <div class="flex-1 overflow-y-auto space-y-4 pr-1">
           <!-- Name & Email -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1801,7 +3207,9 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+          </div>
+
+          <div class="flex items-center justify-end space-x-2 pt-3 mt-4 border-t border-slate-100 dark:border-slate-700 shrink-0">
             <button
               type="button"
               @click="showUserModal = false"
@@ -1977,6 +3385,66 @@
                 placeholder="Asia/Kolkata"
                 class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
               />
+            </div>
+          </div>
+
+          <!-- GST & Billing Details -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              GST &amp; Tax Registration Details
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Legal Entity Name
+                </label>
+                <input
+                  v-model="branchForm.legalName"
+                  type="text"
+                  placeholder="e.g. Samad's Elements Ayurveda Pvt Ltd"
+                  class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Branch GSTIN (15-digit)
+                </label>
+                <input
+                  v-model="branchForm.gstin"
+                  type="text"
+                  maxlength="15"
+                  placeholder="e.g. 32AABCU9603R1ZM"
+                  class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono uppercase focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  State (Place of Supply)
+                </label>
+                <select
+                  v-model="branchForm.state"
+                  @change="syncBranchStateCode"
+                  class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="">Select state...</option>
+                  <option v-for="st in INDIAN_STATES" :key="st.code" :value="st.name">
+                    {{ st.name }} ({{ st.code }})
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Registered Address
+                </label>
+                <input
+                  v-model="branchForm.address"
+                  type="text"
+                  placeholder="Branch street address for GST invoice"
+                  class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
             </div>
           </div>
 
@@ -2398,6 +3866,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { INDIAN_STATES } from '@hospital-crm/shared';
 import { useAuthStore } from '../../stores/auth';
 
 const { t } = useI18n();
@@ -2428,12 +3897,16 @@ const canManagePicklists = computed(() => {
 
 const canManageUsers = computed(() => {
   const role = userRoleCode.value;
-  return ['owner', 'admin'].includes(role) || authStore.hasPermission('user.manage');
+  return (
+    ['owner', 'admin', 'center_head'].includes(role) ||
+    authStore.hasPermission('user.manage') ||
+    authStore.hasPermission('settings.manage')
+  );
 });
 
 const canManageSettings = computed(() => {
   const role = userRoleCode.value;
-  return ['owner', 'admin'].includes(role) || authStore.hasPermission('settings.manage');
+  return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('settings.manage');
 });
 
 const canViewAudit = computed(() => {
@@ -2450,27 +3923,66 @@ const canManageBackups = computed(() => {
   );
 });
 
-const validTabs = ['users', 'doctors', 'branches', 'picklists', 'couriers', 'settings', 'audit', 'backups'] as const;
+const canManageRoles = computed(() => {
+  const role = userRoleCode.value;
+  return ['owner', 'admin'].includes(role) || authStore.hasPermission('role.manage');
+});
+
+const canManagePipelines = computed(() => {
+  const role = userRoleCode.value;
+  return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('pipeline.manage') || authStore.hasPermission('settings.manage');
+});
+
+const validTabs = ['users', 'roles', 'pipelines', 'rooms', 'therapists', 'doctors', 'branches', 'picklists', 'therapy_catalog', 'couriers', 'expense_headers', 'settings', 'audit', 'backups'] as const;
 type TabType = typeof validTabs[number];
 
 const tabList = computed(() => {
-  const list: { id: TabType; label: string }[] = [];
-  if (canManageUsers.value) list.push({ id: 'users', label: 'Users Directory' });
-  if (canManageSettings.value) list.push({ id: 'doctors', label: 'Doctors Directory' });
-  if (canManageSettings.value) list.push({ id: 'branches', label: 'Hospital Branches' });
-  if (canManagePicklists.value) list.push({ id: 'picklists', label: 'Master Picklists' });
-  if (canManageSettings.value) list.push({ id: 'couriers', label: 'Courier Partners' });
-  if (canManageSettings.value) list.push({ id: 'settings', label: 'System Settings' });
-  if (canViewAudit.value) list.push({ id: 'audit', label: 'Audit Logs' });
-  if (canManageBackups.value) list.push({ id: 'backups', label: 'Database & Backups' });
-  if (list.length === 0) list.push({ id: 'picklists', label: 'Master Picklists' });
+  const list: { id: TabType; label: string; description: string; icon: string; group: 'Staff & Access' | 'Hospital & Clinical' | 'Operations & System' }[] = [];
+  if (canManageUsers.value) list.push({ id: 'users', label: 'Users Directory', description: 'Create staff accounts, assign roles, branches, and operational teams.', icon: 'i-heroicons-users', group: 'Staff & Access' });
+  if (canManageRoles.value) list.push({ id: 'roles', label: 'Roles & Permissions', description: 'Configure system roles, module permissions, and phone masking.', icon: 'i-heroicons-shield-check', group: 'Staff & Access' });
+  if (canManageUsers.value || canManageSettings.value) list.push({ id: 'therapists', label: 'Therapists Directory', description: 'Manage therapy staff profiles and clinical specializations.', icon: 'i-heroicons-sparkles', group: 'Staff & Access' });
+  if (canManageSettings.value) list.push({ id: 'doctors', label: 'Doctors Directory', description: 'Manage treating doctors, departments, and consultation schedules.', icon: 'i-heroicons-user-plus', group: 'Staff & Access' });
+  if (canManageSettings.value) list.push({ id: 'branches', label: 'Hospital Branches', description: 'Configure hospital branches, GSTIN details, and campus hours.', icon: 'i-heroicons-building-office-2', group: 'Hospital & Clinical' });
+  if (canManageSettings.value) list.push({ id: 'rooms', label: 'Rooms & Beds', description: 'Manage room types, wards/rooms, and live bed availability.', icon: 'i-heroicons-home-modern', group: 'Hospital & Clinical' });
+  if (canManagePipelines.value) list.push({ id: 'pipelines', label: 'Pipelines', description: 'Customize clinical pathways, stage labels, ordering, and role access.', icon: 'i-heroicons-view-columns', group: 'Hospital & Clinical' });
+  if (canManagePicklists.value) list.push({ id: 'picklists', label: 'Master Picklists', description: 'Manage departments, lead sources, decline reasons, and closure codes.', icon: 'i-heroicons-list-bullet', group: 'Hospital & Clinical' });
+  if (canManageSettings.value) list.push({ id: 'therapy_catalog', label: 'Therapy Catalog', description: 'Manage therapy services, durations, fees, and GST rates.', icon: 'i-heroicons-sparkles', group: 'Hospital & Clinical' });
+  if (canManageSettings.value) list.push({ id: 'couriers', label: 'Courier Partners', description: 'Configure shipping & courier partners for product fulfillment.', icon: 'i-heroicons-truck', group: 'Operations & System' });
+  if (canManageSettings.value) list.push({ id: 'expense_headers', label: 'Expense Headers', description: 'Manage expense categories & headers used in Finance.', icon: 'i-heroicons-receipt-percent', group: 'Operations & System' });
+  if (canManageSettings.value) list.push({ id: 'settings', label: 'System Settings', description: 'Configure SLA thresholds, GST defaults, and hospital preferences.', icon: 'i-heroicons-cog-6-tooth', group: 'Operations & System' });
+  if (canViewAudit.value) list.push({ id: 'audit', label: 'Audit Logs', description: 'Review immutable security, role, and clinical activity audit trails.', icon: 'i-heroicons-document-text', group: 'Operations & System' });
+  if (canManageBackups.value) list.push({ id: 'backups', label: 'Database & Backups', description: 'Create manual database snapshots and manage backup history.', icon: 'i-heroicons-circle-stack', group: 'Operations & System' });
+  if (list.length === 0) list.push({ id: 'picklists', label: 'Master Picklists', description: 'Manage departments, lead sources, and closure codes.', icon: 'i-heroicons-list-bullet', group: 'Hospital & Clinical' });
   return list;
 });
 
-const initialTab = (route.query.tab as string) || (canManageUsers.value ? 'users' : 'picklists');
-const activeTab = ref<TabType>(
-  validTabs.includes(initialTab as any) ? (initialTab as TabType) : (canManageUsers.value ? 'users' : 'picklists')
+const settingsCardGroups = computed(() => {
+  const groups: Array<'Staff & Access' | 'Hospital & Clinical' | 'Operations & System'> = [
+    'Staff & Access',
+    'Hospital & Clinical',
+    'Operations & System',
+  ];
+  return groups
+    .map((title) => ({
+      title,
+      items: tabList.value.filter((item) => item.group === title),
+    }))
+    .filter((g) => g.items.length > 0);
+});
+
+const initialTab = route.query.tab as string | undefined;
+const activeTab = ref<TabType | null>(
+  initialTab && validTabs.includes(initialTab as any) ? (initialTab as TabType) : null
 );
+
+const currentTabMeta = computed(() => tabList.value.find((t) => t.id === activeTab.value) || null);
+
+function closeTab() {
+  activeTab.value = null;
+  const nextQuery = { ...route.query };
+  delete nextQuery.tab;
+  router.replace({ query: nextQuery });
+}
 
 function switchTab(tabId: TabType) {
   activeTab.value = tabId;
@@ -2483,20 +3995,34 @@ function switchTab(tabId: TabType) {
     fetchCouriers();
   } else if (tabId === 'backups') {
     fetchBackups();
+  } else if (tabId === 'rooms') {
+    fetchRoomsData();
+  } else if (tabId === 'expense_headers') {
+    fetchExpenseHeaders();
+  } else if (tabId === 'therapy_catalog') {
+    fetchTherapyCatalog();
   }
 }
 
 watch(
   () => route.query.tab,
   (newTab) => {
-    if (newTab && validTabs.includes(newTab as any) && newTab !== activeTab.value) {
+    if (!newTab) {
+      activeTab.value = null;
+      return;
+    }
+    if (validTabs.includes(newTab as any) && newTab !== activeTab.value) {
       activeTab.value = newTab as TabType;
       if (newTab === 'audit') {
         fetchAuditLogs();
+      } else if (newTab === 'doctors') {
+        fetchDoctors();
       } else if (newTab === 'couriers') {
         fetchCouriers();
       } else if (newTab === 'backups') {
         fetchBackups();
+      } else if (newTab === 'rooms') {
+        fetchRoomsData();
       }
     }
   }
@@ -2634,9 +4160,19 @@ const branchForm = ref({
   name: '',
   type: 'own' as 'own' | 'partner',
   timezone: 'Asia/Kolkata',
+  gstin: '',
+  legalName: '',
+  state: '',
+  stateCode: '',
+  address: '',
   openTime: '09:00',
   closeTime: '20:00',
 });
+
+function syncBranchStateCode() {
+  const found = INDIAN_STATES.find((s) => s.name === branchForm.value.state);
+  branchForm.value.stateCode = found ? found.code : '';
+}
 
 const filteredBranches = computed(() => {
   if (!branchSearch.value) return branches.value;
@@ -2800,6 +4336,412 @@ const userForm = ref({
   dutyDoctor: false,
 });
 
+const DEFAULT_PIPELINE_CONFIG = [
+  {
+    key: 'ipd',
+    label: 'IPD Admissions (Inpatient)',
+    icon: '🏥',
+    active: true,
+    stages: [
+      { key: 'plan_given', label: 'Advised IPD', active: true, allowedRoles: [] as string[] },
+      { key: 'counseling_estimate', label: 'Counseling & Estimate', active: true, allowedRoles: [] as string[] },
+      { key: 'plan_accepted', label: 'Deposit Received', active: true, allowedRoles: [] as string[] },
+      { key: 'in_treatment', label: 'Admitted in Ward', active: true, allowedRoles: [] as string[] },
+      { key: 'aftercare_follow_up', label: 'Discharged / After Care', active: true, allowedRoles: [] as string[] },
+      { key: 'completed', label: 'Completed', active: true, allowedRoles: [] as string[] },
+    ],
+  },
+  {
+    key: 'opd_course',
+    label: 'Periodic Treatment',
+    icon: '🌿',
+    active: true,
+    stages: [
+      { key: 'plan_given', label: 'Course Advised', active: true, allowedRoles: [] as string[] },
+      { key: 'in_treatment', label: 'In Active Sessions', active: true, allowedRoles: [] as string[] },
+      { key: 'aftercare_follow_up', label: 'Course Finished / Review', active: true, allowedRoles: [] as string[] },
+      { key: 'completed', label: 'Completed', active: true, allowedRoles: [] as string[] },
+    ],
+  },
+  {
+    key: 'consultation_only',
+    label: 'OPD Consultations (OPD)',
+    icon: '🩺',
+    active: true,
+    stages: [
+      { key: 'visited', label: 'OP Waiting', active: true, allowedRoles: [] as string[] },
+      { key: 'completed', label: 'Prescription Given', active: true, allowedRoles: [] as string[] },
+      { key: 'aftercare_follow_up', label: 'Review Due', active: true, allowedRoles: [] as string[] },
+    ],
+  },
+];
+
+const pipelineConfig = ref<typeof DEFAULT_PIPELINE_CONFIG>(JSON.parse(JSON.stringify(DEFAULT_PIPELINE_CONFIG)));
+const savingPipelines = ref(false);
+const pipelineSaveMessage = ref<string | null>(null);
+
+const editingStageRoles = ref<{
+  pathwayKey: string;
+  pathwayLabel: string;
+  stageKey: string;
+  stageLabel: string;
+  allowedRoles: string[];
+} | null>(null);
+
+function openStageRolesModal(pathway: any, stage: any) {
+  editingStageRoles.value = {
+    pathwayKey: pathway.key,
+    pathwayLabel: pathway.label,
+    stageKey: stage.key,
+    stageLabel: stage.label,
+    allowedRoles: Array.isArray(stage.allowedRoles) ? [...stage.allowedRoles] : [],
+  };
+}
+
+function toggleStageRole(roleCode: string) {
+  if (!editingStageRoles.value) return;
+  const idx = editingStageRoles.value.allowedRoles.indexOf(roleCode);
+  if (idx >= 0) {
+    editingStageRoles.value.allowedRoles.splice(idx, 1);
+  } else {
+    editingStageRoles.value.allowedRoles.push(roleCode);
+  }
+}
+
+function applyStageRoles() {
+  if (!editingStageRoles.value) return;
+  const pathway = pipelineConfig.value.find((p) => p.key === editingStageRoles.value!.pathwayKey);
+  const stage = pathway?.stages.find((s) => s.key === editingStageRoles.value!.stageKey);
+  if (stage) {
+    stage.allowedRoles = [...editingStageRoles.value.allowedRoles];
+  }
+  editingStageRoles.value = null;
+}
+
+function formatAllowedRolesSummary(allowedRoles?: string[]) {
+  if (!allowedRoles || allowedRoles.length === 0) return 'All permitted roles';
+  const names = allowedRoles.map((code) => roles.value.find((r) => r.code === code)?.name || code);
+  if (names.length <= 2) return names.join(', ');
+  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+}
+
+const SYSTEM_PATHWAY_KEYS = new Set(['ipd', 'opd_course', 'consultation_only']);
+const SYSTEM_STAGE_KEYS = new Set([
+  'visited',
+  'plan_given',
+  'counseling_estimate',
+  'plan_accepted',
+  'in_treatment',
+  'aftercare_follow_up',
+  'completed',
+  'not_started',
+]);
+
+function isSystemPathway(key: string) {
+  return SYSTEM_PATHWAY_KEYS.has(key);
+}
+
+function isSystemStage(key: string) {
+  return SYSTEM_STAGE_KEYS.has(key);
+}
+
+function slugifyPipelineKey(text: string) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+const showAddPathwayModal = ref(false);
+const showAddStageModal = ref(false);
+const deletingCustomPathway = ref<{ key: string; label: string } | null>(null);
+const pipelineModalError = ref<string | null>(null);
+
+const newPathwayForm = ref({
+  label: '',
+  key: '',
+  icon: '📋',
+  includeStarterStages: true,
+  keyManuallyEdited: false,
+});
+
+const newStageForm = ref({
+  pathwayKey: '',
+  pathwayLabel: '',
+  label: '',
+  key: '',
+});
+
+function openAddPathwayModal() {
+  pipelineModalError.value = null;
+  newPathwayForm.value = {
+    label: '',
+    key: '',
+    icon: '📋',
+    includeStarterStages: true,
+    keyManuallyEdited: false,
+  };
+  showAddPathwayModal.value = true;
+}
+
+function syncNewPathwayKey() {
+  newPathwayForm.value.key = slugifyPipelineKey(newPathwayForm.value.label);
+}
+
+function createPathway() {
+  pipelineModalError.value = null;
+  const label = newPathwayForm.value.label.trim();
+  const key = newPathwayForm.value.key.trim().toLowerCase();
+  if (!label || !key) {
+    pipelineModalError.value = 'Pathway name and key are required.';
+    return;
+  }
+  if (!/^[a-z0-9_]+$/.test(key)) {
+    pipelineModalError.value = 'Pathway key can only contain lowercase letters, numbers, and underscores.';
+    return;
+  }
+  if (pipelineConfig.value.some((p) => p.key === key)) {
+    pipelineModalError.value = `A pathway with key "${key}" already exists.`;
+    return;
+  }
+
+  const starterStages = newPathwayForm.value.includeStarterStages
+    ? [
+        { key: 'visited', label: 'Visited', active: true, allowedRoles: [] as string[] },
+        { key: 'in_treatment', label: 'In Treatment', active: true, allowedRoles: [] as string[] },
+        { key: 'completed', label: 'Completed', active: true, allowedRoles: [] as string[] },
+      ]
+    : [];
+
+  pipelineConfig.value.push({
+    key,
+    label,
+    icon: newPathwayForm.value.icon || '📋',
+    active: true,
+    stages: starterStages,
+  });
+  showAddPathwayModal.value = false;
+  pipelineSaveMessage.value = `Added pathway "${label}". Click "Save Pipeline Configuration" to publish.`;
+}
+
+function openAddStageModal(pathway: any) {
+  pipelineModalError.value = null;
+  newStageForm.value = {
+    pathwayKey: pathway.key,
+    pathwayLabel: pathway.label,
+    label: '',
+    key: '',
+  };
+  showAddStageModal.value = true;
+}
+
+function syncNewStageKey() {
+  newStageForm.value.key = slugifyPipelineKey(newStageForm.value.label);
+}
+
+function createStage() {
+  pipelineModalError.value = null;
+  const label = newStageForm.value.label.trim();
+  const key = newStageForm.value.key.trim().toLowerCase();
+  if (!label || !key) {
+    pipelineModalError.value = 'Stage name and key are required.';
+    return;
+  }
+  if (!/^[a-z0-9_]+$/.test(key)) {
+    pipelineModalError.value = 'Stage key can only contain lowercase letters, numbers, and underscores.';
+    return;
+  }
+  const pathway = pipelineConfig.value.find((p) => p.key === newStageForm.value.pathwayKey);
+  if (!pathway) return;
+  if (pathway.stages.some((s) => s.key === key)) {
+    pipelineModalError.value = `Stage key "${key}" already exists in ${pathway.label}.`;
+    return;
+  }
+  pathway.stages.push({
+    key,
+    label,
+    active: true,
+    allowedRoles: [] as string[],
+  });
+  showAddStageModal.value = false;
+  pipelineSaveMessage.value = `Added stage "${label}" to ${pathway.label}. Click "Save Pipeline Configuration" to publish.`;
+}
+
+function confirmDeletePathway(pathway: any) {
+  if (isSystemPathway(pathway.key)) return;
+  deletingCustomPathway.value = { key: pathway.key, label: pathway.label };
+}
+
+function executeDeletePathway() {
+  if (!deletingCustomPathway.value) return;
+  const targetKey = deletingCustomPathway.value.key;
+  const targetLabel = deletingCustomPathway.value.label;
+  pipelineConfig.value = pipelineConfig.value.filter((p) => p.key !== targetKey);
+  deletingCustomPathway.value = null;
+  pipelineSaveMessage.value = `Removed custom pathway "${targetLabel}". Click "Save Pipeline Configuration" to apply (older records stay intact).`;
+}
+
+function removeCustomStage(pathwayKey: string, stageKey: string) {
+  if (isSystemStage(stageKey)) return;
+  const pathway = pipelineConfig.value.find((p) => p.key === pathwayKey);
+  if (!pathway) return;
+  pathway.stages = pathway.stages.filter((s) => s.key !== stageKey);
+  pipelineSaveMessage.value = `Removed custom stage "${stageKey}" from ${pathway.label}. Click "Save Pipeline Configuration" to apply.`;
+}
+
+function movePipelineStage(pathwayKey: string, idx: number | string, dir: -1 | 1) {
+  const index = Number(idx);
+  const pathway = pipelineConfig.value.find((p) => p.key === pathwayKey);
+  if (!pathway) return;
+  const target = index + dir;
+  if (target < 0 || target >= pathway.stages.length) return;
+  const arr = [...pathway.stages];
+  const [moved] = arr.splice(index, 1);
+  arr.splice(target, 0, moved);
+  pathway.stages = arr;
+}
+
+function resetPipelineDefaults() {
+  pipelineConfig.value = JSON.parse(JSON.stringify(DEFAULT_PIPELINE_CONFIG));
+  pipelineSaveMessage.value = null;
+}
+
+async function savePipelineConfig() {
+  savingPipelines.value = true;
+  pipelineSaveMessage.value = null;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/settings/pipeline_config`, {
+      method: 'PATCH',
+      headers,
+      credentials: 'include',
+      body: { value: pipelineConfig.value },
+    });
+    pipelineSaveMessage.value = 'Pipeline configuration saved and audit-logged.';
+  } catch (err: any) {
+    pipelineSaveMessage.value = err?.data?.error?.message || err?.message || 'Failed to save pipeline configuration';
+  } finally {
+    savingPipelines.value = false;
+  }
+}
+
+const rbacRoles = ref<any[]>([]);
+const permissionGroups = ref<{ group: string; items: { permission: string; label: string; description: string }[] }[]>([]);
+const showRoleModal = ref(false);
+const isEditingRole = ref(false);
+const savingRole = ref(false);
+const roleModalError = ref<string | null>(null);
+const roleForm = ref({
+  id: 0,
+  code: '',
+  name: '',
+  maskPhone: false,
+  permissionMap: {} as Record<string, 'own' | 'team' | 'branch' | 'all'>,
+});
+
+function openCreateRoleModal() {
+  isEditingRole.value = false;
+  roleModalError.value = null;
+  roleForm.value = {
+    id: 0,
+    code: '',
+    name: '',
+    maskPhone: false,
+    permissionMap: { 'dashboard.view': 'all' },
+  };
+  showRoleModal.value = true;
+}
+
+function openEditRoleModal(role: any) {
+  isEditingRole.value = true;
+  roleModalError.value = null;
+  const pMap: Record<string, 'own' | 'team' | 'branch' | 'all'> = {};
+  for (const p of role.permissions || []) {
+    pMap[p.permission] = p.scope || 'all';
+  }
+  roleForm.value = {
+    id: role.id,
+    code: role.code,
+    name: role.name,
+    maskPhone: !!role.maskPhone,
+    permissionMap: pMap,
+  };
+  showRoleModal.value = true;
+}
+
+function toggleRolePermission(permission: string) {
+  if (roleForm.value.permissionMap[permission]) {
+    const next = { ...roleForm.value.permissionMap };
+    delete next[permission];
+    roleForm.value.permissionMap = next;
+  } else {
+    roleForm.value.permissionMap = { ...roleForm.value.permissionMap, [permission]: 'all' };
+  }
+}
+
+function setGroupPermissions(items: { permission: string }[], scope: 'all' | null) {
+  const next = { ...roleForm.value.permissionMap };
+  for (const item of items) {
+    if (scope) {
+      next[item.permission] = next[item.permission] || scope;
+    } else {
+      delete next[item.permission];
+    }
+  }
+  roleForm.value.permissionMap = next;
+}
+
+async function saveRole() {
+  savingRole.value = true;
+  roleModalError.value = null;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const permissions = Object.entries(roleForm.value.permissionMap).map(([permission, scope]) => ({
+      permission,
+      scope,
+    }));
+
+    if (isEditingRole.value) {
+      await $fetch(`${apiBase}/roles/${roleForm.value.id}`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: { name: roleForm.value.name, maskPhone: roleForm.value.maskPhone },
+      });
+      await $fetch(`${apiBase}/roles/${roleForm.value.id}/permissions`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: { permissions },
+      });
+    } else {
+      await $fetch(`${apiBase}/roles`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: {
+          code: roleForm.value.code.trim().toLowerCase(),
+          name: roleForm.value.name.trim(),
+          maskPhone: roleForm.value.maskPhone,
+          permissions,
+        },
+      });
+    }
+
+    showRoleModal.value = false;
+    await Promise.all([loadData(), authStore.fetchMe()]);
+  } catch (err: any) {
+    roleModalError.value = err?.data?.error?.message || err?.message || 'Failed to save role';
+  } finally {
+    savingRole.value = false;
+  }
+}
+
 const deactivatingUser = ref<any | null>(null);
 const reassignTargetUserId = ref<number | null>(null);
 const deactivationReason = ref('');
@@ -2814,11 +4756,84 @@ const eligibleDeleteTargets = computed(() => {
   return users.value.filter((u) => u.id !== deletingUser.value.id && u.status === 'active');
 });
 
+const userRoleFilter = ref('all');
+const therapistSearch = ref('');
+const therapistBranchFilter = ref<number | null>(null);
+const therapistStatusFilter = ref('all');
+
+const isTherapistUser = (u: any) => {
+  const roleCode = u.role?.code || '';
+  const teamCodes = (u.teams || []).map((t: any) => t.code || t.name);
+  return (
+    roleCode === 'treatment_followup_executive' ||
+    roleCode === 'therapist' ||
+    teamCodes.includes('treatment_followup') ||
+    teamCodes.includes('therapy') ||
+    (u.name && u.name.toLowerCase().includes('therapist'))
+  );
+};
+
+const therapistUsers = computed(() => {
+  return users.value.filter((u: any) => isTherapistUser(u));
+});
+
+const filteredTherapists = computed(() => {
+  return therapistUsers.value.filter((t: any) => {
+    if (therapistStatusFilter.value !== 'all' && t.status !== therapistStatusFilter.value) {
+      return false;
+    }
+    if (therapistBranchFilter.value) {
+      const hasBranch = (t.branches || []).some((b: any) => b.id === therapistBranchFilter.value);
+      if (!hasBranch) return false;
+    }
+    if (therapistSearch.value.trim()) {
+      const q = therapistSearch.value.toLowerCase().trim();
+      const matchName = (t.name || '').toLowerCase().includes(q);
+      const matchEmail = (t.email || '').toLowerCase().includes(q);
+      const matchMobile = (t.mobile || '').toLowerCase().includes(q);
+      if (!matchName && !matchEmail && !matchMobile) return false;
+    }
+    return true;
+  });
+});
+
+function openCreateTherapistModal() {
+  openCreateUserModal();
+  const therapistRole = roles.value.find(
+    (r: any) => r.code === 'treatment_followup_executive' || r.name?.toLowerCase().includes('therap')
+  );
+  if (therapistRole) {
+    userForm.value.roleId = therapistRole.id;
+  }
+  const therapyTeam = teams.value.find(
+    (t: any) => t.code === 'treatment_followup' || t.name?.toLowerCase().includes('therap')
+  );
+  if (therapyTeam) {
+    userForm.value.teamCodes = [therapyTeam.code || therapyTeam.name];
+  }
+}
+
 const filteredUsers = computed(() => {
-  if (!userSearch.value.trim()) return users.value;
-  const q = userSearch.value.toLowerCase();
-  return users.value.filter(
-    (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+  let list = users.value;
+  if (userRoleFilter.value === 'therapists') {
+    list = list.filter((u) => isTherapistUser(u));
+  } else if (userRoleFilter.value === 'doctors') {
+    list = list.filter((u) => u.role?.code === 'doctor' || u.dutyDoctor);
+  } else if (userRoleFilter.value === 'telecallers') {
+    list = list.filter((u) => ['support_telecaller', 'caller', 'telecaller', 'telecaller_manager'].includes(u.role?.code));
+  } else if (userRoleFilter.value === 'front_office') {
+    list = list.filter((u) => u.role?.code === 'front_office');
+  } else if (userRoleFilter.value === 'admins') {
+    list = list.filter((u) => ['admin', 'owner', 'center_head'].includes(u.role?.code));
+  }
+
+  if (!userSearch.value.trim()) return list;
+  const q = userSearch.value.toLowerCase().trim();
+  return list.filter(
+    (u) =>
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.mobile && u.mobile.toLowerCase().includes(q))
   );
 });
 
@@ -3005,7 +5020,7 @@ async function loadData() {
       ? { Authorization: `Bearer ${authStore.accessToken}` }
       : {};
 
-    const [uRes, rRes, aRes, setRes, bRes, tRes, docRes, deptRes] = await Promise.all([
+    const [uRes, rRes, aRes, setRes, bRes, tRes, docRes, deptRes, rbacRes, permRes] = await Promise.all([
       canManageUsers.value ? $fetch<any>(`${apiBase}/users`, { headers, credentials: 'include' }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
       $fetch<any>(`${apiBase}/roles`, { headers, credentials: 'include' }).catch(() => []),
       canViewAudit.value ? $fetch<any>(`${apiBase}/audit-logs`, { headers, credentials: 'include' }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
@@ -3014,10 +5029,14 @@ async function loadData() {
       $fetch<any>(`${apiBase}/teams`, { headers, credentials: 'include' }).catch(() => []),
       $fetch<any>(`${apiBase}/doctors?activeOnly=false`, { headers, credentials: 'include' }).catch(() => []),
       $fetch<any>(`${apiBase}/picklists/departments`, { headers, credentials: 'include' }).catch(() => []),
+      canManageRoles.value ? $fetch<any>(`${apiBase}/roles`, { headers, credentials: 'include' }).catch(() => []) : Promise.resolve([]),
+      canManageRoles.value ? $fetch<any>(`${apiBase}/permissions`, { headers, credentials: 'include' }).catch(() => []) : Promise.resolve([]),
     ]);
 
     users.value = uRes.items || [];
     roles.value = rRes || [];
+    rbacRoles.value = Array.isArray(rbacRes) ? rbacRes : [];
+    permissionGroups.value = Array.isArray(permRes) ? permRes : [];
     branches.value = bRes || [];
     teams.value = tRes || [];
     doctors.value = Array.isArray(docRes) ? docRes : [];
@@ -3031,6 +5050,9 @@ async function loadData() {
       if (setRes.contact_rules) settingsForm.value.contact_rules = { ...settingsForm.value.contact_rules, ...setRes.contact_rules };
       if (setRes.retention_policies) settingsForm.value.retention_policies = { ...settingsForm.value.retention_policies, ...setRes.retention_policies };
       if (setRes.testimonial_followup_hours !== undefined) settingsForm.value.testimonial_followup_hours = Number(setRes.testimonial_followup_hours);
+      if (Array.isArray(setRes.pipeline_config) && setRes.pipeline_config.length > 0) {
+        pipelineConfig.value = JSON.parse(JSON.stringify(setRes.pipeline_config));
+      }
     }
 
     await selectPicklistType(selectedPicklistType.value);
@@ -3306,6 +5328,11 @@ function openCreateBranchModal() {
     name: '',
     type: 'own',
     timezone: 'Asia/Kolkata',
+    gstin: '',
+    legalName: '',
+    state: '',
+    stateCode: '',
+    address: '',
     openTime: '09:00',
     closeTime: '20:00',
   };
@@ -3321,6 +5348,11 @@ function openEditBranchModal(branch: any) {
     name: branch.name,
     type: branch.type || 'own',
     timezone: branch.timezone || 'Asia/Kolkata',
+    gstin: branch.gstin || '',
+    legalName: branch.legalName || '',
+    state: branch.state || '',
+    stateCode: branch.stateCode || '',
+    address: branch.address || '',
     openTime: branch.businessHours?.open || '09:00',
     closeTime: branch.businessHours?.close || '20:00',
   };
@@ -3339,6 +5371,11 @@ async function saveBranch() {
       name: branchForm.value.name.trim(),
       type: branchForm.value.type,
       timezone: branchForm.value.timezone.trim() || 'Asia/Kolkata',
+      gstin: branchForm.value.gstin.trim().toUpperCase() || null,
+      legalName: branchForm.value.legalName.trim() || null,
+      state: branchForm.value.state.trim() || null,
+      stateCode: branchForm.value.stateCode.trim() || null,
+      address: branchForm.value.address.trim() || null,
       businessHours: {
         open: branchForm.value.openTime || '09:00',
         close: branchForm.value.closeTime || '20:00',
@@ -3851,6 +5888,460 @@ onMounted(() => {
     fetchCouriers();
   } else if (activeTab.value === 'backups') {
     fetchBackups();
+  } else if (activeTab.value === 'rooms') {
+    fetchRoomsData();
+  } else if (activeTab.value === 'expense_headers') {
+    fetchExpenseHeaders();
+  } else if (activeTab.value === 'therapy_catalog') {
+    fetchTherapyCatalog();
   }
 });
+
+// ==================== ROOMS & BEDS MANAGEMENT ====================
+const roomsSubView = ref<'rooms' | 'types'>('rooms');
+const roomTypes = ref<any[]>([]);
+const roomsList = ref<any[]>([]);
+const loadingRooms = ref(false);
+const roomFilterBranchId = ref<number | ''>('');
+const roomFilterTypeId = ref<number | ''>('');
+
+const showRoomTypeModal = ref(false);
+const editingRoomTypeId = ref<number | null>(null);
+const savingRoomType = ref(false);
+const roomTypeError = ref<string | null>(null);
+const roomTypeForm = ref({
+  name: '',
+  dailyRate: undefined as number | undefined,
+  description: '',
+});
+
+const showRoomModal = ref(false);
+const savingRoom = ref(false);
+const roomModalError = ref<string | null>(null);
+const roomForm = ref({
+  branchId: 0,
+  roomTypeId: 0,
+  roomNumber: '',
+  floor: '',
+  bedLabelsText: 'Bed A',
+});
+
+const showAddBedModal = ref(false);
+const targetRoomForBed = ref<any>(null);
+const newBedLabel = ref('');
+const savingBed = ref(false);
+const bedModalError = ref<string | null>(null);
+
+const filteredRooms = computed(() => {
+  return roomsList.value.filter((r) => {
+    if (roomFilterBranchId.value && r.branchId !== roomFilterBranchId.value) return false;
+    if (roomFilterTypeId.value && r.roomTypeId !== roomFilterTypeId.value) return false;
+    return true;
+  });
+});
+
+const bedStats = computed(() => {
+  let total = 0;
+  let available = 0;
+  let occupied = 0;
+  let maintenance = 0;
+  for (const r of filteredRooms.value) {
+    for (const b of r.beds || []) {
+      total++;
+      if (b.status === 'available' && b.active) available++;
+      else if (b.status === 'occupied') occupied++;
+      else maintenance++;
+    }
+  }
+  return { total, available, occupied, maintenance };
+});
+
+async function fetchRoomsData() {
+  loadingRooms.value = true;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const [rtRes, rmRes] = await Promise.all([
+      $fetch<any[]>(`${apiBase}/room-types`, { headers, credentials: 'include' }),
+      $fetch<any[]>(`${apiBase}/rooms`, { headers, credentials: 'include' }),
+    ]);
+    roomTypes.value = Array.isArray(rtRes) ? rtRes : [];
+    roomsList.value = Array.isArray(rmRes) ? rmRes : [];
+  } catch (err) {
+    console.error('Failed to load rooms & beds:', err);
+  } finally {
+    loadingRooms.value = false;
+  }
+}
+
+function openAddRoomTypeModal(rt?: any) {
+  roomTypeError.value = null;
+  if (rt) {
+    editingRoomTypeId.value = rt.id;
+    roomTypeForm.value = {
+      name: rt.name,
+      dailyRate: rt.dailyRate ? Number(rt.dailyRate) : undefined,
+      description: rt.description || '',
+    };
+  } else {
+    editingRoomTypeId.value = null;
+    roomTypeForm.value = { name: '', dailyRate: undefined, description: '' };
+  }
+  showRoomTypeModal.value = true;
+}
+
+async function saveRoomType() {
+  savingRoomType.value = true;
+  roomTypeError.value = null;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const body = {
+      name: roomTypeForm.value.name.trim(),
+      dailyRate: roomTypeForm.value.dailyRate ?? null,
+      description: roomTypeForm.value.description.trim() || null,
+    };
+    if (editingRoomTypeId.value) {
+      await $fetch(`${apiBase}/room-types/${editingRoomTypeId.value}`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body,
+      });
+    } else {
+      await $fetch(`${apiBase}/room-types`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body,
+      });
+    }
+    showRoomTypeModal.value = false;
+    await fetchRoomsData();
+  } catch (err: any) {
+    roomTypeError.value = err?.data?.error?.message || 'Failed to save room type';
+  } finally {
+    savingRoomType.value = false;
+  }
+}
+
+async function deleteRoomType(rt: any) {
+  if (!confirm(`Delete room type "${rt.name}"?`)) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/room-types/${rt.id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchRoomsData();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to delete room type');
+  }
+}
+
+function openAddRoomModal() {
+  roomModalError.value = null;
+  roomForm.value = {
+    branchId: branches.value[0]?.id || 0,
+    roomTypeId: roomTypes.value[0]?.id || 0,
+    roomNumber: '',
+    floor: '',
+    bedLabelsText: 'Bed A',
+  };
+  showRoomModal.value = true;
+}
+
+async function saveRoom() {
+  savingRoom.value = true;
+  roomModalError.value = null;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const bedLabels = roomForm.value.bedLabelsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await $fetch(`${apiBase}/rooms`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: {
+        branchId: roomForm.value.branchId,
+        roomTypeId: roomForm.value.roomTypeId,
+        roomNumber: roomForm.value.roomNumber.trim(),
+        floor: roomForm.value.floor.trim() || null,
+        bedLabels: bedLabels.length > 0 ? bedLabels : ['Bed A'],
+      },
+    });
+    showRoomModal.value = false;
+    await fetchRoomsData();
+  } catch (err: any) {
+    roomModalError.value = err?.data?.error?.message || 'Failed to create room';
+  } finally {
+    savingRoom.value = false;
+  }
+}
+
+async function deleteRoom(r: any) {
+  if (!confirm(`Delete room "${r.roomNumber}" and its beds?`)) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/rooms/${r.id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchRoomsData();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to delete room');
+  }
+}
+
+function openAddBedModal(room: any) {
+  targetRoomForBed.value = room;
+  newBedLabel.value = '';
+  bedModalError.value = null;
+  showAddBedModal.value = true;
+}
+
+async function saveNewBed() {
+  if (!targetRoomForBed.value || !newBedLabel.value.trim()) return;
+  savingBed.value = true;
+  bedModalError.value = null;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/rooms/${targetRoomForBed.value.id}/beds`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: { bedLabel: newBedLabel.value.trim() },
+    });
+    showAddBedModal.value = false;
+    await fetchRoomsData();
+  } catch (err: any) {
+    bedModalError.value = err?.data?.error?.message || 'Failed to add bed';
+  } finally {
+    savingBed.value = false;
+  }
+}
+
+async function toggleBedMaintenance(b: any) {
+  if (b.status === 'occupied') return;
+  const nextStatus = b.status === 'maintenance' ? 'available' : 'maintenance';
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/beds/${b.id}`, {
+      method: 'PATCH',
+      headers,
+      credentials: 'include',
+      body: { status: nextStatus },
+    });
+    await fetchRoomsData();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to update bed status');
+  }
+}
+
+async function deleteBed(b: any) {
+  if (!confirm(`Remove bed "${b.bedLabel}"?`)) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/beds/${b.id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchRoomsData();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to remove bed');
+  }
+}
+
+// ==================== EXPENSE HEADERS MANAGEMENT ====================
+const expenseHeaders = ref<any[]>([]);
+const showExpenseHeaderForm = ref(false);
+const editingExpenseHeaderId = ref<number | null>(null);
+const expenseHeaderForm = ref({
+  name: '',
+  description: '',
+  sortOrder: 0,
+  active: true,
+});
+
+async function fetchExpenseHeaders() {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/expense-headers?includeInactive=true`, {
+      headers,
+      credentials: 'include',
+    });
+    expenseHeaders.value = res?.data || [];
+  } catch (err) {
+    console.error('Failed to load expense headers:', err);
+  }
+}
+
+function openCreateExpenseHeader() {
+  editingExpenseHeaderId.value = null;
+  expenseHeaderForm.value = { name: '', description: '', sortOrder: expenseHeaders.value.length + 1, active: true };
+  showExpenseHeaderForm.value = true;
+}
+
+function openEditExpenseHeader(h: any) {
+  editingExpenseHeaderId.value = h.id;
+  expenseHeaderForm.value = {
+    name: h.name || '',
+    description: h.description || '',
+    sortOrder: h.sortOrder ?? 0,
+    active: Boolean(h.active),
+  };
+  showExpenseHeaderForm.value = true;
+}
+
+async function saveExpenseHeader() {
+  if (!expenseHeaderForm.value.name.trim()) {
+    alert('Header name is required');
+    return;
+  }
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const url = editingExpenseHeaderId.value
+      ? `${apiBase}/expense-headers/${editingExpenseHeaderId.value}`
+      : `${apiBase}/expense-headers`;
+    const method = editingExpenseHeaderId.value ? 'PATCH' : 'POST';
+    await $fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: expenseHeaderForm.value,
+    });
+    showExpenseHeaderForm.value = false;
+    await fetchExpenseHeaders();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to save expense header');
+  }
+}
+
+async function toggleExpenseHeaderActive(h: any) {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/expense-headers/${h.id}`, {
+      method: 'PATCH',
+      headers,
+      credentials: 'include',
+      body: { active: !h.active },
+    });
+    await fetchExpenseHeaders();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to update status');
+  }
+}
+
+async function removeExpenseHeader(id: number) {
+  if (!confirm('Delete this expense header?')) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/expense-headers/${id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchExpenseHeaders();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to delete expense header');
+  }
+}
+
+// ==================== THERAPY CATALOG MANAGEMENT ====================
+const therapyCatalog = ref<any[]>([]);
+const showTherapyForm = ref(false);
+const editingTherapyId = ref<number | null>(null);
+const therapyForm = ref({
+  labelEn: '',
+  durationMinutes: 60,
+  price: 0,
+  gstRate: 0,
+  active: true,
+});
+
+async function fetchTherapyCatalog() {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/therapy/catalog?includeInactive=true`, {
+      headers,
+      credentials: 'include',
+    });
+    therapyCatalog.value = res?.data || [];
+  } catch (err) {
+    console.error('Failed to load therapy catalog:', err);
+  }
+}
+
+function openCreateTherapy() {
+  editingTherapyId.value = null;
+  therapyForm.value = { labelEn: '', durationMinutes: 60, price: 0, gstRate: 0, active: true };
+  showTherapyForm.value = true;
+}
+
+function openEditTherapy(th: any) {
+  editingTherapyId.value = th.id;
+  therapyForm.value = {
+    labelEn: th.labelEn || '',
+    durationMinutes: th.durationMinutes ?? 60,
+    price: Number(th.price || 0),
+    gstRate: Number(th.gstRate || 0),
+    active: Boolean(th.active),
+  };
+  showTherapyForm.value = true;
+}
+
+async function saveTherapyCatalog() {
+  if (!therapyForm.value.labelEn.trim()) {
+    alert('Therapy name is required');
+    return;
+  }
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const url = editingTherapyId.value
+      ? `${apiBase}/therapy/catalog/${editingTherapyId.value}`
+      : `${apiBase}/therapy/catalog`;
+    const method = editingTherapyId.value ? 'PATCH' : 'POST';
+    await $fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: therapyForm.value,
+    });
+    showTherapyForm.value = false;
+    await fetchTherapyCatalog();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to save therapy');
+  }
+}
 </script>

@@ -1,0 +1,1260 @@
+<template>
+  <div class="space-y-6 max-w-7xl mx-auto pb-16">
+    <!-- Top Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
+            Diagnostics &amp; Labs
+          </span>
+          <span class="text-xs text-slate-400">• Hospital-wide Register</span>
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
+          <span>{{ t('nav.labs') }}</span>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold font-mono">
+            {{ totalItems }} Total
+          </span>
+        </h1>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center flex-wrap gap-2.5">
+        <button
+          type="button"
+          @click="downloadCsv"
+          :disabled="loading || items.length === 0"
+          class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs disabled:opacity-50 cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-down-tray" class="w-4 h-4 text-teal-600" />
+          <span>Export CSV</span>
+        </button>
+
+        <button
+          type="button"
+          @click="openOrderLabModal"
+          class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95 cursor-pointer"
+        >
+          <span class="text-base leading-none font-bold">+</span>
+          <span>Order Investigation</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Status KPI Metrics Banner -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div
+        @click="setStatusFilter('all')"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          selectedStatus === 'all'
+            ? 'bg-teal-50/70 dark:bg-teal-950/40 border-teal-500 ring-2 ring-teal-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">All Tests</div>
+        <div class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{{ counters.all || 0 }}</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">Hospital Wide</div>
+      </div>
+
+      <div
+        @click="setStatusFilter('ordered')"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          selectedStatus === 'ordered'
+            ? 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
+          <span>📋 Ordered</span>
+        </div>
+        <div class="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{{ counters.ordered || 0 }}</div>
+        <div class="text-[10px] text-amber-600/70 mt-0.5">Sample Pending</div>
+      </div>
+
+      <div
+        @click="setStatusFilter('sample_collected')"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          selectedStatus === 'sample_collected'
+            ? 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
+          <span>🩸 Sample Collected</span>
+        </div>
+        <div class="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{{ counters.sample_collected || 0 }}</div>
+        <div class="text-[10px] text-blue-600/70 mt-0.5">In Processing</div>
+      </div>
+
+      <div
+        @click="setStatusFilter('report_uploaded')"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          selectedStatus === 'report_uploaded'
+            ? 'bg-purple-50/70 dark:bg-purple-950/40 border-purple-500 ring-2 ring-purple-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1">
+          <span>📄 Report Uploaded</span>
+        </div>
+        <div class="text-2xl font-bold text-purple-700 dark:text-purple-300 mt-1">{{ counters.report_uploaded || 0 }}</div>
+        <div class="text-[10px] text-purple-600/70 mt-0.5">Awaiting Doctor Review</div>
+      </div>
+
+      <div
+        @click="setStatusFilter('reviewed')"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          selectedStatus === 'reviewed'
+            ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+          <span>✅ Doctor Reviewed</span>
+        </div>
+        <div class="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{{ counters.reviewed || 0 }}</div>
+        <div class="text-[10px] text-emerald-600/70 mt-0.5">Completed</div>
+      </div>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Search bar -->
+        <div class="relative flex-1 max-w-md">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <input
+            v-model="searchQuery"
+            @input="debouncedFetch"
+            type="text"
+            placeholder="Search by test, patient name, UHID, phone, case ID..."
+            class="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+
+        <!-- Dropdown Filters -->
+        <div class="flex items-center flex-wrap gap-2.5">
+          <!-- Category Filter -->
+          <select
+            v-model="selectedCategory"
+            @change="fetchLabs"
+            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
+          >
+            <option value="all">All Categories</option>
+            <option value="blood_test">🩸 Blood Tests</option>
+            <option value="scan">🔬 Scans &amp; MRI/CT</option>
+            <option value="x_ray">🩻 X-Ray</option>
+            <option value="urine">🧪 Urine Analysis</option>
+            <option value="other">📌 Other Investigations</option>
+          </select>
+
+          <!-- Branch Filter -->
+          <select
+            v-model="selectedBranchId"
+            @change="fetchLabs"
+            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
+          >
+            <option :value="null">All Branches</option>
+            <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+
+          <!-- Payment Filter -->
+          <select
+            v-model="selectedPaymentStatus"
+            @change="fetchLabs"
+            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
+          >
+            <option value="all">Payment (All)</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Payment Pending</option>
+          </select>
+
+          <!-- Provider Filter -->
+          <select
+            v-model="selectedProvider"
+            @change="fetchLabs"
+            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
+          >
+            <option value="all">Provider (All)</option>
+            <option value="in_house">In-House Lab</option>
+            <option value="referral_partner">Referral Partner</option>
+          </select>
+
+          <!-- Refresh Button -->
+          <button
+            type="button"
+            @click="fetchLabs"
+            class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition-colors"
+            title="Refresh register"
+          >
+            <UIcon name="i-heroicons-arrow-path" :class="['w-4 h-4', loading ? 'animate-spin' : '']" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Date Presets & Custom Range Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+          <UIcon name="i-heroicons-calendar" class="w-3.5 h-3.5" />
+          <span>Date Filter:</span>
+        </span>
+        <button
+          type="button"
+          v-for="d in [
+            { id: 'all', label: 'All Time' },
+            { id: 'today', label: 'Today' },
+            { id: 'week', label: 'This Week' },
+            { id: 'month', label: 'This Month' },
+            { id: 'custom', label: 'Custom Range' },
+          ]"
+          :key="d.id"
+          @click="setDateRangeFilter(d.id)"
+          :class="[
+            'px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors',
+            selectedDateRange === d.id
+              ? 'bg-teal-600 text-white'
+              : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+          ]"
+        >
+          {{ d.label }}
+        </button>
+
+        <div v-if="selectedDateRange === 'custom'" class="flex items-center gap-1.5 ml-2">
+          <input
+            v-model="customStartDate"
+            @change="applyCustomDateFilter"
+            type="date"
+            class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200"
+          />
+          <span class="text-xs text-slate-400">to</span>
+          <input
+            v-model="customEndDate"
+            @change="applyCustomDateFilter"
+            type="date"
+            class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Table Container -->
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+              <th class="py-3 px-3.5">Investigation</th>
+              <th class="py-3 px-3.5">Patient / Case</th>
+              <th class="py-3 px-3.5">Branch &amp; Doctor</th>
+              <th class="py-3 px-3.5">Billing</th>
+              <th class="py-3 px-3.5 text-center">Status</th>
+              <th class="py-3 px-3.5">Report &amp; Review</th>
+              <th class="py-3 px-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <!-- Loading skeleton -->
+            <tr v-if="loading">
+              <td colspan="7" class="py-12 text-center text-slate-400">
+                <span class="inline-block animate-spin mr-2">⟳</span> Loading investigations register...
+              </td>
+            </tr>
+
+            <!-- Empty state -->
+            <tr v-else-if="items.length === 0">
+              <td colspan="7" class="py-16 text-center">
+                <div class="max-w-sm mx-auto text-center space-y-2">
+                  <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 flex items-center justify-center text-xl">
+                    🧪
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">No Investigations Found</h3>
+                  <p class="text-xs text-slate-400">
+                    No lab orders match your active filter criteria. Try clearing search filters or create a new order.
+                  </p>
+                  <button
+                    type="button"
+                    @click="resetFilters"
+                    class="mt-2 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Table Rows -->
+            <tr
+              v-else
+              v-for="lab in items"
+              :key="lab.id"
+              class="hover:bg-slate-50/70 dark:hover:bg-slate-750/50 transition-colors"
+            >
+              <!-- Test Name & Category -->
+              <td class="py-3.5 px-3.5">
+                <div class="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                  {{ lab.testName }}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 capitalize">
+                    {{ (lab.category || 'other').replace('_', ' ') }}
+                  </span>
+                  <span :class="['px-2 py-0.5 rounded-md text-[10px] font-semibold', lab.provider === 'in_house' ? 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300']">
+                    {{ lab.provider === 'in_house' ? 'In-House' : 'Referral' }}
+                  </span>
+                </div>
+                <div v-if="lab.clinicalNotes" class="text-[11px] text-slate-500 italic mt-1 line-clamp-1" :title="lab.clinicalNotes">
+                  "{{ lab.clinicalNotes }}"
+                </div>
+              </td>
+
+              <!-- Patient / Case -->
+              <td class="py-3.5 px-3.5">
+                <NuxtLink
+                  :to="`/cases/${lab.caseId}?from=labs`"
+                  class="font-semibold text-teal-700 dark:text-teal-400 hover:underline block truncate max-w-[180px]"
+                >
+                  {{ lab.case?.patient?.name || 'Unknown Patient' }}
+                </NuxtLink>
+                <div class="text-[11px] text-slate-500 mt-0.5 font-mono">
+                  <span>{{ lab.case?.patient?.patientCode || `Case #${lab.caseId}` }}</span>
+                  <span v-if="lab.case?.patient?.mobileNorm"> • {{ lab.case?.patient?.mobileNorm }}</span>
+                </div>
+                <NuxtLink
+                  :to="`/cases/${lab.caseId}?from=labs`"
+                  class="text-[10px] text-slate-400 hover:text-teal-600 flex items-center gap-0.5 mt-0.5"
+                >
+                  <span>Open Case #{{ lab.caseId }}</span>
+                  <UIcon name="i-heroicons-arrow-top-right-on-square" class="w-3 h-3" />
+                </NuxtLink>
+              </td>
+
+              <!-- Branch & Treating Doctor -->
+              <td class="py-3.5 px-3.5">
+                <div class="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {{ lab.case?.branch?.name || 'Branch' }}
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                  Dr: {{ lab.case?.treatingDoctor?.name || lab.orderedBy?.name || 'Assigned Doctor' }}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">
+                  {{ formatDate(lab.orderedAt) }}
+                </div>
+              </td>
+
+              <!-- Billing Amount & Payment -->
+              <td class="py-3.5 px-3.5 font-mono">
+                <div class="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                  ₹{{ Number(lab.billingAmount || 0).toLocaleString('en-IN') }}
+                </div>
+                <div class="flex items-center gap-1 mt-1">
+                  <span :class="['px-1.5 py-0.5 rounded text-[10px] font-bold uppercase', lab.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300']">
+                    {{ lab.paymentStatus }}
+                  </span>
+                  <span v-if="lab.paymentMethod" class="text-[10px] text-slate-400 uppercase">
+                    ({{ lab.paymentMethod }})
+                  </span>
+                </div>
+                <button
+                  v-if="lab.paymentStatus !== 'paid'"
+                  type="button"
+                  @click="quickMarkPaid(lab)"
+                  class="mt-1 text-[10px] font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                >
+                  + Mark Paid
+                </button>
+              </td>
+
+              <!-- Status Badge & Step Progression -->
+              <td class="py-3.5 px-3.5 text-center">
+                <span :class="[
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize',
+                  lab.status === 'reviewed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                  lab.status === 'report_uploaded' ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' :
+                  lab.status === 'sample_collected' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
+                  'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                ]">
+                  ● {{ (lab.status || 'ordered').replace('_', ' ') }}
+                </span>
+
+                <!-- Quick Next Step Action -->
+                <div class="mt-1.5">
+                  <button
+                    v-if="lab.status === 'ordered'"
+                    type="button"
+                    @click="advanceStatus(lab, 'sample_collected')"
+                    class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-semibold cursor-pointer"
+                  >
+                    Mark Collected →
+                  </button>
+                  <button
+                    v-else-if="lab.status === 'sample_collected'"
+                    type="button"
+                    @click="openUpdateModal(lab, 'report_uploaded')"
+                    class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 hover:bg-purple-100 text-[10px] font-semibold cursor-pointer"
+                  >
+                    Upload Report →
+                  </button>
+                  <button
+                    v-else-if="lab.status === 'report_uploaded'"
+                    type="button"
+                    @click="openUpdateModal(lab, 'reviewed')"
+                    class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-semibold cursor-pointer"
+                  >
+                    Doctor Review →
+                  </button>
+                </div>
+              </td>
+
+              <!-- Report & Doctor Review -->
+              <td class="py-3.5 px-3.5 max-w-[240px]">
+                <!-- Document file download link -->
+                <div v-if="lab.reportUrl" class="flex items-center gap-1.5 text-teal-600 dark:text-teal-400 font-semibold hover:underline">
+                  <UIcon name="i-heroicons-document-text" class="w-4 h-4 flex-shrink-0" />
+                  <a :href="lab.reportUrl" target="_blank" class="truncate">
+                    {{ lab.reportFileName || 'Download Report' }}
+                  </a>
+                </div>
+                <div v-else class="text-slate-400 text-[11px] flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+                  <span>Awaiting report file</span>
+                </div>
+
+                <!-- Doctor review note -->
+                <div v-if="lab.doctorReview" class="mt-1 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 p-1.5 rounded-lg border border-slate-100 dark:border-slate-700/60 line-clamp-2" :title="lab.doctorReview">
+                  <span class="font-bold text-slate-900 dark:text-slate-100">Dr Review:</span> {{ lab.doctorReview }}
+                </div>
+              </td>
+
+              <!-- Actions -->
+              <td class="py-3.5 px-3.5 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    @click="openUpdateModal(lab)"
+                    class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <UIcon name="i-heroicons-pencil-square" class="w-3.5 h-3.5 text-teal-600" />
+                    <span>Manage</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div class="p-3.5 border-t border-slate-100 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-900/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div>
+          Showing page {{ currentPage }} of {{ totalPages }} ({{ totalItems }} total records)
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            :disabled="currentPage <= 1 || loading"
+            @click="goToPage(currentPage - 1)"
+            class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+          >
+            Previous
+          </button>
+          <span class="px-2 font-mono font-semibold">{{ currentPage }}</span>
+          <button
+            type="button"
+            :disabled="currentPage >= totalPages || loading"
+            @click="goToPage(currentPage + 1)"
+            class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 1: Update Lab Investigation (Status, Document Link, Doctor Review, Billing) -->
+    <div
+      v-if="isUpdateModalOpen"
+      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      @click.self="isUpdateModalOpen = false"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Update Investigation: {{ selectedLab?.testName }}
+            </h3>
+            <p class="text-xs text-slate-500">
+              Patient: {{ selectedLab?.case?.patient?.name }} • Case #{{ selectedLab?.caseId }}
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="isUpdateModalOpen = false"
+            class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-3.5 text-xs">
+          <!-- Status Selector -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Workflow Status *
+            </label>
+            <select
+              v-model="updateForm.status"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="ordered">Ordered (Sample Pending)</option>
+              <option value="sample_collected">Sample Collected (In Processing)</option>
+              <option value="report_uploaded">Report Uploaded (Awaiting Doctor Review)</option>
+              <option value="reviewed">Doctor Reviewed (Completed)</option>
+            </select>
+          </div>
+
+          <!-- Document / Report Link & File Picker -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Report Document URL / File Upload
+            </label>
+            <input
+              v-model="updateForm.reportUrl"
+              type="text"
+              placeholder="e.g. https://storage.hospital.test/reports/report.pdf or Drive link"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
+            />
+            <div class="mt-2 flex items-center gap-2">
+              <label class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-semibold text-[11px] cursor-pointer flex items-center gap-1.5 transition-colors">
+                <UIcon name="i-heroicons-arrow-up-tray" class="w-3.5 h-3.5 text-teal-600" />
+                <span>Upload Local File</span>
+                <input
+                  type="file"
+                  @change="handleFileUpload"
+                  accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                  class="hidden"
+                />
+              </label>
+              <span v-if="updateForm.reportFileName" class="text-[11px] text-teal-600 dark:text-teal-400 font-medium truncate max-w-[240px]">
+                📎 {{ updateForm.reportFileName }}
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">
+              Upload local report PDF/image or paste PACS / hospital cloud link.
+            </p>
+          </div>
+
+          <!-- Doctor Clinical Review -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Doctor Clinical Review / Findings
+            </label>
+            <textarea
+              v-model="updateForm.doctorReview"
+              rows="3"
+              placeholder="Record clinical impressions, abnormal values, pathology findings, or follow-up instructions..."
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 resize-none"
+            ></textarea>
+          </div>
+
+          <!-- Billing & Payment Fields -->
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Billing Amount (₹)
+              </label>
+              <input
+                v-model="updateForm.billingAmount"
+                type="number"
+                min="0"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-800 dark:text-slate-200"
+              />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Payment Status
+              </label>
+              <select
+                v-model="updateForm.paymentStatus"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200"
+              >
+                <option value="pending">Pending</option>
+                <option value="paid">Paid</option>
+              </select>
+            </div>
+          </div>
+
+          <div v-if="updateForm.paymentStatus === 'paid'">
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Payment Method
+            </label>
+            <select
+              v-model="updateForm.paymentMethod"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-slate-200"
+            >
+              <option value="cash">Cash</option>
+              <option value="upi">UPI / QR Code</option>
+              <option value="card">Card / POS</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+          <button
+            type="button"
+            @click="isUpdateModalOpen = false"
+            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold text-xs cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="submitLabUpdate"
+            :disabled="savingUpdate"
+            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-md shadow-teal-600/20 active:scale-95 disabled:opacity-50 cursor-pointer"
+          >
+            {{ savingUpdate ? 'Saving Changes...' : 'Save Investigation' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: New Investigation Order -->
+    <div
+      v-if="isOrderModalOpen"
+      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      @click.self="isOrderModalOpen = false"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+              Order New Lab Investigation
+            </h3>
+            <p class="text-xs text-slate-500">
+              Assign diagnostic test or scan to a patient case file
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="isOrderModalOpen = false"
+            class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-3.5 text-xs">
+          <!-- Patient Case File Selection -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Patient Case File *
+            </label>
+            <div v-if="selectedCaseInfo" class="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-teal-900 dark:text-teal-200 text-xs flex items-center gap-1.5">
+                  <span>{{ selectedCaseInfo.patient?.name || 'Patient' }}</span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-teal-200/60 dark:bg-teal-900 text-teal-800 dark:text-teal-300 font-mono">
+                    Case #{{ selectedCaseInfo.id }}
+                  </span>
+                </div>
+                <div class="text-[11px] text-teal-700 dark:text-teal-300 mt-0.5">
+                  UHID: {{ selectedCaseInfo.patient?.patientCode || 'N/A' }} • {{ selectedCaseInfo.branch?.name || 'Branch' }}
+                </div>
+              </div>
+              <button
+                type="button"
+                @click="clearSelectedCase"
+                class="text-xs text-rose-600 dark:text-rose-400 hover:underline font-semibold cursor-pointer"
+              >
+                Change
+              </button>
+            </div>
+            <div v-else class="space-y-1.5">
+              <div class="relative">
+                <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  v-model="caseSearchQuery"
+                  @input="searchCasesForOrder"
+                  type="text"
+                  placeholder="Type patient name, UHID, or phone to search case..."
+                  class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 text-xs"
+                />
+              </div>
+              <!-- Search dropdown results -->
+              <div
+                v-if="caseSearchResults.length > 0"
+                class="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg divide-y divide-slate-100 dark:divide-slate-700/60"
+              >
+                <button
+                  type="button"
+                  v-for="c in caseSearchResults"
+                  :key="c.id"
+                  @click="selectCaseForOrder(c)"
+                  class="w-full text-left p-2 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors flex items-center justify-between cursor-pointer"
+                >
+                  <div>
+                    <span class="font-semibold text-slate-800 dark:text-slate-200 text-xs">{{ c.patient?.name }}</span>
+                    <span class="text-[11px] text-slate-500 ml-1.5 font-mono">({{ c.patient?.patientCode || c.patient?.mobileNorm }})</span>
+                  </div>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    Case #{{ c.id }}
+                  </span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5 pt-1 text-[11px] text-slate-400">
+                <span>Or enter numeric Case ID:</span>
+                <input
+                  v-model="orderForm.caseId"
+                  type="number"
+                  placeholder="e.g. 101"
+                  class="w-24 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-800 dark:text-slate-200 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Test Name -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Test / Scan Name *
+            </label>
+            <input
+              v-model="orderForm.testName"
+              type="text"
+              placeholder="e.g. Complete Blood Count (CBC), MRI Lumbar Spine, LFT"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
+            />
+          </div>
+
+          <!-- Category & Provider -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Investigation Category
+              </label>
+              <select
+                v-model="orderForm.category"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
+              >
+                <option value="blood_test">Blood Test</option>
+                <option value="scan">Scan / MRI / CT</option>
+                <option value="x_ray">X-Ray</option>
+                <option value="urine">Urine Analysis</option>
+                <option value="other">Other Investigation</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Provider
+              </label>
+              <select
+                v-model="orderForm.provider"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
+              >
+                <option value="in_house">In-House Lab</option>
+                <option value="referral_partner">Referral Partner</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Billing & Payment Status -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Billing Amount (₹)
+              </label>
+              <input
+                v-model="orderForm.billingAmount"
+                type="number"
+                min="0"
+                placeholder="500"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-800 dark:text-slate-200"
+              />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Payment Status
+              </label>
+              <select
+                v-model="orderForm.paymentStatus"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
+              >
+                <option value="pending">Pending</option>
+                <option value="paid">Paid</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Clinical Indications / Notes -->
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Clinical Indications &amp; Reason
+            </label>
+            <textarea
+              v-model="orderForm.clinicalNotes"
+              rows="2"
+              placeholder="Clinical reason, symptoms, or baseline parameters needed..."
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 resize-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+          <button
+            type="button"
+            @click="isOrderModalOpen = false"
+            class="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold text-xs cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="submitOrderLab"
+            :disabled="savingOrder"
+            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-md shadow-teal-600/20 active:scale-95 disabled:opacity-50 cursor-pointer"
+          >
+            {{ savingOrder ? 'Placing Order...' : 'Confirm Lab Order' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { useAuthStore } from '~/stores/auth';
+
+const { t } = useI18n();
+const authStore = useAuthStore();
+const config = useRuntimeConfig();
+const apiBase = config.public.apiBase || 'http://localhost:4000/api/v1';
+
+// State
+const loading = ref(false);
+const items = ref<any[]>([]);
+const branches = ref<any[]>([]);
+const totalItems = ref(0);
+const currentPage = ref(1);
+const totalPages = ref(1);
+const pageSize = 50;
+
+// KPI Counters
+const counters = ref({
+  all: 0,
+  ordered: 0,
+  sample_collected: 0,
+  report_uploaded: 0,
+  reviewed: 0,
+});
+
+// Filters
+const selectedStatus = ref('all');
+const selectedCategory = ref('all');
+const selectedBranchId = ref<number | null>(null);
+const selectedPaymentStatus = ref('all');
+const selectedProvider = ref('all');
+const searchQuery = ref('');
+const selectedDateRange = ref('all');
+const customStartDate = ref('');
+const customEndDate = ref('');
+let debounceTimer: any = null;
+
+// Modal 1: Update Lab State
+const isUpdateModalOpen = ref(false);
+const selectedLab = ref<any>(null);
+const savingUpdate = ref(false);
+const updateForm = ref({
+  status: 'ordered',
+  reportUrl: '',
+  reportFileName: '',
+  doctorReview: '',
+  billingAmount: 0,
+  paymentStatus: 'pending',
+  paymentMethod: 'cash',
+});
+
+// Modal 2: Order Lab State
+const isOrderModalOpen = ref(false);
+const savingOrder = ref(false);
+const caseSearchQuery = ref('');
+const caseSearchResults = ref<any[]>([]);
+const selectedCaseInfo = ref<any>(null);
+let caseSearchTimer: any = null;
+
+const orderForm = ref({
+  caseId: '',
+  testName: '',
+  category: 'blood_test',
+  provider: 'in_house',
+  billingAmount: 500,
+  paymentStatus: 'pending',
+  clinicalNotes: '',
+});
+
+function setDateRangeFilter(range: string) {
+  selectedDateRange.value = range;
+  if (range !== 'custom') {
+    currentPage.value = 1;
+    fetchLabs();
+  }
+}
+
+function applyCustomDateFilter() {
+  if (customStartDate.value && customEndDate.value) {
+    if (customStartDate.value > customEndDate.value) {
+      const temp = customStartDate.value;
+      customStartDate.value = customEndDate.value;
+      customEndDate.value = temp;
+    }
+    currentPage.value = 1;
+    fetchLabs();
+  }
+}
+
+function getDateParams(): { startDate?: string; endDate?: string } {
+  let startDate: string | undefined;
+  let endDate: string | undefined;
+
+  if (selectedDateRange.value === 'today') {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    startDate = d.toISOString();
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+    endDate = end.toISOString();
+  } else if (selectedDateRange.value === 'week') {
+    const d = new Date();
+    const day = d.getDay();
+    const diff = d.getDate() - (day === 0 ? 6 : day - 1);
+    const monday = new Date(d.getFullYear(), d.getMonth(), diff, 0, 0, 0, 0);
+    startDate = monday.toISOString();
+    const end = new Date(d.getFullYear(), d.getMonth(), diff + 6, 23, 59, 59, 999);
+    endDate = end.toISOString();
+  } else if (selectedDateRange.value === 'month') {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    startDate = d.toISOString();
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    endDate = end.toISOString();
+  } else if (selectedDateRange.value === 'custom') {
+    if (customStartDate.value) {
+      startDate = `${customStartDate.value}T00:00:00.000+05:30`;
+    }
+    if (customEndDate.value) {
+      endDate = `${customEndDate.value}T23:59:59.999+05:30`;
+    }
+  }
+
+  return { startDate, endDate };
+}
+
+function handleFileUpload(e: Event) {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+  updateForm.value.reportFileName = file.name;
+  if (!updateForm.value.status || updateForm.value.status === 'ordered' || updateForm.value.status === 'sample_collected') {
+    updateForm.value.status = 'report_uploaded';
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    updateForm.value.reportUrl = reader.result as string;
+  };
+  reader.readAsDataURL(file);
+}
+
+function searchCasesForOrder() {
+  if (caseSearchTimer) clearTimeout(caseSearchTimer);
+  caseSearchTimer = setTimeout(async () => {
+    if (!caseSearchQuery.value || caseSearchQuery.value.trim().length < 2) {
+      caseSearchResults.value = [];
+      return;
+    }
+    try {
+      const res = await $fetch<any>(`${apiBase}/cases`, {
+        params: { search: caseSearchQuery.value.trim(), pageSize: 6 },
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      });
+      caseSearchResults.value = res?.items || [];
+    } catch {
+      caseSearchResults.value = [];
+    }
+  }, 250);
+}
+
+function selectCaseForOrder(c: any) {
+  selectedCaseInfo.value = c;
+  orderForm.value.caseId = String(c.id);
+  caseSearchResults.value = [];
+  caseSearchQuery.value = '';
+}
+
+function clearSelectedCase() {
+  selectedCaseInfo.value = null;
+  orderForm.value.caseId = '';
+  caseSearchQuery.value = '';
+}
+
+function setStatusFilter(status: string) {
+  selectedStatus.value = status;
+  currentPage.value = 1;
+  fetchLabs();
+}
+
+function debouncedFetch() {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    currentPage.value = 1;
+    fetchLabs();
+  }, 350);
+}
+
+function resetFilters() {
+  selectedStatus.value = 'all';
+  selectedCategory.value = 'all';
+  selectedBranchId.value = null;
+  selectedPaymentStatus.value = 'all';
+  selectedProvider.value = 'all';
+  selectedDateRange.value = 'all';
+  customStartDate.value = '';
+  customEndDate.value = '';
+  searchQuery.value = '';
+  currentPage.value = 1;
+  fetchLabs();
+}
+
+function goToPage(page: number) {
+  currentPage.value = page;
+  fetchLabs();
+}
+
+function formatDate(dateStr: string | null | undefined) {
+  if (!dateStr) return '—';
+  try {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return String(dateStr);
+  }
+}
+
+async function loadBranches() {
+  try {
+    const res = await $fetch<any>(`${apiBase}/branches`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+    branches.value = Array.isArray(res) ? res : res?.data || [];
+  } catch (err) {
+    console.error('Failed to load branches:', err);
+  }
+}
+
+async function fetchLabs() {
+  loading.value = true;
+  try {
+    const params: Record<string, any> = {
+      page: currentPage.value,
+      pageSize,
+    };
+
+    if (selectedStatus.value !== 'all') params.status = selectedStatus.value;
+    if (selectedCategory.value !== 'all') params.category = selectedCategory.value;
+    if (selectedBranchId.value) params.branchId = selectedBranchId.value;
+    if (selectedPaymentStatus.value !== 'all') params.paymentStatus = selectedPaymentStatus.value;
+    if (selectedProvider.value !== 'all') params.provider = selectedProvider.value;
+    if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
+
+    const { startDate, endDate } = getDateParams();
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+
+    const res = await $fetch<any>(`${apiBase}/labs`, {
+      params,
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+
+    if (res) {
+      items.value = res.items || [];
+      totalItems.value = res.total || 0;
+      totalPages.value = Math.ceil(totalItems.value / pageSize) || 1;
+      if (res.counts) {
+        counters.value = {
+          all: res.counts.all || 0,
+          ordered: res.counts.ordered || 0,
+          sample_collected: res.counts.sample_collected || 0,
+          report_uploaded: res.counts.report_uploaded || 0,
+          reviewed: res.counts.reviewed || 0,
+        };
+      }
+    }
+  } catch (err: any) {
+    console.error('Failed to load hospital labs register:', err);
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openUpdateModal(lab: any, defaultStatus?: string) {
+  selectedLab.value = lab;
+  updateForm.value = {
+    status: defaultStatus || lab.status || 'ordered',
+    reportUrl: lab.reportUrl || '',
+    reportFileName: lab.reportFileName || '',
+    doctorReview: lab.doctorReview || '',
+    billingAmount: Number(lab.billingAmount || 0),
+    paymentStatus: lab.paymentStatus || 'pending',
+    paymentMethod: lab.paymentMethod || 'cash',
+  };
+  isUpdateModalOpen.value = true;
+}
+
+async function advanceStatus(lab: any, nextStatus: string) {
+  try {
+    await $fetch(`${apiBase}/labs/${lab.id}`, {
+      method: 'PATCH',
+      body: { status: nextStatus },
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+    fetchLabs();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to update investigation status');
+  }
+}
+
+async function quickMarkPaid(lab: any) {
+  try {
+    await $fetch(`${apiBase}/labs/${lab.id}`, {
+      method: 'PATCH',
+      body: { paymentStatus: 'paid', paymentMethod: 'cash' },
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+    fetchLabs();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to record payment');
+  }
+}
+
+async function submitLabUpdate() {
+  if (!selectedLab.value) return;
+  savingUpdate.value = true;
+  try {
+    const payload: any = {
+      status: updateForm.value.status,
+      billingAmount: Number(updateForm.value.billingAmount),
+      paymentStatus: updateForm.value.paymentStatus,
+      paymentMethod: updateForm.value.paymentStatus === 'paid' ? updateForm.value.paymentMethod : null,
+      reportUrl: updateForm.value.reportUrl || null,
+      reportFileName: updateForm.value.reportFileName || (updateForm.value.reportUrl ? updateForm.value.reportUrl.split('/').pop() : null),
+      doctorReview: updateForm.value.doctorReview || null,
+    };
+
+    await $fetch(`${apiBase}/labs/${selectedLab.value.id}`, {
+      method: 'PATCH',
+      body: payload,
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+
+    isUpdateModalOpen.value = false;
+    fetchLabs();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to update investigation');
+  } finally {
+    savingUpdate.value = false;
+  }
+}
+
+function openOrderLabModal() {
+  selectedCaseInfo.value = null;
+  caseSearchQuery.value = '';
+  caseSearchResults.value = [];
+  orderForm.value = {
+    caseId: '',
+    testName: '',
+    category: 'blood_test',
+    provider: 'in_house',
+    billingAmount: 500,
+    paymentStatus: 'pending',
+    clinicalNotes: '',
+  };
+  isOrderModalOpen.value = true;
+}
+
+async function submitOrderLab() {
+  if (!orderForm.value.caseId) {
+    alert('Please enter a valid Case ID.');
+    return;
+  }
+  if (!orderForm.value.testName || orderForm.value.testName.length < 2) {
+    alert('Please enter an investigation name.');
+    return;
+  }
+
+  savingOrder.value = true;
+  try {
+    await $fetch(`${apiBase}/labs`, {
+      method: 'POST',
+      body: {
+        caseId: Number(orderForm.value.caseId),
+        testName: orderForm.value.testName,
+        category: orderForm.value.category,
+        provider: orderForm.value.provider,
+        billingAmount: Number(orderForm.value.billingAmount),
+        paymentStatus: orderForm.value.paymentStatus,
+        clinicalNotes: orderForm.value.clinicalNotes || undefined,
+      },
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+
+    isOrderModalOpen.value = false;
+    fetchLabs();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to order investigation');
+  } finally {
+    savingOrder.value = false;
+  }
+}
+
+function downloadCsv() {
+  if (items.value.length === 0) return;
+  const headers = ['ID', 'Case ID', 'Patient Name', 'UHID', 'Test Name', 'Category', 'Provider', 'Billing (INR)', 'Payment Status', 'Status', 'Doctor Review', 'Ordered At'];
+  const rows = items.value.map((lab: any) => [
+    lab.id,
+    lab.caseId,
+    `"${(lab.case?.patient?.name || '').replace(/"/g, '""')}"`,
+    `"${lab.case?.patient?.patientCode || ''}"`,
+    `"${(lab.testName || '').replace(/"/g, '""')}"`,
+    lab.category,
+    lab.provider,
+    lab.billingAmount,
+    lab.paymentStatus,
+    lab.status,
+    `"${(lab.doctorReview || '').replace(/"/g, '""')}"`,
+    lab.orderedAt,
+  ]);
+
+  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `medical-labs-register-${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+onMounted(() => {
+  loadBranches();
+  fetchLabs();
+});
+</script>

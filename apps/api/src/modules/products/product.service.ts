@@ -15,6 +15,7 @@ export interface ListProductsParams {
   stockStatus?: string;
   status?: string;
   prescriptionRequired?: boolean;
+  sellOnline?: boolean;
   minPrice?: number;
   maxPrice?: number;
   campaignId?: number;
@@ -58,6 +59,10 @@ export async function listProducts(params: ListProductsParams, user: UserContext
 
   if (params.prescriptionRequired !== undefined) {
     where.prescriptionRequired = params.prescriptionRequired;
+  }
+
+  if (params.sellOnline !== undefined) {
+    where.sellOnline = params.sellOnline;
   }
 
   if (params.minPrice !== undefined || params.maxPrice !== undefined) {
@@ -279,11 +284,32 @@ export async function createProduct(
         ingredients: input.ingredients ?? null,
         precautions: input.precautions ?? null,
         prescriptionRequired: input.prescriptionRequired ?? input.prescription_required ?? false,
+        hsnCode: input.hsnCode ?? input.hsn_code ?? null,
+        gstRate: input.gstRate !== undefined ? Number(input.gstRate) : (input.gst_rate !== undefined ? Number(input.gst_rate) : 0),
+        taxInclusive: input.taxInclusive ?? input.tax_inclusive ?? true,
         refillDays: input.refillDays ?? input.refill_days ?? null,
         imageUrl: input.imageUrl ?? input.image_url ?? null,
+        sellOnline: Boolean(input.sellOnline),
+        webSlug:
+          input.webSlug?.trim() ||
+          (input.sellOnline
+            ? `${input.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+            : null),
+        webDescription: input.webDescription ?? null,
+        galleryImages: input.galleryImages ?? undefined,
+        testimonialVideos: input.testimonialVideos ?? undefined,
+        showTestimonials: Boolean(input.showTestimonials),
+        webHighlights: input.webHighlights ?? undefined,
         internalNote: input.internalNote ?? input.internal_note ?? null,
         status,
-        stockStatus: StockStatuses.IN_STOCK,
+        stockStatus:
+          input.stockQuantity !== undefined
+            ? Number(input.stockQuantity) > 0
+              ? StockStatuses.IN_STOCK
+              : StockStatuses.OUT_OF_STOCK
+            : StockStatuses.IN_STOCK,
+        stockQuantity: input.stockQuantity !== undefined ? Math.max(0, Number(input.stockQuantity)) : 0,
+        lowStockThreshold: input.lowStockThreshold !== undefined ? Math.max(0, Number(input.lowStockThreshold)) : 10,
         stockUpdatedAt: new Date(),
         stockUpdatedById: user.id,
         approvedById: isApproved ? user.id : null,
@@ -394,8 +420,25 @@ export async function updateProduct(
   if (input.refill_days !== undefined) data.refillDays = input.refill_days;
   if (input.imageUrl !== undefined) data.imageUrl = input.imageUrl;
   if (input.image_url !== undefined) data.imageUrl = input.image_url;
+  if (input.sellOnline !== undefined) data.sellOnline = Boolean(input.sellOnline);
+  if (input.webSlug !== undefined) data.webSlug = input.webSlug?.trim() || null;
+  if (input.webDescription !== undefined) data.webDescription = input.webDescription || null;
+  if (input.galleryImages !== undefined) data.galleryImages = input.galleryImages;
+  if (input.testimonialVideos !== undefined) data.testimonialVideos = input.testimonialVideos;
+  if (input.showTestimonials !== undefined) data.showTestimonials = Boolean(input.showTestimonials);
+  if (input.webHighlights !== undefined) data.webHighlights = input.webHighlights;
   if (input.internalNote !== undefined) data.internalNote = input.internalNote;
   if (input.internal_note !== undefined) data.internalNote = input.internal_note;
+  if (input.stockQuantity !== undefined) {
+    const qty = Math.max(0, Number(input.stockQuantity));
+    data.stockQuantity = qty;
+    data.stockStatus = qty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+    data.stockUpdatedAt = new Date();
+    data.stockUpdatedById = user.id;
+  }
+  if (input.lowStockThreshold !== undefined) {
+    data.lowStockThreshold = Math.max(0, Number(input.lowStockThreshold));
+  }
 
   // 4. Clinical fields check:
   // "Any later edit to usage_description, how_to_use, ingredients, precautions, or prescription_required
@@ -427,6 +470,12 @@ export async function updateProduct(
     data.prescriptionRequired = rxRequired;
     clinicalFieldsChanged = true;
   }
+  const hsnCode = input.hsnCode ?? input.hsn_code;
+  if (hsnCode !== undefined) data.hsnCode = hsnCode || null;
+  const gstRate = input.gstRate ?? input.gst_rate;
+  if (gstRate !== undefined) data.gstRate = Number(gstRate) || 0;
+  const taxInclusive = input.taxInclusive ?? input.tax_inclusive;
+  if (taxInclusive !== undefined) data.taxInclusive = Boolean(taxInclusive);
 
   const canApprove = hasPermission(user, Permissions.PRODUCT_APPROVE);
   let statusReverted = false;
@@ -555,11 +604,13 @@ export async function approveProduct(
 
 export async function updateProductStock(
   id: number,
-  stockStatus: string,
+  stockStatus?: string,
   note?: string | null,
   user?: UserContext,
   ip?: string,
-  userAgent?: string
+  userAgent?: string,
+  stockQuantity?: number,
+  lowStockThreshold?: number
 ) {
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing || existing.archivedAt) {
@@ -569,7 +620,13 @@ export async function updateProductStock(
   }
 
   const oldStatus = existing.stockStatus;
-  if (oldStatus === stockStatus) {
+  const oldQty = existing.stockQuantity;
+  const nextQty = stockQuantity !== undefined ? Math.max(0, stockQuantity) : oldQty;
+  const nextStatus =
+    stockStatus ??
+    (stockQuantity !== undefined ? (nextQty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK) : oldStatus);
+
+  if (oldStatus === nextStatus && oldQty === nextQty && lowStockThreshold === undefined) {
     return existing;
   }
 
@@ -577,7 +634,9 @@ export async function updateProductStock(
     const prod = await tx.product.update({
       where: { id },
       data: {
-        stockStatus,
+        stockStatus: nextStatus,
+        stockQuantity: nextQty,
+        ...(lowStockThreshold !== undefined ? { lowStockThreshold: Math.max(0, lowStockThreshold) } : {}),
         stockUpdatedAt: new Date(),
         stockUpdatedById: user ? user.id : null,
         stockNote: note ?? null,
@@ -587,9 +646,9 @@ export async function updateProductStock(
     await tx.productStockHistory.create({
       data: {
         productId: id,
-        status: stockStatus,
+        status: nextStatus,
         changedById: user ? user.id : 1,
-        note: note ?? null,
+        note: note || (stockQuantity !== undefined ? `Stock quantity updated: ${oldQty} -> ${nextQty}` : null),
       },
     });
 
@@ -602,21 +661,59 @@ export async function updateProductStock(
       action: 'PRODUCT_STOCK_CHANGED',
       entity: 'product',
       entityId: id,
-      before: { stockStatus: oldStatus },
-      after: { stockStatus, note },
+      before: { stockStatus: oldStatus, stockQuantity: oldQty },
+      after: { stockStatus: nextStatus, stockQuantity: nextQty, note },
       ip,
       userAgent,
     });
   }
 
   // Handle restock alerts and out-of-stock notices
-  if (oldStatus === StockStatuses.OUT_OF_STOCK && stockStatus === StockStatuses.IN_STOCK) {
+  if (oldStatus === StockStatuses.OUT_OF_STOCK && nextStatus === StockStatuses.IN_STOCK) {
     await triggerRestockAlerts(id);
-  } else if (oldStatus === StockStatuses.IN_STOCK && stockStatus === StockStatuses.OUT_OF_STOCK) {
+  } else if (oldStatus === StockStatuses.IN_STOCK && nextStatus === StockStatuses.OUT_OF_STOCK) {
     await triggerOutOfStockAlerts(id);
   }
 
   return updated;
+}
+
+export async function deductProductStock(
+  tx: any,
+  items: Array<{ productId: number; quantity: number }>,
+  userId: number,
+  reason: string
+) {
+  for (const item of items) {
+    const prod = await tx.product.findUnique({
+      where: { id: item.productId },
+      select: { id: true, stockQuantity: true, stockStatus: true },
+    });
+    if (!prod) continue;
+    const prevQty = prod.stockQuantity ?? 0;
+    const nextQty = Math.max(0, prevQty - (item.quantity || 0));
+    const nextStatus = nextQty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+    await tx.product.update({
+      where: { id: item.productId },
+      data: {
+        stockQuantity: nextQty,
+        stockStatus: nextStatus,
+        stockUpdatedAt: new Date(),
+        stockUpdatedById: userId,
+        stockNote: reason,
+      },
+    });
+    if (prod.stockStatus !== nextStatus) {
+      await tx.productStockHistory.create({
+        data: {
+          productId: item.productId,
+          status: nextStatus,
+          changedById: userId,
+          note: `${reason} (qty: ${prevQty} -> ${nextQty})`,
+        },
+      });
+    }
+  }
 }
 
 export async function bulkStockUpdate(
@@ -831,4 +928,96 @@ export async function getProductStockHistory(id: number) {
     },
   });
   return history;
+}
+
+export async function listStorefrontProducts(filters?: { categorySlug?: string; search?: string }) {
+  const where: any = {
+    sellOnline: true,
+    status: ProductStatuses.APPROVED,
+    archivedAt: null,
+  };
+  if (filters?.categorySlug) {
+    where.category = { slug: filters.categorySlug };
+  }
+  if (filters?.search?.trim()) {
+    const q = filters.search.trim();
+    where.OR = [
+      { name: { contains: q } },
+      { shortDescription: { contains: q } },
+      { webDescription: { contains: q } },
+    ];
+  }
+
+  return prisma.product.findMany({
+    where,
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      webSlug: true,
+      price: true,
+      shortDescription: true,
+      usageDescription: true,
+      webDescription: true,
+      packSize: true,
+      howToUse: true,
+      ingredients: true,
+      precautions: true,
+      prescriptionRequired: true,
+      imageUrl: true,
+      galleryImages: true,
+      testimonialVideos: true,
+      showTestimonials: true,
+      webHighlights: true,
+      stockStatus: true,
+      stockQuantity: true,
+      gstRate: true,
+      taxInclusive: true,
+      category: { select: { id: true, name: true, slug: true } },
+    },
+  });
+}
+
+export async function getStorefrontProduct(slugOrId: string) {
+  const numericId = /^\d+$/.test(slugOrId) ? parseInt(slugOrId, 10) : null;
+  const product = await prisma.product.findFirst({
+    where: {
+      sellOnline: true,
+      status: ProductStatuses.APPROVED,
+      archivedAt: null,
+      ...(numericId ? { id: numericId } : { webSlug: slugOrId }),
+    },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      webSlug: true,
+      price: true,
+      shortDescription: true,
+      usageDescription: true,
+      webDescription: true,
+      packSize: true,
+      howToUse: true,
+      ingredients: true,
+      precautions: true,
+      prescriptionRequired: true,
+      imageUrl: true,
+      galleryImages: true,
+      testimonialVideos: true,
+      showTestimonials: true,
+      webHighlights: true,
+      stockStatus: true,
+      stockQuantity: true,
+      gstRate: true,
+      taxInclusive: true,
+      category: { select: { id: true, name: true, slug: true } },
+    },
+  });
+  if (!product) {
+    const err: any = new Error('Online product not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  return product;
 }

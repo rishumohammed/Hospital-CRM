@@ -14,6 +14,11 @@ model Branch {
   type          String         @default("own") @db.VarChar(20) // own | partner
   businessHours Json?          @map("business_hours")
   timezone      String         @default("Asia/Kolkata") @db.VarChar(50)
+  gstin         String?        @db.VarChar(20)
+  legalName     String?        @map("legal_name") @db.VarChar(150)
+  state         String?        @db.VarChar(100)
+  stateCode     String?        @map("state_code") @db.VarChar(5)
+  address       String?        @db.Text
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
   archivedAt    DateTime?      @map("archived_at")
@@ -24,6 +29,11 @@ model Branch {
   cases         Case[]
   appointments  Appointment[]
   exports       Export[]
+  rooms         Room[]
+  invoices      Invoice[]
+  payments      Payment[]
+  expenses      AccountExpense[]
+  therapySessions TherapySession[]
 
   @@map("branches")
 }
@@ -88,6 +98,16 @@ model User {
   packedOrders       Order[]           @relation("OrderPacker")
   dispatchedOrders   Order[]           @relation("OrderDispatcher")
   deliveredOrders    Order[]           @relation("OrderDeliverer")
+  orderedLabInvestigations LabInvestigation[] @relation("LabOrderedByUser")
+  therapistVisits    ScheduledVisit[]  @relation("VisitTherapist")
+  createdInvoices    Invoice[]         @relation("InvoiceCreator")
+  recordedPayments   Payment[]         @relation("PaymentRecorder")
+  recordedExpenses   AccountExpense[]  @relation("ExpenseRecorder")
+  assignedTherapySessions TherapySession[] @relation("TherapySessionTherapist")
+  createdTherapySessions  TherapySession[] @relation("TherapySessionCreator")
+  updatedCaseDiagnoses   Case[]           @relation("CaseDiagnosisUpdater")
+  recordedDiagnoses      CaseDiagnosis[]  @relation("DiagnosisRecorder")
+  recordedVitals         PatientVital[]   @relation("VitalRecorder")
 
   @@index([roleId])
   @@index([status])
@@ -367,6 +387,10 @@ model Patient {
   branch      Branch       @relation(fields: [branchId], references: [id])
   leads       Lead[]       @relation("ConvertedLead")
   cases       Case[]
+  invoices    Invoice[]
+  therapySessions TherapySession[]
+  diagnoses   CaseDiagnosis[]
+  vitals      PatientVital[]
 
   @@index([mobileNorm])
   @@index([branchId])
@@ -388,6 +412,14 @@ model Case {
   estimateSharedAt       DateTime?      @map("estimate_shared_at")
   depositReceived        Boolean        @default(false) @map("deposit_received")
   depositAmount          Decimal?       @map("deposit_amount") @db.Decimal(12, 2)
+  sacCode                String?        @default("999311") @map("sac_code") @db.VarChar(20)
+  gstRate                Decimal        @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive           Boolean        @default(true) @map("tax_inclusive")
+  taxableAmount          Decimal        @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount             Decimal        @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount             Decimal        @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount             Decimal        @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  totalTax               Decimal        @default(0) @map("total_tax") @db.Decimal(12, 2)
   expectedAdmissionDate  DateTime?      @map("expected_admission_date")
   admissionDate          DateTime?      @map("admission_date")
   dischargeDate          DateTime?      @map("discharge_date")
@@ -405,6 +437,12 @@ model Case {
   adherenceRisk          String         @default("low") @map("adherence_risk") @db.VarChar(20) // low | medium | high
   expectedDischargeDate  DateTime?      @map("expected_discharge_date")
   setting                String?        @db.VarChar(20) // opd | inpatient
+  bedId                  Int?           @map("bed_id") @db.UnsignedInt
+  wardBed                String?        @map("ward_bed") @db.VarChar(120)
+  diagnosis              String?        @db.Text
+  diagnosisUpdatedAt     DateTime?      @map("diagnosis_updated_at")
+  diagnosisUpdatedById   Int?           @map("diagnosis_updated_by_id") @db.UnsignedInt
+  dischargeSummary       String?        @map("discharge_summary") @db.Text
   createdAt              DateTime       @default(now()) @map("created_at")
   updatedAt              DateTime       @updatedAt @map("updated_at")
   archivedAt             DateTime?      @map("archived_at")
@@ -417,6 +455,8 @@ model Case {
   owner                  User?          @relation("CaseOwner", fields: [ownerId], references: [id])
   notStartedReason       DeclineReason? @relation(fields: [notStartedReasonId], references: [id])
   closureCode            ClosureCode?   @relation(fields: [closureCodeId], references: [id])
+  bed                    Bed?           @relation(fields: [bedId], references: [id])
+  diagnosisUpdatedBy     User?          @relation("CaseDiagnosisUpdater", fields: [diagnosisUpdatedById], references: [id])
 
   appointments           Appointment[]
   tasks                  Task[]
@@ -426,6 +466,11 @@ model Case {
   scheduledVisits        ScheduledVisit[]
   treatmentCheckins      TreatmentCheckin[]
   handovers              CaseHandover[]
+  labInvestigations      LabInvestigation[]
+  invoices               Invoice[]
+  therapySessions        TherapySession[]
+  diagnoses              CaseDiagnosis[]
+  vitals                 PatientVital[]
 
   @@index([patientId])
   @@index([leadId])
@@ -769,16 +814,22 @@ model LeadTestimonialSendItem {
 // ==========================================
 
 model Therapy {
-  id        Int      @id @default(autoincrement()) @db.UnsignedInt
-  code      String   @unique @db.VarChar(50)
-  labelEn   String   @map("label_en") @db.VarChar(100)
-  labelMl   String   @map("label_ml") @db.VarChar(100)
-  active    Boolean  @default(true)
-  sort      Int      @default(0)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id              Int              @id @default(autoincrement()) @db.UnsignedInt
+  code            String           @unique @db.VarChar(50)
+  labelEn         String           @map("label_en") @db.VarChar(100)
+  labelMl         String           @map("label_ml") @db.VarChar(100)
+  price           Decimal          @default(0) @db.Decimal(10, 2)
+  durationMinutes Int              @default(60) @map("duration_minutes")
+  gstRate         Decimal          @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  sacCode         String?          @default("999311") @map("sac_code") @db.VarChar(20)
+  description     String?          @db.Text
+  active          Boolean          @default(true)
+  sort            Int              @default(0)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  schedules VisitSchedule[]
+  schedules       VisitSchedule[]
+  sessions        TherapySession[]
 
   @@map("therapies")
 }
@@ -872,6 +923,8 @@ model ScheduledVisit {
   movedReason   String?      @map("moved_reason") @db.VarChar(255)
   markedBy      Int?         @map("marked_by") @db.UnsignedInt
   markedAt      DateTime?    @map("marked_at")
+  therapistId   Int?         @map("therapist_id") @db.UnsignedInt
+  therapistRating Int?       @map("therapist_rating")
   missedReasonId Int?        @map("missed_reason_id") @db.UnsignedInt
   rescheduledTo DateTime?    @map("rescheduled_to")
   note          String?      @db.Text
@@ -881,13 +934,54 @@ model ScheduledVisit {
   schedule      VisitSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
   case          Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
   marker        User?         @relation("VisitMarker", fields: [markedBy], references: [id])
+  therapist     User?         @relation("VisitTherapist", fields: [therapistId], references: [id])
   missedReason  MissedReason? @relation(fields: [missedReasonId], references: [id])
+  vitals        PatientVital[]
 
   @@index([scheduleId])
   @@index([caseId])
+  @@index([therapistId])
   @@index([scheduledDate])
   @@index([status])
   @@map("scheduled_visits")
+}
+
+model LabInvestigation {
+  id             Int       @id @default(autoincrement()) @db.UnsignedInt
+  caseId         Int       @map("case_id") @db.UnsignedInt
+  testName       String    @map("test_name") @db.VarChar(150)
+  category       String    @default("blood_test") @db.VarChar(50) // blood_test | scan | x_ray | urine | other
+  orderedById    Int       @map("ordered_by_id") @db.UnsignedInt
+  status         String    @default("ordered") @db.VarChar(30) // ordered | sample_collected | report_uploaded | reviewed
+  reportUrl      String?   @map("report_url") @db.VarChar(500)
+  reportFileName String?   @map("report_file_name") @db.VarChar(255)
+  billingAmount  Decimal   @default(0) @map("billing_amount") @db.Decimal(10, 2)
+  sacCode        String?   @default("999312") @map("sac_code") @db.VarChar(20)
+  gstRate        Decimal   @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive   Boolean   @default(true) @map("tax_inclusive")
+  taxableAmount  Decimal   @default(0) @map("taxable_amount") @db.Decimal(10, 2)
+  cgstAmount     Decimal   @default(0) @map("cgst_amount") @db.Decimal(10, 2)
+  sgstAmount     Decimal   @default(0) @map("sgst_amount") @db.Decimal(10, 2)
+  igstAmount     Decimal   @default(0) @map("igst_amount") @db.Decimal(10, 2)
+  totalTax       Decimal   @default(0) @map("total_tax") @db.Decimal(10, 2)
+  paymentStatus  String    @default("pending") @map("payment_status") @db.VarChar(20) // pending | paid
+  paymentMethod  String?   @map("payment_method") @db.VarChar(20) // cash | upi | card
+  provider       String    @default("in_house") @db.VarChar(50) // in_house | referral_partner
+  clinicalNotes  String?   @map("clinical_notes") @db.Text
+  doctorReview   String?   @map("doctor_review") @db.Text
+  orderedAt      DateTime  @default(now()) @map("ordered_at")
+  reviewedAt     DateTime? @map("reviewed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  case           Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  orderedBy      User      @relation("LabOrderedByUser", fields: [orderedById], references: [id])
+  invoices       Invoice[]
+
+  @@index([caseId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@map("lab_investigations")
 }
 
 model TreatmentCheckin {
@@ -937,6 +1031,51 @@ model CaseHandover {
   @@map("case_handovers")
 }
 
+model CaseDiagnosis {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  caseId        Int      @map("case_id") @db.UnsignedInt
+  patientId     Int      @map("patient_id") @db.UnsignedInt
+  diagnosis     String   @db.Text
+  diagnosisType String   @default("provisional") @map("diagnosis_type") @db.VarChar(30) // provisional | working | final
+  clinicalNotes String?  @map("clinical_notes") @db.Text
+  recordedById  Int      @map("recorded_by_id") @db.UnsignedInt
+  recordedAt    DateTime @default(now()) @map("recorded_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  case          Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recordedBy    User     @relation("DiagnosisRecorder", fields: [recordedById], references: [id])
+
+  @@index([caseId, recordedAt])
+  @@index([patientId])
+  @@map("case_diagnoses")
+}
+
+model PatientVital {
+  id               Int       @id @default(autoincrement()) @db.UnsignedInt
+  caseId           Int       @map("case_id") @db.UnsignedInt
+  patientId        Int       @map("patient_id") @db.UnsignedInt
+  systolic         Int       @db.UnsignedSmallInt
+  diastolic        Int       @db.UnsignedSmallInt
+  pulse            Int?      @db.UnsignedSmallInt
+  position         String?   @db.VarChar(20) // sitting | standing | supine
+  context          String    @default("other") @db.VarChar(30) // consultation | inpatient_round | periodic_visit | other
+  scheduledVisitId Int?      @map("scheduled_visit_id") @db.UnsignedInt
+  notes            String?   @db.VarChar(500)
+  recordedById     Int       @map("recorded_by_id") @db.UnsignedInt
+  recordedAt       DateTime  @default(now()) @map("recorded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  case             Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  patient          Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  scheduledVisit   ScheduledVisit? @relation(fields: [scheduledVisitId], references: [id], onDelete: SetNull)
+  recordedBy       User            @relation("VitalRecorder", fields: [recordedById], references: [id])
+
+  @@index([caseId, recordedAt])
+  @@index([patientId, recordedAt])
+  @@map("patient_vitals")
+}
+
 // ==========================================
 // Product Module Models
 // ==========================================
@@ -975,11 +1114,23 @@ model Product {
   ingredients          String?               @db.Text
   precautions          String?               @db.Text
   prescriptionRequired Boolean               @default(false) @map("prescription_required")
+  hsnCode              String?               @map("hsn_code") @db.VarChar(20)
+  gstRate              Decimal               @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive         Boolean               @default(true) @map("tax_inclusive")
   refillDays           Int?                  @map("refill_days")
   imageUrl             String?               @map("image_url") @db.VarChar(500)
+  sellOnline           Boolean               @default(false) @map("sell_online")
+  webSlug              String?               @unique @map("web_slug") @db.VarChar(180)
+  webDescription       String?               @map("web_description") @db.Text
+  galleryImages        Json?                 @map("gallery_images")
+  testimonialVideos    Json?                 @map("testimonial_videos")
+  showTestimonials     Boolean               @default(false) @map("show_testimonials")
+  webHighlights        Json?                 @map("web_highlights")
   internalNote         String?               @map("internal_note") @db.Text
   status               String                @default("draft") @db.VarChar(20) // draft | approved | archived
   stockStatus          String                @default("in_stock") @map("stock_status") @db.VarChar(20) // in_stock | out_of_stock
+  stockQuantity        Int                   @default(0) @map("stock_quantity")
+  lowStockThreshold    Int                   @default(10) @map("low_stock_threshold")
   stockUpdatedAt       DateTime?             @map("stock_updated_at")
   stockUpdatedById     Int?                  @map("stock_updated_by_id") @db.UnsignedInt
   stockNote            String?               @map("stock_note") @db.VarChar(500)
@@ -1002,6 +1153,7 @@ model Product {
   leadInterests        LeadProductInterest[]
   waitlistEntries      ProductWaitlist[]
   orderItems           OrderItem[]
+  invoiceItems         InvoiceItem[]
 
   @@index([categoryId])
   @@index([status])
@@ -1015,12 +1167,12 @@ model ProductPriceHistory {
   productId   Int      @map("product_id") @db.UnsignedInt
   oldPrice    Decimal  @map("old_price") @db.Decimal(10, 2)
   newPrice    Decimal  @map("new_price") @db.Decimal(10, 2)
-  changedById Int      @map("changed_by_id") @db.UnsignedInt
+  changedById Int?     @map("changed_by_id") @db.UnsignedInt
   reason      String?  @db.VarChar(255)
   createdAt   DateTime @default(now()) @map("created_at")
 
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  changedBy   User     @relation("PriceHistoryChanger", fields: [changedById], references: [id])
+  changedBy   User?    @relation("PriceHistoryChanger", fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([productId])
   @@index([createdAt])
@@ -1031,12 +1183,12 @@ model ProductStockHistory {
   id          Int      @id @default(autoincrement()) @db.UnsignedInt
   productId   Int      @map("product_id") @db.UnsignedInt
   status      String   @db.VarChar(20) // in_stock | out_of_stock
-  changedById Int      @map("changed_by_id") @db.UnsignedInt
+  changedById Int?     @map("changed_by_id") @db.UnsignedInt
   note        String?  @db.VarChar(500)
   createdAt   DateTime @default(now()) @map("created_at")
 
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  changedBy   User     @relation("StockHistoryChanger", fields: [changedById], references: [id])
+  changedBy   User?    @relation("StockHistoryChanger", fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([productId])
   @@index([createdAt])
@@ -1176,6 +1328,7 @@ model ProductCustomer {
   city               String?   @db.VarChar(100)
   state              String?   @db.VarChar(100)
   pincode            String?   @db.VarChar(20)
+  gstin              String?   @db.VarChar(20)
   segment            String    @default("inquiry_only") @db.VarChar(30) // buyer | inquiry_only
   inquiryReason      String?   @map("inquiry_reason") @db.VarChar(255)
   totalSpend         Decimal   @default(0) @map("total_spend") @db.Decimal(12, 2)
@@ -1187,6 +1340,7 @@ model ProductCustomer {
 
   orders             Order[]
   leads              Lead[]    @relation("CustomerLeads")
+  invoices           Invoice[]
 
   @@index([phoneNorm])
   @@index([secondaryPhoneNorm])
@@ -1206,6 +1360,15 @@ model Order {
   subtotal          Decimal         @default(0) @db.Decimal(12, 2)
   shippingCharge    Decimal         @default(0) @map("shipping_charge") @db.Decimal(10, 2)
   discount          Decimal         @default(0) @db.Decimal(10, 2)
+  taxableAmount     Decimal         @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount        Decimal         @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount        Decimal         @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount        Decimal         @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  totalTax          Decimal         @default(0) @map("total_tax") @db.Decimal(12, 2)
+  isInterState      Boolean         @default(false) @map("is_inter_state")
+  placeOfSupply     String?         @map("place_of_supply") @db.VarChar(100)
+  customerGstin     String?         @map("customer_gstin") @db.VarChar(20)
+  branchId          Int?            @map("branch_id") @db.UnsignedInt
   totalAmount       Decimal         @map("total_amount") @db.Decimal(12, 2)
 
   // Delivery Details
@@ -1256,6 +1419,7 @@ model Order {
   dispatchedBy      User?           @relation("OrderDispatcher", fields: [dispatchedById], references: [id])
   deliveredBy       User?           @relation("OrderDeliverer", fields: [deliveredById], references: [id])
   items             OrderItem[]
+  invoices          Invoice[]
 
   @@index([orderNumber])
   @@index([customerId])
@@ -1273,9 +1437,17 @@ model OrderItem {
   orderId    Int      @map("order_id") @db.UnsignedInt
   productId  Int      @map("product_id") @db.UnsignedInt
   quantity   Int      @default(1)
-  unitPrice  Decimal  @map("unit_price") @db.Decimal(10, 2)
-  totalPrice Decimal  @map("total_price") @db.Decimal(12, 2)
-  refillDays Int?     @map("refill_days")
+  unitPrice     Decimal  @map("unit_price") @db.Decimal(10, 2)
+  totalPrice    Decimal  @map("total_price") @db.Decimal(12, 2)
+  hsnCode       String?  @map("hsn_code") @db.VarChar(20)
+  gstRate       Decimal  @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive  Boolean  @default(true) @map("tax_inclusive")
+  taxableAmount Decimal  @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount    Decimal  @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount    Decimal  @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount    Decimal  @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  totalTax      Decimal  @default(0) @map("total_tax") @db.Decimal(12, 2)
+  refillDays    Int?     @map("refill_days")
 
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id])
@@ -1283,4 +1455,271 @@ model OrderItem {
   @@index([orderId])
   @@index([productId])
   @@map("order_items")
+}
+
+model RoomType {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  name        String   @db.VarChar(80)
+  code        String   @unique @db.VarChar(50)
+  dailyRate   Decimal? @map("daily_rate") @db.Decimal(10, 2)
+  description String?  @db.VarChar(255)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rooms       Room[]
+
+  @@map("room_types")
+}
+
+model Room {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  branchId   Int      @map("branch_id") @db.UnsignedInt
+  roomTypeId Int      @map("room_type_id") @db.UnsignedInt
+  roomNumber String   @map("room_number") @db.VarChar(50)
+  floor      String?  @db.VarChar(30)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  branch     Branch   @relation(fields: [branchId], references: [id])
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id])
+  beds       Bed[]
+  therapySessions TherapySession[]
+
+  @@unique([branchId, roomNumber])
+  @@index([branchId])
+  @@index([roomTypeId])
+  @@map("rooms")
+}
+
+model Bed {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  roomId    Int      @map("room_id") @db.UnsignedInt
+  bedLabel  String   @map("bed_label") @db.VarChar(50)
+  status    String   @default("available") @db.VarChar(20) // available | occupied | maintenance
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  cases     Case[]
+
+  @@unique([roomId, bedLabel])
+  @@index([roomId])
+  @@index([status])
+  @@map("beds")
+}
+
+// ============================================================
+// FINANCE: INVOICING & ACCOUNTS
+// ============================================================
+
+model Invoice {
+  id                 Int              @id @default(autoincrement()) @db.UnsignedInt
+  invoiceNumber      String           @unique @map("invoice_number") @db.VarChar(40)
+  invoiceType        String           @default("manual") @map("invoice_type") @db.VarChar(30) // case_billing | order | lab | pharmacy | manual
+  status             String           @default("issued") @db.VarChar(20) // draft | issued | partially_paid | paid | overdue | void
+  branchId           Int              @map("branch_id") @db.UnsignedInt
+  patientId          Int?             @map("patient_id") @db.UnsignedInt
+  caseId             Int?             @map("case_id") @db.UnsignedInt
+  orderId            Int?             @map("order_id") @db.UnsignedInt
+  labInvestigationId Int?             @map("lab_investigation_id") @db.UnsignedInt
+  customerId         Int?             @map("customer_id") @db.UnsignedInt
+
+  partyName          String           @map("party_name") @db.VarChar(150)
+  partyPhone         String?          @map("party_phone") @db.VarChar(30)
+  partyEmail         String?          @map("party_email") @db.VarChar(150)
+  partyAddress       String?          @map("party_address") @db.Text
+  partyGstin         String?          @map("party_gstin") @db.VarChar(20)
+
+  subtotal           Decimal          @default(0) @db.Decimal(12, 2)
+  discountAmount     Decimal          @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  taxableAmount      Decimal          @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount         Decimal          @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount         Decimal          @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount         Decimal          @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  totalTax           Decimal          @default(0) @map("total_tax") @db.Decimal(12, 2)
+  totalAmount        Decimal          @default(0) @map("total_amount") @db.Decimal(12, 2)
+  paidAmount         Decimal          @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  balanceDue         Decimal          @default(0) @map("balance_due") @db.Decimal(12, 2)
+
+  isInterState       Boolean          @default(false) @map("is_inter_state")
+  placeOfSupply      String?          @map("place_of_supply") @db.VarChar(100)
+
+  issueDate          DateTime         @default(now()) @map("issue_date")
+  dueDate            DateTime?        @map("due_date")
+  notes              String?          @db.Text
+  terms              String?          @db.Text
+  createdById        Int              @map("created_by_id") @db.UnsignedInt
+  voidedAt           DateTime?        @map("voided_at")
+  voidReason         String?          @map("void_reason") @db.Text
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  branch             Branch           @relation(fields: [branchId], references: [id])
+  patient            Patient?         @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  case               Case?            @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  order              Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  labInvestigation   LabInvestigation? @relation(fields: [labInvestigationId], references: [id], onDelete: SetNull)
+  customer           ProductCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdBy          User             @relation("InvoiceCreator", fields: [createdById], references: [id])
+  items              InvoiceItem[]
+  payments           Payment[]
+
+  @@index([branchId])
+  @@index([status])
+  @@index([invoiceType])
+  @@index([issueDate])
+  @@index([dueDate])
+  @@index([patientId])
+  @@index([caseId])
+  @@index([orderId])
+  @@index([labInvestigationId])
+  @@index([customerId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  invoiceId     Int      @map("invoice_id") @db.UnsignedInt
+  productId     Int?     @map("product_id") @db.UnsignedInt
+  description   String   @db.VarChar(255)
+  hsnSac        String?  @map("hsn_sac") @db.VarChar(20)
+  quantity      Int      @default(1)
+  unitPrice     Decimal  @map("unit_price") @db.Decimal(12, 2)
+  discount      Decimal  @default(0) @db.Decimal(12, 2)
+  gstRate       Decimal  @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive  Boolean  @default(true) @map("tax_inclusive")
+  taxableAmount Decimal  @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount    Decimal  @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount    Decimal  @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount    Decimal  @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  totalTax      Decimal  @default(0) @map("total_tax") @db.Decimal(12, 2)
+  lineTotal     Decimal  @default(0) @map("line_total") @db.Decimal(12, 2)
+
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@index([productId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id              Int      @id @default(autoincrement()) @db.UnsignedInt
+  receiptNumber   String   @unique @map("receipt_number") @db.VarChar(40)
+  invoiceId       Int      @map("invoice_id") @db.UnsignedInt
+  branchId        Int      @map("branch_id") @db.UnsignedInt
+  amount          Decimal  @db.Decimal(12, 2)
+  paymentMethod   String   @map("payment_method") @db.VarChar(20) // cash | upi | card | bank_transfer | cheque | cod
+  paymentType     String   @default("payment") @map("payment_type") @db.VarChar(20) // payment | refund
+  referenceNumber String?  @map("reference_number") @db.VarChar(100)
+  paymentDate     DateTime @default(now()) @map("payment_date")
+  notes           String?  @db.Text
+  recordedById    Int      @map("recorded_by_id") @db.UnsignedInt
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  branch          Branch   @relation(fields: [branchId], references: [id])
+  recordedBy      User     @relation("PaymentRecorder", fields: [recordedById], references: [id])
+
+  @@index([invoiceId])
+  @@index([branchId])
+  @@index([paymentMethod])
+  @@index([paymentDate])
+  @@map("payments")
+}
+
+model ExpenseHeader {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  name        String           @unique @db.VarChar(100)
+  code        String           @unique @db.VarChar(60)
+  description String?          @db.VarChar(255)
+  active      Boolean          @default(true)
+  sortOrder   Int              @default(0) @map("sort_order")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  expenses    AccountExpense[]
+
+  @@index([active])
+  @@map("expense_headers")
+}
+
+model AccountExpense {
+  id              Int            @id @default(autoincrement()) @db.UnsignedInt
+  expenseNumber   String         @unique @map("expense_number") @db.VarChar(40)
+  branchId        Int            @map("branch_id") @db.UnsignedInt
+  expenseHeaderId Int?           @map("expense_header_id") @db.UnsignedInt
+  category        String         @db.VarChar(100)
+  vendorName      String         @map("vendor_name") @db.VarChar(150)
+  amount          Decimal        @db.Decimal(12, 2)
+  paymentMethod   String         @map("payment_method") @db.VarChar(20) // cash | upi | card | bank_transfer | cheque
+  referenceNumber String?        @map("reference_number") @db.VarChar(100)
+  expenseDate     DateTime       @default(now()) @map("expense_date")
+  notes           String?        @db.Text
+  recordedById    Int            @map("recorded_by_id") @db.UnsignedInt
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  branch          Branch         @relation(fields: [branchId], references: [id])
+  expenseHeader   ExpenseHeader? @relation(fields: [expenseHeaderId], references: [id], onDelete: SetNull)
+  recordedBy      User           @relation("ExpenseRecorder", fields: [recordedById], references: [id])
+
+  @@index([branchId])
+  @@index([category])
+  @@index([expenseDate])
+  @@map("account_expenses")
+}
+
+// ============================================================
+// THERAPY OPERATIONS & SESSIONS
+// ============================================================
+
+model TherapySession {
+  id              Int       @id @default(autoincrement()) @db.UnsignedInt
+  sessionNumber   String    @unique @map("session_number") @db.VarChar(40)
+  branchId        Int       @map("branch_id") @db.UnsignedInt
+  patientId       Int       @map("patient_id") @db.UnsignedInt
+  caseId          Int?      @map("case_id") @db.UnsignedInt
+  therapyId       Int       @map("therapy_id") @db.UnsignedInt
+  therapistId     Int?      @map("therapist_id") @db.UnsignedInt
+  roomId          Int?      @map("room_id") @db.UnsignedInt
+
+  scheduledDate   DateTime  @map("scheduled_date")
+  durationMinutes Int       @default(60) @map("duration_minutes")
+  executionStatus String    @default("queued") @map("execution_status") @db.VarChar(20) // queued | in_progress | completed | missed | cancelled
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+
+  billingAmount   Decimal   @default(0) @map("billing_amount") @db.Decimal(10, 2)
+  gstRate         Decimal   @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  sacCode         String?   @default("999311") @map("sac_code") @db.VarChar(20)
+  paymentStatus   String    @default("pending") @map("payment_status") @db.VarChar(20) // pending | paid
+  paymentMethod   String?   @map("payment_method") @db.VarChar(20) // cash | upi | card
+  invoiceId       Int?      @map("invoice_id") @db.UnsignedInt
+
+  notes           String?   @db.Text
+  therapistNotes  String?   @map("therapist_notes") @db.Text
+  createdById     Int       @map("created_by_id") @db.UnsignedInt
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  branch          Branch    @relation(fields: [branchId], references: [id])
+  patient         Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  case            Case?     @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  therapy         Therapy   @relation(fields: [therapyId], references: [id])
+  therapist       User?     @relation("TherapySessionTherapist", fields: [therapistId], references: [id], onDelete: SetNull)
+  room            Room?     @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  createdBy       User      @relation("TherapySessionCreator", fields: [createdById], references: [id])
+
+  @@index([branchId])
+  @@index([patientId])
+  @@index([caseId])
+  @@index([therapyId])
+  @@index([therapistId])
+  @@index([scheduledDate])
+  @@index([executionStatus])
+  @@index([paymentStatus])
+  @@map("therapy_sessions")
 }
