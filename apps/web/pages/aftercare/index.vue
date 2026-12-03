@@ -9,22 +9,6 @@
       </div>
 
       <div class="flex items-center flex-wrap gap-2">
-        <NuxtLink
-          to="/admin?tab=therapists"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[44px]"
-        >
-          <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600" />
-          <span>Manage Therapists</span>
-        </NuxtLink>
-
-        <NuxtLink
-          to="/reports/therapist-performance"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all shadow-2xs min-h-[44px]"
-        >
-          <UIcon name="i-heroicons-chart-bar" class="w-4 h-4 text-teal-600" />
-          <span>Therapist Ledger</span>
-        </NuxtLink>
-
         <UButton
           @click="loadAllData"
           color="gray"
@@ -232,7 +216,10 @@
 
     <!-- Cases List View -->
     <div v-else class="space-y-4">
-      <div v-if="filteredCases.length === 0" class="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700">
+      <div v-if="filteredCases.length === 0" class="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-3">
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-heart" class="w-8 h-8" />
+        </div>
         <p class="text-slate-400 text-sm">No cases found in this view.</p>
       </div>
 
@@ -380,7 +367,7 @@
                     : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 ]"
               >
-                😊 {{ t('aftercare.better') }}
+                {{ t('aftercare.better') }}
               </button>
 
               <button
@@ -393,7 +380,7 @@
                     : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 ]"
               >
-                😐 {{ t('aftercare.same') }}
+                {{ t('aftercare.same') }}
               </button>
 
               <button
@@ -406,7 +393,7 @@
                     : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 ]"
               >
-                😟 {{ t('aftercare.worse') }}
+                {{ t('aftercare.worse') }}
               </button>
             </div>
           </div>
@@ -502,7 +489,8 @@
               class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-600"
             />
             <p v-if="callForm.feedbackScore != null && callForm.feedbackScore <= 6" class="mt-1 text-[11px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-              ⚠️ {{ t('aftercare.low_feedback_warning') }}
+              <UIcon name="i-heroicons-exclamation-triangle" class="w-3.5 h-3.5" />
+              <span>{{ t('aftercare.low_feedback_warning') }}</span>
             </p>
           </div>
 
@@ -515,8 +503,9 @@
                 type="checkbox"
                 class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
               />
-              <label for="escToggle" class="text-xs font-semibold text-rose-700 dark:text-rose-300">
-                🚨 {{ t('aftercare.escalate_to_doctor') }}
+              <label for="escToggle" class="text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1">
+                <UIcon name="i-heroicons-exclamation-circle" class="w-4 h-4" />
+                <span>{{ t('aftercare.escalate_to_doctor') }}</span>
               </label>
             </div>
 

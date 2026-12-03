@@ -64,6 +64,8 @@ export const quickCreateLeadSchema = z.object({
   altMobile: optionalPhoneSchema,
   age: z.coerce.number().int().min(0).max(150).optional().nullable(),
   location: z.string().max(150).optional().nullable(),
+  shippingAddress: z.string().trim().max(1000).optional().nullable(),
+  pincode: z.string().trim().max(20).optional().nullable(),
   language: z.enum(['en', 'ml']).default('en').optional(),
   concern: z.string().max(1000).optional().default(''),
   departmentId: z.number().int().positive('Department is required').optional(),
@@ -82,6 +84,13 @@ export const quickCreateLeadSchema = z.object({
   campaign_id: z.coerce.number().int().positive().optional().nullable(),
   productIds: z.array(z.coerce.number().int().positive()).optional(),
   product_ids: z.array(z.coerce.number().int().positive()).optional(),
+  productItems: z.array(
+    z.object({
+      productId: z.coerce.number().int().positive(),
+      quantity: z.coerce.number().int().positive().default(1),
+      origin: z.enum(['selected', 'cross_sell', 'campaign']).optional().default('selected'),
+    })
+  ).optional(),
   consentCalls: z.boolean().default(true),
   consentWhatsapp: z.boolean().default(false),
   consentSms: z.boolean().default(false),
@@ -1028,6 +1037,7 @@ export const createProductSchema = z.object({
   short_description: z.string().trim().max(160).optional().nullable(),
   packSize: z.string().trim().max(100).optional().nullable(),
   pack_size: z.string().trim().max(100).optional().nullable(),
+  unit: z.string().trim().max(30).optional().default('pcs'),
   howToUse: z.string().trim().max(2000).optional().nullable(),
   how_to_use: z.string().trim().max(2000).optional().nullable(),
   ingredients: z.string().trim().max(2000).optional().nullable(),
@@ -1040,16 +1050,6 @@ export const createProductSchema = z.object({
   gst_rate: z.coerce.number().min(0).max(100).optional(),
   taxInclusive: z.boolean().optional(),
   tax_inclusive: z.boolean().optional(),
-  refillDays: z
-    .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === 0 || !v ? null : Number(v))),
-  refill_days: z
-    .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === 0 || !v ? null : Number(v))),
   imageUrl: z.string().max(500).optional().nullable().or(z.literal('')),
   image_url: z.string().max(500).optional().nullable().or(z.literal('')),
   internalNote: z.string().trim().max(2000).optional().nullable(),
@@ -1093,6 +1093,7 @@ export const updateProductSchema = z.object({
   short_description: z.string().trim().max(160).optional().nullable(),
   packSize: z.string().trim().max(100).optional().nullable(),
   pack_size: z.string().trim().max(100).optional().nullable(),
+  unit: z.string().trim().max(30).optional(),
   howToUse: z.string().trim().max(2000).optional().nullable(),
   how_to_use: z.string().trim().max(2000).optional().nullable(),
   ingredients: z.string().trim().max(2000).optional().nullable(),
@@ -1105,16 +1106,6 @@ export const updateProductSchema = z.object({
   gst_rate: z.coerce.number().min(0).max(100).optional(),
   taxInclusive: z.boolean().optional(),
   tax_inclusive: z.boolean().optional(),
-  refillDays: z
-    .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === 0 || !v ? null : Number(v))),
-  refill_days: z
-    .union([z.coerce.number().int().positive(), z.literal(''), z.literal(0)])
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === 0 || !v ? null : Number(v))),
   imageUrl: z.string().max(500).optional().nullable().or(z.literal('')),
   image_url: z.string().max(500).optional().nullable().or(z.literal('')),
   internalNote: z.string().trim().max(2000).optional().nullable(),
@@ -1239,6 +1230,13 @@ export const createProductCampaignSchema = z.object({
   notes: z.string().max(2000).optional().nullable(),
   productIds: z.array(z.coerce.number().int().positive()).optional(),
   product_ids: z.array(z.coerce.number().int().positive()).optional(),
+  productItems: z.array(
+    z.object({
+      productId: z.coerce.number().int().positive(),
+      quantity: z.coerce.number().int().positive().default(1),
+      origin: z.enum(['selected', 'cross_sell', 'campaign']).optional().default('selected'),
+    })
+  ).optional(),
 });
 
 export type CreateProductCampaignInput = z.infer<typeof createProductCampaignSchema>;
@@ -1473,6 +1471,31 @@ export type CreateTherapySessionInput = z.infer<typeof createTherapySessionSchem
 export type UpdateTherapySessionStatusInput = z.infer<typeof updateTherapySessionStatusSchema>;
 export type RecordTherapyPaymentInput = z.infer<typeof recordTherapyPaymentSchema>;
 export type UpsertTherapyCatalogInput = z.infer<typeof upsertTherapyCatalogSchema>;
+
+export const treatmentPackageItemSchema = z.object({
+  description: z.string().trim().min(1, 'Item description is required').max(255),
+  hsnSac: z.string().trim().max(20).optional().nullable(),
+  quantity: z.coerce.number().int().min(1).default(1),
+  unitPrice: z.coerce.number().min(0).default(0),
+  gstRate: z.coerce.number().min(0).max(100).default(0),
+  taxInclusive: z.boolean().optional().default(true),
+});
+
+export const upsertTreatmentPackageSchema = z.object({
+  code: z.string().trim().min(2).max(50).optional(),
+  name: z.string().trim().min(2, 'Package name is required').max(150),
+  description: z.string().max(1000).optional().nullable(),
+  durationDays: z.coerce.number().int().min(1).default(1),
+  sacCode: z.string().trim().max(20).optional().default('999311'),
+  gstRate: z.coerce.number().min(0).max(100).default(0),
+  taxInclusive: z.boolean().optional().default(true),
+  totalPrice: z.coerce.number().min(0).optional(),
+  isActive: z.boolean().optional().default(true),
+  items: z.array(treatmentPackageItemSchema).optional().default([]),
+});
+
+export type TreatmentPackageItemInput = z.infer<typeof treatmentPackageItemSchema>;
+export type UpsertTreatmentPackageInput = z.infer<typeof upsertTreatmentPackageSchema>;
 
 
 

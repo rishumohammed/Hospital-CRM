@@ -53,16 +53,19 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-2">
-              <div class="flex items-center gap-1">
-                <span>📞 {{ customer.mobile }}</span>
+              <div class="flex items-center gap-1.5">
+                <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-slate-400" />
+                <span>{{ customer.phone || customer.mobile || '—' }}</span>
                 <a
-                  :href="`https://wa.me/${customer.mobile.replace(/\D/g, '')}`"
+                  v-if="customer.phone || customer.mobile"
+                  :href="`https://wa.me/${(customer.phone || customer.mobile || '').replace(/\D/g, '')}`"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-emerald-600 hover:text-emerald-700 ml-1 font-bold"
+                  class="text-emerald-600 hover:text-emerald-700 ml-1 font-semibold inline-flex items-center gap-1"
                   title="WhatsApp"
                 >
-                  💬 Chat
+                  <UIcon name="i-heroicons-chat-bubble-oval-left-ellipsis" class="w-3.5 h-3.5" />
+                  <span>Chat</span>
                 </a>
               </div>
               <div v-if="customer.email">
@@ -93,78 +96,30 @@
         </div>
       </div>
 
-      <!-- Active Consumption & Refill Countdown Section -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs overflow-hidden">
-        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>🔄 Active Products In Consumption</span>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-semibold">
-                {{ activeProducts.length }} active
-              </span>
-            </h2>
-            <p class="text-xs text-slate-500 mt-0.5">
-              Automated finish countdown based on delivery dates and product consumption durations
-            </p>
-          </div>
-        </div>
-
-        <div v-if="activeProducts.length === 0" class="p-6 text-center text-xs text-slate-400">
-          No active products currently in consumption cycle.
-        </div>
-
-        <div v-else class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div
-            v-for="(prod, idx) in activeProducts"
-            :key="idx"
-            class="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50 space-y-3"
-          >
-            <div class="flex items-center justify-between">
-              <div>
-                <div class="font-bold text-sm text-slate-900 dark:text-slate-100">{{ prod.productName }}</div>
-                <div class="text-xs text-slate-500">Pack size: {{ prod.packSize || 'Standard' }} • Refill cycle: {{ prod.refillDays }} days</div>
-              </div>
-              <span
-                :class="[
-                  'px-2.5 py-1 rounded-full text-xs font-bold border',
-                  prod.daysRemaining <= 5
-                    ? 'bg-rose-50 text-rose-700 border-rose-200 animate-pulse'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                ]"
-              >
-                {{ prod.daysRemaining <= 0 ? 'Due for Refill!' : `${prod.daysRemaining} days left` }}
-              </span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-              <div>
-                <span class="text-slate-400">Delivered on:</span>
-                <div class="font-semibold text-slate-800 dark:text-slate-200">{{ formatDateOnly(prod.deliveredAt) }}</div>
-              </div>
-              <div>
-                <span class="text-slate-400">Runs out on:</span>
-                <div class="font-semibold text-slate-800 dark:text-slate-200">{{ formatDateOnly(prod.estimatedFinishDate) }}</div>
-              </div>
-            </div>
-
-            <div class="pt-1">
-              <button
-                @click="openReorderModal"
-                class="w-full py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1 shadow-2xs"
-              >
-                <span>Call & Place Refill Order</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- Order History Section -->
       <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs overflow-hidden">
-        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-3">
           <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
             Order History ({{ customer.orders?.length || 0 }})
           </h2>
+          <NuxtLink
+            :to="{
+              path: '/orders/new',
+              query: {
+                customerId: customer.id,
+                name: customer.name || '',
+                phone: customer.phone || '',
+                address: customer.address || '',
+                city: customer.city || '',
+                state: customer.state || 'Kerala',
+                pincode: customer.pincode || '',
+              },
+            }"
+            class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <UIcon name="i-heroicons-plus" class="w-4 h-4" />
+            <span>Place Order</span>
+          </NuxtLink>
         </div>
 
         <div v-if="!customer.orders || customer.orders.length === 0" class="p-8 text-center text-xs text-slate-400">

@@ -69,6 +69,7 @@ export interface CreateOrderInput {
   items: Array<{
     productId: number;
     quantity: number;
+    unit?: string;
     unitPrice?: number;
   }>;
 }
@@ -186,6 +187,7 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
         product,
         unitPrice,
         quantity,
+        unit: item.unit?.trim() || product.unit || 'pcs',
         lineGross,
         gstRate: Number(product.gstRate || 0),
         taxInclusive: product.taxInclusive !== false,
@@ -226,6 +228,7 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
       return {
         productId: item.product.id,
         quantity: item.quantity,
+        unit: item.unit,
         unitPrice: item.unitPrice,
         totalPrice: gst.lineTotal,
         hsnCode: item.product.hsnCode || null,
@@ -236,7 +239,6 @@ export async function createOrder(input: CreateOrderInput, user: UserContext, ip
         sgstAmount: gst.sgstAmount,
         igstAmount: gst.igstAmount,
         totalTax: gst.totalTax,
-        refillDays: item.product.refillDays,
       };
     });
 
@@ -495,45 +497,7 @@ export async function deliverOrder(orderId: number, user: UserContext, ip?: stri
   const now = new Date();
 
   return await prisma.$transaction(async (tx) => {
-    // 1. Calculate Replenishment Date
-    // Find the longest refillDays among items (e.g. 30 days)
-    let maxRefillDays = 0;
-    const itemNames: string[] = [];
-
-    for (const item of order.items) {
-      itemNames.push(item.product.name);
-      const refillDays = item.refillDays || item.product.refillDays;
-      if (refillDays && refillDays > maxRefillDays) {
-        maxRefillDays = refillDays;
-      }
-    }
-
-    let nextRefillDate: Date | null = null;
-    let refillTaskId: number | undefined = undefined;
-
-    if (maxRefillDays > 0) {
-      // Estimated finish date = deliveredAt + maxRefillDays
-      nextRefillDate = new Date(now.getTime() + maxRefillDays * 24 * 60 * 60 * 1000);
-
-      // Reminder triggers 5 days before supply finishes
-      const reminderDays = Math.max(1, maxRefillDays - 5);
-      const taskDueAt = new Date(now.getTime() + reminderDays * 24 * 60 * 60 * 1000);
-
-      const task = await tx.task.create({
-        data: {
-          title: `Refill Reminder: ${order.customer.name} (${itemNames.join(', ')})`,
-          type: 'refill_reminder',
-          dueAt: taskDueAt,
-          leadId: order.leadId,
-          ownerId: order.createdById || user.id,
-          status: 'open',
-          priority: 'warm',
-        },
-      });
-      refillTaskId = task.id;
-    }
-
-    // 2. Update Order
+    // 1. Update Order
     const updatedOrder = await tx.order.update({
       where: { id: orderId },
       data: {
@@ -541,8 +505,6 @@ export async function deliverOrder(orderId: number, user: UserContext, ip?: stri
         deliveredAt: now,
         deliveredById: user.id,
         paymentStatus: order.paymentMethod === 'cod' ? 'paid' : order.paymentStatus,
-        nextRefillDate,
-        refillTaskId,
       },
       include: {
         items: { include: { product: true } },
@@ -551,19 +513,18 @@ export async function deliverOrder(orderId: number, user: UserContext, ip?: stri
       },
     });
 
-    // 3. Update Customer Stats
+    // 2. Update Customer Stats
     await tx.productCustomer.update({
       where: { id: order.customerId },
       data: {
         ordersCount: { increment: 1 },
         totalSpend: { increment: order.totalAmount },
         lastOrderAt: now,
-        nextRefillDueAt: nextRefillDate,
         segment: 'buyer',
       },
     });
 
-    // 4. Record Audit Log
+    // 3. Record Audit Log
     await recordAuditLog({
       userId: user.id,
       entity: 'order',
@@ -572,14 +533,12 @@ export async function deliverOrder(orderId: number, user: UserContext, ip?: stri
       after: {
         status: OrderStatuses.DELIVERED,
         deliveredAt: now,
-        nextRefillDate,
-        refillTaskId,
       },
       ip,
       userAgent,
     });
 
-    logger.info({ orderId, orderNumber: order.orderNumber, nextRefillDate }, 'Order delivered and refill reminder scheduled');
+    logger.info({ orderId, orderNumber: order.orderNumber }, 'Order delivered');
     return updatedOrder;
   });
 }
@@ -725,11 +684,7 @@ export interface ListOrdersQuery {
 export async function listOrders(user: UserContext, query: ListOrdersQuery) {
   const scopeCondition = scopeWhere(user, 'order', Permissions.ORDER_VIEW);
 
-  const where: any = { ...scopeCondition };
-
-  if (query.status && query.status !== 'all') {
-    where.status = query.status;
-  }
+  const baseWhere: any = { ...scopeCondition };
 
   if ((query as any).channel === 'counter') {
     const counterFilter = {
@@ -740,19 +695,32 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
         { customerNotes: { contains: 'OTC Counter Sale' } },
       ],
     };
-    where.AND = [...(where.AND || []), counterFilter];
+    baseWhere.AND = [...(baseWhere.AND || []), counterFilter];
   } else if ((query as any).channel === 'courier') {
     const courierFilter = {
-      NOT: {
-        OR: [
-          { shippingAddress: { startsWith: 'Campus Walk-in' } },
-          { shippingAddress: { startsWith: 'Hospital Pharmacy' } },
-          { customerNotes: { contains: 'Hospital Pharmacy' } },
-          { customerNotes: { contains: 'OTC Counter Sale' } },
-        ],
-      },
+      AND: [
+        { NOT: { shippingAddress: { startsWith: 'Campus Walk-in' } } },
+        { NOT: { shippingAddress: { startsWith: 'Hospital Pharmacy' } } },
+        {
+          OR: [
+            { customerNotes: null },
+            {
+              AND: [
+                { NOT: { customerNotes: { contains: 'Hospital Pharmacy' } } },
+                { NOT: { customerNotes: { contains: 'OTC Counter Sale' } } },
+              ],
+            },
+          ],
+        },
+      ],
     };
-    where.AND = [...(where.AND || []), courierFilter];
+    baseWhere.AND = [...(baseWhere.AND || []), courierFilter];
+  }
+
+  const where: any = { ...baseWhere };
+
+  if (query.status && query.status !== 'all') {
+    where.status = query.status;
   }
 
   if (query.courierPartnerId) {
@@ -799,7 +767,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
         items: {
           include: {
             product: {
-              select: { id: true, name: true, sku: true, refillDays: true, imageUrl: true },
+              select: { id: true, name: true, sku: true, imageUrl: true },
             },
           },
         },
@@ -813,7 +781,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
     prisma.order.groupBy({
       by: ['status'],
       _count: true,
-      where: scopeCondition,
+      where: baseWhere,
     }),
   ]);
 
@@ -841,6 +809,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
       totalPages: Math.ceil(total / limit),
     },
     statusCounts,
+    counters: statusCounts,
   };
 }
 

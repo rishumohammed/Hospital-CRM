@@ -14,7 +14,7 @@
         </div>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
           <span class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center text-sm font-semibold shadow-md shadow-purple-500/20">
-            📦
+            <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4" />
           </span>
           <span>Product &amp; Pharmacy Sales Ledger</span>
         </h1>

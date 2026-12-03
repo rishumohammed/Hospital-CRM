@@ -637,6 +637,7 @@ const fulfillmentNavItems = computed(() => {
 
   if (
     authStore.hasPermission('order.view') ||
+    authStore.hasPermission('order.create') ||
     authStore.hasPermission('order.fulfill') ||
     teams.includes('product_fulfillment')
   ) {
@@ -662,10 +663,10 @@ const productNavItems = computed(() => {
 const financeNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
 
-  if (authStore.hasPermission('invoice.view')) {
+  if (authStore.hasPermission('invoice.view') || authStore.hasPermission('invoice.create')) {
     items.push({ to: '/invoices', label: 'Invoices', icon: 'i-heroicons-document-text' });
   }
-  if (authStore.hasPermission('accounts.view')) {
+  if (authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
     items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
     items.push({ to: '/accounts', label: 'Accounts', icon: 'i-heroicons-banknotes' });
   }

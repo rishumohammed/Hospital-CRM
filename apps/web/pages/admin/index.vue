@@ -84,13 +84,27 @@
           + Add Therapy
         </button>
         <button
+          v-if="activeTab === 'treatment_packages' && canManageSettings"
+          @click="openCreatePackage"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add Package
+        </button>
+        <button
+          v-if="activeTab === 'lab_tests' && canManageSettings"
+          @click="openCreateLabTest"
+          class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
+        >
+          + Add Lab Test
+        </button>
+        <button
           v-if="activeTab === 'backups' && canManageBackups"
           @click="triggerBackup"
           :disabled="creatingBackup"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95 disabled:opacity-50"
         >
-          <span v-if="creatingBackup" class="inline-block animate-spin mr-1.5">⟳</span>
-          <span v-else class="mr-1.5">💾</span>
+          <UIcon v-if="creatingBackup" name="i-heroicons-arrow-path" class="w-4 h-4 animate-spin mr-1.5" />
+          <UIcon v-else name="i-heroicons-circle-stack" class="w-4 h-4 mr-1.5" />
           {{ creatingBackup ? 'Creating Snapshot...' : 'Create Backup Now' }}
         </button>
       </div>
@@ -153,7 +167,7 @@
                 @click="userRoleFilter = 'therapists'"
                 :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1', userRoleFilter === 'therapists' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
               >
-                <span>🌿 Therapists</span>
+                <span>Therapists</span>
                 <span class="text-[10px] opacity-80">({{ therapistUsers.length }})</span>
               </button>
               <button
@@ -577,7 +591,7 @@
               >
                 <td class="py-3.5 px-4">
                   <div class="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <span>👨‍⚕️</span>
+                    <UIcon name="i-heroicons-user" class="w-4 h-4 text-slate-400" />
                     <span>{{ doc.name }}</span>
                   </div>
                   <div class="text-xs text-slate-500 mt-0.5">
@@ -594,11 +608,13 @@
                   </span>
                 </td>
                 <td class="py-3.5 px-4">
-                  <div class="text-xs font-medium text-slate-800 dark:text-slate-200">
-                    🕒 {{ doc.opdTiming || '09:00 AM - 01:00 PM' }}
+                  <div class="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-clock" class="w-3.5 h-3.5 text-slate-400" />
+                    <span>{{ doc.opdTiming || '09:00 AM - 01:00 PM' }}</span>
                   </div>
-                  <div v-if="doc.roomNo" class="text-[11px] text-slate-500 mt-0.5">
-                    📍 {{ doc.roomNo }}
+                  <div v-if="doc.roomNo" class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-map-pin" class="w-3.5 h-3.5 text-slate-400" />
+                    <span>{{ doc.roomNo }}</span>
                   </div>
                 </td>
                 <td class="py-3.5 px-4">
@@ -680,8 +696,8 @@
               <tr v-for="b in filteredBranches" :key="b.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/40 transition-colors">
                 <td class="py-3.5 px-4">
                   <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs border border-teal-200 dark:border-teal-800">
-                      🏥
+                    <span class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center">
+                      <UIcon name="i-heroicons-building-office-2" class="w-4 h-4" />
                     </span>
                     <div>
                       <div class="font-semibold text-slate-900 dark:text-slate-100">{{ b.name }}</div>
@@ -811,7 +827,7 @@
         <!-- Empty State -->
         <div v-else-if="filteredPicklistItems.length === 0" class="p-12 text-center text-slate-400">
           <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-slate-100 dark:bg-slate-700/60 flex items-center justify-center text-slate-400">
-            📋
+            <UIcon name="i-heroicons-list-bullet" class="w-5 h-5" />
           </div>
           <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">No picklist options found</p>
           <p class="text-xs text-slate-400 mt-1">Try adjusting search criteria or add a new option above</p>
@@ -1150,13 +1166,223 @@
       </div>
     </div>
 
+    <!-- TAB: TREATMENT PACKAGES -->
+    <div v-if="activeTab === 'treatment_packages' && canManageSettings" class="space-y-4">
+      <div v-if="showPackageForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingPackageId ? 'Edit Treatment Package' : 'New Treatment Package' }}</h3>
+          <button @click="showPackageForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Package Name *</label>
+            <input v-model="packageForm.name" type="text" placeholder="e.g. 7-Day Panchakarma Detox" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Duration (Days)</label>
+            <input v-model.number="packageForm.durationDays" type="number" min="1" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SAC Code</label>
+            <input v-model="packageForm.sacCode" type="text" placeholder="999311" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <select v-model.number="packageForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="0">0% (Exempt)</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Description</label>
+            <input v-model="packageForm.description" type="text" placeholder="Optional package summary..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Package Price (₹)</label>
+            <input
+              v-model.number="packageForm.totalPrice"
+              type="number"
+              step="0.01"
+              min="0"
+              :disabled="packageForm.items.length > 0"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono disabled:opacity-60"
+            />
+          </div>
+        </div>
+
+        <!-- Included Line Items (optional) -->
+        <div class="space-y-2 border-t border-slate-100 dark:border-slate-700 pt-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Included Line Items (Optional — auto-fills invoice rows)</span>
+            <button type="button" @click="addPackageItem" class="text-xs font-semibold text-teal-600 hover:underline">+ Add Item</button>
+          </div>
+          <div v-for="(it, idx) in packageForm.items" :key="idx" class="grid grid-cols-12 gap-2 items-center">
+            <input v-model="it.description" placeholder="Item / therapy description *" class="col-span-5 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <input v-model="it.hsnSac" placeholder="SAC" class="col-span-2 px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+            <input v-model.number="it.quantity" type="number" min="1" placeholder="Qty" class="col-span-1 px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-center" />
+            <input v-model.number="it.unitPrice" type="number" min="0" step="0.01" placeholder="Price" class="col-span-2 px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-right font-mono" />
+            <select v-model.number="it.gstRate" class="col-span-1 px-1 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="0">0%</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+            </select>
+            <button type="button" @click="packageForm.items.splice(idx, 1)" class="col-span-1 text-rose-500 text-xs font-bold">×</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input v-model="packageForm.isActive" type="checkbox" class="rounded text-teal-600" />
+            Active
+          </label>
+          <div class="flex gap-2">
+            <button @click="showPackageForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">Cancel</button>
+            <button @click="saveTreatmentPackage" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Save Package</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Package</th>
+              <th class="px-4 py-3">Duration</th>
+              <th class="px-4 py-3">Items</th>
+              <th class="px-4 py-3 text-right">Price</th>
+              <th class="px-4 py-3 text-right">GST</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
+            <tr v-if="treatmentPackages.length === 0">
+              <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">No treatment packages configured yet. Click + Add Package to create one.</td>
+            </tr>
+            <tr v-for="pkg in treatmentPackages" :key="pkg.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900 dark:text-white">{{ pkg.name }}</div>
+                <div v-if="pkg.description" class="text-xs text-slate-500">{{ pkg.description }}</div>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-500">{{ pkg.durationDays }} {{ pkg.durationDays === 1 ? 'day' : 'days' }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">{{ pkg.items?.length || 0 }} items</td>
+              <td class="px-4 py-3 text-right font-semibold font-mono text-slate-900 dark:text-white">₹{{ Number(pkg.totalPrice || 0).toFixed(2) }}</td>
+              <td class="px-4 py-3 text-right text-xs text-slate-500">{{ Number(pkg.gstRate || 0) }}%</td>
+              <td class="px-4 py-3">
+                <span :class="pkg.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ pkg.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right space-x-3">
+                <button @click="openEditPackage(pkg)" class="text-xs font-semibold text-teal-600 hover:underline">Edit</button>
+                <button @click="deleteTreatmentPackage(pkg.id)" class="text-xs font-semibold text-rose-500 hover:underline">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB: LAB TESTS CATALOG -->
+    <div v-if="activeTab === 'lab_tests' && canManageSettings" class="space-y-4">
+      <div v-if="showLabTestForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingLabTestId ? 'Edit Lab Test' : 'New Lab Test / Scan' }}</h3>
+          <button @click="showLabTestForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Test / Scan Name *</label>
+            <input v-model="labTestForm.name" type="text" placeholder="e.g. Complete Blood Count (CBC)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Category</label>
+            <select v-model="labTestForm.category" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="blood_test">Blood Test</option>
+              <option value="scan">Scan / MRI / CT</option>
+              <option value="x_ray">X-Ray</option>
+              <option value="urine">Urine Analysis</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Fee (₹)</label>
+            <input v-model.number="labTestForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <select v-model.number="labTestForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="0">0% (Exempt)</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input v-model="labTestForm.isActive" type="checkbox" class="rounded text-teal-600" />
+            Active
+          </label>
+          <div class="flex gap-2">
+            <button @click="showLabTestForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">Cancel</button>
+            <button @click="saveLabTest" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Save Lab Test</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Test / Scan Name</th>
+              <th class="px-4 py-3">Category</th>
+              <th class="px-4 py-3 text-right">Fee</th>
+              <th class="px-4 py-3 text-right">GST</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
+            <tr v-if="labTestsCatalog.length === 0">
+              <td colspan="6" class="px-4 py-8 text-center text-xs text-slate-400">No lab tests configured yet.</td>
+            </tr>
+            <tr v-for="lt in labTestsCatalog" :key="lt.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
+              <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ lt.name }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500 capitalize">{{ String(lt.category || '').replace('_', ' ') }}</td>
+              <td class="px-4 py-3 text-right font-semibold font-mono text-slate-900 dark:text-white">₹{{ Number(lt.price || 0).toFixed(2) }}</td>
+              <td class="px-4 py-3 text-right text-xs text-slate-500">{{ Number(lt.gstRate || 0) }}%</td>
+              <td class="px-4 py-3">
+                <span :class="lt.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ lt.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right space-x-3">
+                <button @click="openEditLabTest(lt)" class="text-xs font-semibold text-teal-600 hover:underline">Edit</button>
+                <button @click="deleteLabTest(lt.id)" class="text-xs font-semibold text-rose-500 hover:underline">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- TAB 3: SYSTEM SETTINGS -->
     <div v-if="activeTab === 'settings' && canManageSettings" class="space-y-6">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Calling Hours Card -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-            <span class="text-xl">🕒</span>
+            <UIcon name="i-heroicons-clock" class="w-5 h-5 text-slate-500" />
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Calling Hours</h2>
               <p class="text-xs text-slate-500">Permitted calling window for patient communications</p>
@@ -1187,7 +1413,7 @@
         <!-- First-Response SLA Card -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-            <span class="text-xl">⚡</span>
+            <UIcon name="i-heroicons-bolt" class="w-5 h-5 text-slate-500" />
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">First-Response SLA</h2>
               <p class="text-xs text-slate-500">Response target time within business hours</p>
@@ -1220,7 +1446,7 @@
         <!-- Contact Rules Soft Limits Card -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-            <span class="text-xl">📞</span>
+            <UIcon name="i-heroicons-phone" class="w-5 h-5 text-slate-500" />
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Contact Rules (Soft Limits)</h2>
               <p class="text-xs text-slate-500">Call frequency guards and warning triggers</p>
@@ -1253,7 +1479,7 @@
         <!-- Quiet Hours & Retention Card -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
-            <span class="text-xl">🛡️</span>
+            <UIcon name="i-heroicons-shield-check" class="w-5 h-5 text-slate-500" />
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Quiet Hours & Data Retention</h2>
               <p class="text-xs text-slate-500">Patient privacy and automated retention limits</p>
@@ -1417,7 +1643,7 @@
         <!-- Empty state -->
         <div v-else-if="filteredAuditLogs.length === 0" class="p-12 text-center text-slate-400">
           <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-slate-100 dark:bg-slate-700/60 flex items-center justify-center text-slate-400">
-            🛡️
+            <UIcon name="i-heroicons-document-text" class="w-6 h-6" />
           </div>
           <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">No audit records found</p>
           <p class="text-xs text-slate-400 mt-1">Try resetting or broadening your filter criteria</p>
@@ -1537,7 +1763,7 @@
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
           <div class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <span>Operational Data</span>
-            <span class="text-base">🏥</span>
+            <UIcon name="i-heroicons-building-office-2" class="w-4 h-4 text-slate-400" />
           </div>
           <div class="text-2xl font-bold text-slate-900 dark:text-slate-100">
             {{ backupStats ? (backupStats.patientsCount + backupStats.casesCount + backupStats.leadsCount + backupStats.interactionsCount + backupStats.productsCount) : '...' }}
@@ -1551,7 +1777,7 @@
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
           <div class="flex items-center justify-between text-xs font-semibold text-teal-600 dark:text-teal-400 uppercase tracking-wider">
             <span>Database Size</span>
-            <span class="text-base">💽</span>
+            <UIcon name="i-heroicons-circle-stack" class="w-4 h-4 text-teal-600 dark:text-teal-400" />
           </div>
           <div class="text-2xl font-bold text-teal-700 dark:text-teal-300">
             {{ backupStats?.estimatedSizeFormatted || '...' }}
@@ -1565,7 +1791,7 @@
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
           <div class="flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
             <span>Last Snapshot</span>
-            <span class="text-base">🕒</span>
+            <UIcon name="i-heroicons-clock" class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
             {{ backupStats?.lastBackupAt ? new Date(backupStats.lastBackupAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }) : 'No backups yet' }}
@@ -1579,7 +1805,7 @@
         <div class="p-4 rounded-2xl bg-gradient-to-br from-teal-500/10 to-emerald-500/10 border border-teal-200 dark:border-teal-800/60 shadow-2xs space-y-1">
           <div class="flex items-center justify-between text-xs font-semibold text-teal-800 dark:text-teal-300 uppercase tracking-wider">
             <span>Auto Protection</span>
-            <span class="text-base">🛡️</span>
+            <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-teal-700 dark:text-teal-300" />
           </div>
           <div class="text-base font-bold text-teal-900 dark:text-teal-100">
             Daily @ 02:00 AM IST
@@ -1634,8 +1860,8 @@
               class="px-3.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
               title="Upload a downloaded backup file (.sql.gz) from your computer"
             >
-              <span v-if="isUploadingBackup" class="animate-spin">⟳</span>
-              <span v-else>📤</span>
+              <UIcon v-if="isUploadingBackup" name="i-heroicons-arrow-path" class="w-4 h-4 animate-spin" />
+              <UIcon v-else name="i-heroicons-arrow-up-tray" class="w-4 h-4" />
               <span>{{ isUploadingBackup ? 'Uploading File...' : 'Upload Backup' }}</span>
             </button>
 
@@ -1660,8 +1886,8 @@
 
         <!-- Empty state -->
         <div v-else-if="backupsList.length === 0" class="p-12 text-center text-slate-400 space-y-3">
-          <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-2xl">
-            💾
+          <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+            <UIcon name="i-heroicons-circle-stack" class="w-7 h-7" />
           </div>
           <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-200">No backup archives found</h3>
           <p class="text-xs text-slate-400 max-w-sm mx-auto">
@@ -1708,7 +1934,7 @@
               >
                 <td class="py-3.5 px-4 font-mono font-medium text-slate-900 dark:text-slate-100">
                   <div class="flex items-center gap-2">
-                    <span class="text-base">📦</span>
+                    <UIcon name="i-heroicons-archive-box" class="w-4 h-4 text-slate-400" />
                     <span>{{ b.filename }}</span>
                   </div>
                 </td>
@@ -1717,25 +1943,25 @@
                     v-if="b.type === 'automated'"
                     class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                   >
-                    🤖 Automated (02:00)
+                    Automated (02:00)
                   </span>
                   <span
                     v-else-if="b.type === 'rollback'"
                     class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
                   >
-                    🛡️ Pre-Restore Rollback
+                    Pre-Restore Rollback
                   </span>
                   <span
                     v-else-if="b.type === 'uploaded'"
                     class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
                   >
-                    📤 Uploaded Backup
+                    Uploaded Backup
                   </span>
                   <span
                     v-else
                     class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60"
                   >
-                    👤 Manual Snapshot
+                    Manual Snapshot
                   </span>
                 </td>
                 <td class="py-3.5 px-4 font-semibold text-slate-700 dark:text-slate-300">
@@ -1756,7 +1982,7 @@
                       class="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1 transition-colors"
                       title="Download backup file to local computer"
                     >
-                      <span>⬇️</span>
+                      <UIcon name="i-heroicons-arrow-down-tray" class="w-4 h-4" />
                       <span>Download</span>
                     </button>
 
@@ -1767,7 +1993,7 @@
                       class="min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50/50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-semibold text-xs flex items-center gap-1 transition-colors"
                       title="Safely restore database from this backup"
                     >
-                      <span>🔄</span>
+                      <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
                       <span>Restore</span>
                     </button>
 
@@ -1778,7 +2004,7 @@
                       class="min-h-[36px] px-2.5 py-1.5 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/40 text-slate-400 hover:text-rose-600 transition-colors"
                       title="Permanently delete this backup archive"
                     >
-                      🗑️
+                      <UIcon name="i-heroicons-trash" class="w-4 h-4" />
                     </button>
                   </div>
                 </td>
@@ -2236,7 +2462,10 @@
                 ]"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-semibold text-slate-900 dark:text-slate-100">🛏️ {{ b.bedLabel }}</span>
+                  <span class="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-home-modern" class="w-4 h-4 text-slate-400" />
+                    <span>{{ b.bedLabel }}</span>
+                  </span>
                   <span
                     :class="[
                       'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
@@ -3501,8 +3730,8 @@
     <div class="relative w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
       <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-teal-50/60 dark:bg-teal-950/20">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center text-lg font-semibold">
-            👨‍⚕️
+          <div class="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+            <UIcon name="i-heroicons-user-plus" class="w-5 h-5" />
           </div>
           <div>
             <h3 class="font-semibold text-slate-900 dark:text-slate-100">
@@ -3699,7 +3928,7 @@
     <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-rose-200 dark:border-rose-900/60 space-y-4 animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
         <div class="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-          <span class="text-xl">⚠️</span>
+          <UIcon name="i-heroicons-exclamation-triangle" class="w-5 h-5" />
           <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">
             Restore Database Snapshot
           </h3>
@@ -3933,7 +4162,7 @@ const canManagePipelines = computed(() => {
   return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('pipeline.manage') || authStore.hasPermission('settings.manage');
 });
 
-const validTabs = ['users', 'roles', 'pipelines', 'rooms', 'therapists', 'doctors', 'branches', 'picklists', 'therapy_catalog', 'couriers', 'expense_headers', 'settings', 'audit', 'backups'] as const;
+const validTabs = ['users', 'roles', 'pipelines', 'rooms', 'therapists', 'doctors', 'branches', 'picklists', 'therapy_catalog', 'treatment_packages', 'lab_tests', 'couriers', 'expense_headers', 'settings', 'audit', 'backups'] as const;
 type TabType = typeof validTabs[number];
 
 const tabList = computed(() => {
@@ -3947,6 +4176,8 @@ const tabList = computed(() => {
   if (canManagePipelines.value) list.push({ id: 'pipelines', label: 'Pipelines', description: 'Customize clinical pathways, stage labels, ordering, and role access.', icon: 'i-heroicons-view-columns', group: 'Hospital & Clinical' });
   if (canManagePicklists.value) list.push({ id: 'picklists', label: 'Master Picklists', description: 'Manage departments, lead sources, decline reasons, and closure codes.', icon: 'i-heroicons-list-bullet', group: 'Hospital & Clinical' });
   if (canManageSettings.value) list.push({ id: 'therapy_catalog', label: 'Therapy Catalog', description: 'Manage therapy services, durations, fees, and GST rates.', icon: 'i-heroicons-sparkles', group: 'Hospital & Clinical' });
+  if (canManageSettings.value) list.push({ id: 'treatment_packages', label: 'Treatment Packages', description: 'Configure reusable treatment & IPD/OPD billing packages.', icon: 'i-heroicons-rectangle-stack', group: 'Hospital & Clinical' });
+  if (canManageSettings.value) list.push({ id: 'lab_tests', label: 'Lab Tests Catalog', description: 'Manage diagnostic lab tests, scans, categories, and default fees.', icon: 'i-heroicons-beaker', group: 'Hospital & Clinical' });
   if (canManageSettings.value) list.push({ id: 'couriers', label: 'Courier Partners', description: 'Configure shipping & courier partners for product fulfillment.', icon: 'i-heroicons-truck', group: 'Operations & System' });
   if (canManageSettings.value) list.push({ id: 'expense_headers', label: 'Expense Headers', description: 'Manage expense categories & headers used in Finance.', icon: 'i-heroicons-receipt-percent', group: 'Operations & System' });
   if (canManageSettings.value) list.push({ id: 'settings', label: 'System Settings', description: 'Configure SLA thresholds, GST defaults, and hospital preferences.', icon: 'i-heroicons-cog-6-tooth', group: 'Operations & System' });
@@ -4001,6 +4232,10 @@ function switchTab(tabId: TabType) {
     fetchExpenseHeaders();
   } else if (tabId === 'therapy_catalog') {
     fetchTherapyCatalog();
+  } else if (tabId === 'treatment_packages') {
+    fetchTreatmentPackages();
+  } else if (tabId === 'lab_tests') {
+    fetchLabTestsCatalog();
   }
 }
 
@@ -5894,6 +6129,10 @@ onMounted(() => {
     fetchExpenseHeaders();
   } else if (activeTab.value === 'therapy_catalog') {
     fetchTherapyCatalog();
+  } else if (activeTab.value === 'treatment_packages') {
+    fetchTreatmentPackages();
+  } else if (activeTab.value === 'lab_tests') {
+    fetchLabTestsCatalog();
   }
 });
 
@@ -6342,6 +6581,224 @@ async function saveTherapyCatalog() {
     await fetchTherapyCatalog();
   } catch (err: any) {
     alert(err?.data?.error?.message || 'Failed to save therapy');
+  }
+}
+
+// ==================== TREATMENT PACKAGES MANAGEMENT ====================
+const treatmentPackages = ref<any[]>([]);
+const showPackageForm = ref(false);
+const editingPackageId = ref<number | null>(null);
+const packageForm = ref({
+  name: '',
+  description: '',
+  durationDays: 7,
+  sacCode: '999311',
+  gstRate: 0,
+  totalPrice: 0,
+  isActive: true,
+  items: [] as Array<{ description: string; hsnSac: string; quantity: number; unitPrice: number; gstRate: number }>,
+});
+
+async function fetchTreatmentPackages() {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/treatment-packages?includeInactive=true`, {
+      headers,
+      credentials: 'include',
+    });
+    treatmentPackages.value = res?.data || [];
+  } catch (err) {
+    console.error('Failed to load treatment packages:', err);
+  }
+}
+
+function openCreatePackage() {
+  editingPackageId.value = null;
+  packageForm.value = {
+    name: '',
+    description: '',
+    durationDays: 7,
+    sacCode: '999311',
+    gstRate: 0,
+    totalPrice: 0,
+    isActive: true,
+    items: [],
+  };
+  showPackageForm.value = true;
+}
+
+function openEditPackage(pkg: any) {
+  editingPackageId.value = pkg.id;
+  packageForm.value = {
+    name: pkg.name || '',
+    description: pkg.description || '',
+    durationDays: pkg.durationDays ?? 1,
+    sacCode: pkg.sacCode || '999311',
+    gstRate: Number(pkg.gstRate || 0),
+    totalPrice: Number(pkg.totalPrice || 0),
+    isActive: Boolean(pkg.isActive),
+    items: (pkg.items || []).map((it: any) => ({
+      description: it.description || '',
+      hsnSac: it.hsnSac || '999311',
+      quantity: Number(it.quantity || 1),
+      unitPrice: Number(it.unitPrice || 0),
+      gstRate: Number(it.gstRate || 0),
+    })),
+  };
+  showPackageForm.value = true;
+}
+
+function addPackageItem() {
+  packageForm.value.items.push({
+    description: '',
+    hsnSac: packageForm.value.sacCode || '999311',
+    quantity: 1,
+    unitPrice: 0,
+    gstRate: packageForm.value.gstRate || 0,
+  });
+}
+
+async function saveTreatmentPackage() {
+  if (!packageForm.value.name.trim()) {
+    alert('Package name is required');
+    return;
+  }
+  const validItems = packageForm.value.items.filter((i) => i.description.trim());
+  const payload = {
+    ...packageForm.value,
+    items: validItems,
+    totalPrice:
+      validItems.length > 0
+        ? validItems.reduce((sum, i) => sum + (Number(i.quantity) || 1) * (Number(i.unitPrice) || 0), 0)
+        : Number(packageForm.value.totalPrice || 0),
+  };
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const url = editingPackageId.value
+      ? `${apiBase}/treatment-packages/${editingPackageId.value}`
+      : `${apiBase}/treatment-packages`;
+    const method = editingPackageId.value ? 'PATCH' : 'POST';
+    await $fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: payload,
+    });
+    showPackageForm.value = false;
+    await fetchTreatmentPackages();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to save treatment package');
+  }
+}
+
+async function deleteTreatmentPackage(id: number) {
+  if (!confirm('Delete this treatment package?')) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/treatment-packages/${id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchTreatmentPackages();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to delete treatment package');
+  }
+}
+
+// ==================== LAB TESTS CATALOG MANAGEMENT ====================
+const labTestsCatalog = ref<any[]>([]);
+const showLabTestForm = ref(false);
+const editingLabTestId = ref<number | null>(null);
+const labTestForm = ref({
+  name: '',
+  category: 'blood_test',
+  sacCode: '999312',
+  gstRate: 0,
+  price: 0,
+  isActive: true,
+});
+
+async function fetchLabTestsCatalog() {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/lab-tests?includeInactive=true`, {
+      headers,
+      credentials: 'include',
+    });
+    labTestsCatalog.value = res?.data || [];
+  } catch (err) {
+    console.error('Failed to load lab tests catalog:', err);
+  }
+}
+
+function openCreateLabTest() {
+  editingLabTestId.value = null;
+  labTestForm.value = { name: '', category: 'blood_test', sacCode: '999312', gstRate: 0, price: 0, isActive: true };
+  showLabTestForm.value = true;
+}
+
+function openEditLabTest(lt: any) {
+  editingLabTestId.value = lt.id;
+  labTestForm.value = {
+    name: lt.name || '',
+    category: lt.category || 'blood_test',
+    sacCode: lt.sacCode || '999312',
+    gstRate: Number(lt.gstRate || 0),
+    price: Number(lt.price || 0),
+    isActive: Boolean(lt.isActive),
+  };
+  showLabTestForm.value = true;
+}
+
+async function saveLabTest() {
+  if (!labTestForm.value.name.trim()) {
+    alert('Test name is required');
+    return;
+  }
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const url = editingLabTestId.value
+      ? `${apiBase}/lab-tests/${editingLabTestId.value}`
+      : `${apiBase}/lab-tests`;
+    const method = editingLabTestId.value ? 'PATCH' : 'POST';
+    await $fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: labTestForm.value,
+    });
+    showLabTestForm.value = false;
+    await fetchLabTestsCatalog();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to save lab test');
+  }
+}
+
+async function deleteLabTest(id: number) {
+  if (!confirm('Delete this lab test from catalog?')) return;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/lab-tests/${id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    await fetchLabTestsCatalog();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to delete lab test');
   }
 }
 </script>

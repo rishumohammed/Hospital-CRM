@@ -3,12 +3,6 @@
     <!-- Top Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2 mb-1">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
-            Pharmacy &amp; Dispensary
-          </span>
-          <span class="text-xs text-slate-400">• Hospital Dispensary &amp; Medication Fulfillment</span>
-        </div>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
           <span>{{ t('nav.pharmacy') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold font-mono">
@@ -69,7 +63,7 @@
       >
         <div class="text-[11px] font-semibold text-blue-600 uppercase tracking-wider flex items-center justify-between">
           <span>Packed / Ready</span>
-          <span>📦</span>
+          <UIcon name="i-heroicons-archive-box" class="w-4 h-4" />
         </div>
         <div class="text-2xl font-bold font-mono mt-1 text-slate-900 dark:text-white">
           {{ counts.packed || 0 }}
@@ -88,7 +82,7 @@
       >
         <div class="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider flex items-center justify-between">
           <span>Dispensed</span>
-          <span>✅</span>
+          <UIcon name="i-heroicons-check-circle" class="w-4 h-4" />
         </div>
         <div class="text-2xl font-bold font-mono mt-1 text-slate-900 dark:text-white">
           {{ counts.delivered || 0 }}
@@ -107,7 +101,7 @@
       >
         <div class="text-[11px] font-semibold text-teal-600 uppercase tracking-wider flex items-center justify-between">
           <span>Total Recorded</span>
-          <span>📋</span>
+          <UIcon name="i-heroicons-clipboard-document-list" class="w-4 h-4" />
         </div>
         <div class="text-2xl font-bold font-mono mt-1 text-slate-900 dark:text-white">
           {{ totalOrders }}
@@ -178,8 +172,9 @@
               </td>
             </tr>
             <tr v-else-if="orders.length === 0">
-              <td colspan="7" class="py-12 text-center text-slate-400">
-                No pharmacy dispensation orders found.
+              <td colspan="7" class="py-12 text-center text-slate-400 space-y-2">
+                <UIcon name="i-heroicons-building-storefront" class="w-10 h-10 text-slate-300 mx-auto" />
+                <div>No pharmacy dispensation orders found.</div>
               </td>
             </tr>
             <tr

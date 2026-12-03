@@ -35,6 +35,7 @@ import {
   getLeadProducts,
   addLeadProductInterest,
   updateLeadProductInterest,
+  deleteLeadProductInterest,
   waitlistLeadProduct,
   referLeadToTreatment,
   confirmLeadSale,
@@ -908,6 +909,29 @@ export const leadRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           req.headers['user-agent']
         );
         return reply.send(updated);
+      }
+    );
+
+    // 3b. Remove Product Line from Lead
+    authGroup.delete(
+      '/lead-products/:id',
+      { preHandler: [requirePermission(Permissions.PRODUCT_LEAD_EDIT, 'lead')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const lineId = parseInt(id, 10);
+        if (isNaN(lineId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Line ID must be an integer' },
+          });
+        }
+
+        const result = await deleteLeadProductInterest(
+          lineId,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
       }
     );
 

@@ -3,12 +3,6 @@
     <!-- Top Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2 mb-1">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
-            Online Product Leads
-          </span>
-          <span class="text-xs text-slate-400">• Lead Orders &amp; Fulfillment</span>
-        </div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
           <span>{{ t('nav.orders') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold font-mono">
@@ -19,22 +13,6 @@
 
       <!-- Actions Toolbar -->
       <div class="flex items-center flex-wrap gap-2.5">
-        <NuxtLink
-          to="/pharmacy"
-          class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
-        >
-          <UIcon name="i-heroicons-building-storefront" class="w-4 h-4 text-emerald-600" />
-          <span>{{ t('nav.pharmacy') }}</span>
-        </NuxtLink>
-
-        <NuxtLink
-          to="/customers"
-          class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
-        >
-          <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600" />
-          <span>Customers</span>
-        </NuxtLink>
-
         <NuxtLink
           to="/orders/new"
           class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95"
@@ -69,8 +47,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-          <span>📦 Received</span>
+        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-shopping-bag" class="w-3.5 h-3.5" />
+          <span>Received</span>
         </div>
         <div class="text-xl font-bold text-amber-700 dark:text-amber-300 mt-1">{{ counters.order_received || 0 }}</div>
       </div>
@@ -84,8 +63,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
-          <span>🏷️ Packed</span>
+        <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-archive-box" class="w-3.5 h-3.5" />
+          <span>Packed</span>
         </div>
         <div class="text-xl font-bold text-blue-700 dark:text-blue-300 mt-1">{{ counters.packed || 0 }}</div>
       </div>
@@ -99,8 +79,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1">
-          <span>🚚 Dispatched</span>
+        <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-truck" class="w-3.5 h-3.5" />
+          <span>Dispatched</span>
         </div>
         <div class="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">{{ counters.dispatched || 0 }}</div>
       </div>
@@ -114,8 +95,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-          <span>✅ Delivered</span>
+        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
+          <span>Delivered</span>
         </div>
         <div class="text-xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{{ counters.delivered || 0 }}</div>
       </div>
@@ -129,8 +111,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1">
-          <span>⚠️ Out of Stock</span>
+        <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-exclamation-triangle" class="w-3.5 h-3.5" />
+          <span>Out of Stock</span>
         </div>
         <div class="text-xl font-bold text-rose-700 dark:text-rose-300 mt-1">{{ counters.out_of_stock || 0 }}</div>
       </div>
@@ -138,7 +121,7 @@
 
     <!-- Filters & Search Toolbar -->
     <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-3">
-      <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <!-- Search Input -->
         <div class="relative sm:col-span-2">
           <input
@@ -162,6 +145,28 @@
             <option value="cod">Cash on Delivery (COD)</option>
             <option value="prepaid">Online / UPI Prepaid</option>
           </select>
+        </div>
+
+        <!-- Date From -->
+        <div>
+          <input
+            v-model="filterDateFrom"
+            type="date"
+            title="From Date"
+            @change="applyFilters"
+            class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+
+        <!-- Date To -->
+        <div>
+          <input
+            v-model="filterDateTo"
+            type="date"
+            title="To Date"
+            @change="applyFilters"
+            class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
         </div>
 
         <!-- Clear / Refresh button -->
@@ -194,7 +199,9 @@
 
       <!-- Empty State -->
       <div v-else-if="orders.length === 0" class="py-16 text-center space-y-3">
-        <div class="text-4xl">📦</div>
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-shopping-bag" class="w-8 h-8" />
+        </div>
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">No orders found</h3>
         <p class="text-xs text-slate-400 max-w-sm mx-auto">
           No product orders match the current status or search filter.
@@ -214,7 +221,6 @@
             <tr class="bg-slate-50/80 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-semibold border-b border-slate-100 dark:border-slate-700">
               <th class="py-3 px-4">Order # & Date</th>
               <th class="py-3 px-4">Customer & Delivery</th>
-              <th class="py-3 px-4">Items & Refill Interval</th>
               <th class="py-3 px-4">Amount & Payment</th>
               <th class="py-3 px-4">Fulfillment Status</th>
               <th class="py-3 px-4">Tracking / Restock Note</th>
@@ -249,23 +255,6 @@
                 </div>
                 <div class="text-[11px] text-slate-400 mt-1 max-w-[200px] truncate" :title="order.shippingAddress">
                   📍 {{ order.shippingAddress }}{{ order.city ? `, ${order.city}` : '' }}
-                </div>
-              </td>
-
-              <!-- Items Summary -->
-              <td class="py-3.5 px-4 align-top">
-                <div class="space-y-1">
-                  <div
-                    v-for="item in order.items"
-                    :key="item.id"
-                    class="text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2"
-                  >
-                    <span class="truncate max-w-[160px] font-medium">{{ item.product.name }}</span>
-                    <span class="text-[11px] font-mono text-slate-500 shrink-0">x{{ item.quantity }}</span>
-                  </div>
-                </div>
-                <div v-if="order.nextRefillDate" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                  🔄 Refill due: {{ formatDateOnly(order.nextRefillDate) }}
                 </div>
               </td>
 
@@ -309,6 +298,17 @@
                   <span class="w-1.5 h-1.5 rounded-full" :class="getStatusDotClass(order.status)" />
                   <span>{{ formatStatusLabel(order.status) }}</span>
                 </span>
+                <div v-if="getDispatchCounter(order)" class="mt-1.5">
+                  <span
+                    :title="getDispatchCounter(order)!.tooltip"
+                    :class="[
+                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium',
+                      getDispatchCounter(order)!.badgeClass
+                    ]"
+                  >
+                    <span>{{ getDispatchCounter(order)!.label }}</span>
+                  </span>
+                </div>
                 <div v-if="order.packedAt && order.status === 'packed'" class="text-[10px] text-slate-400 mt-1">
                   Packed {{ formatTimeAgo(order.packedAt) }}
                 </div>
@@ -479,7 +479,7 @@
         <div class="bg-slate-50 dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1">
           <div class="font-semibold text-slate-700 dark:text-slate-200">Items inside package:</div>
           <div v-for="item in activeOrder?.items" :key="item.id" class="text-slate-600 dark:text-slate-400">
-            • {{ item.product.name }} (Quantity: {{ item.quantity }})
+            • {{ item.product.name }} (Quantity: {{ item.quantity }} {{ item.unit || item.product?.unit || 'pcs' }})
           </div>
         </div>
 
@@ -594,7 +594,7 @@
       </div>
     </div>
 
-    <!-- MODAL 3: MARK DELIVERED & AUTO-REFILL ENGINE -->
+    <!-- MODAL 3: MARK DELIVERED -->
     <div v-if="showDeliverModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
       <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
@@ -607,16 +607,6 @@
 
         <div class="text-xs text-slate-600 dark:text-slate-300">
           Confirm that the shipment has been safely delivered to <strong>{{ activeOrder?.recipientName }}</strong>.
-        </div>
-
-        <!-- Refill Engine Alert Banner -->
-        <div class="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
-          <div class="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-            <span>🔄 Automated Refill Follow-up</span>
-          </div>
-          <p class="text-slate-600 dark:text-slate-300 text-[11px]">
-            The system will calculate the expected consumption finish date and automatically schedule a telecaller replenishment reminder 5 days before the product runs out.
-          </p>
         </div>
 
         <div>
@@ -642,7 +632,7 @@
             class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 flex items-center gap-1"
           >
             <UIcon v-if="actionLoading" name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin" />
-            <span>Confirm Delivery & Schedule Refill</span>
+            <span>Confirm Delivery</span>
           </button>
         </div>
       </div>
@@ -723,7 +713,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
 const { t } = useI18n();
@@ -740,9 +730,19 @@ const totalOrders = ref(0);
 const totalPages = ref(1);
 const currentPage = ref(1);
 
-const filterStatus = ref('all');
+const filterStatus = ref('order_received');
+const getTodayDateStr = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 const searchQuery = ref('');
 const filterPaymentMethod = ref('');
+const filterDateFrom = ref(getTodayDateStr());
+const filterDateTo = ref(getTodayDateStr());
 const counters = ref<Record<string, number>>({});
 
 // Modal states
@@ -761,10 +761,12 @@ const dispatchForm = ref({
 const showDeliverModal = ref(false);
 const deliveryNotes = ref('');
 
+const localToday = () => new Date().toLocaleDateString('en-CA');
+
 const showOutOfStockModal = ref(false);
 const outOfStockForm = ref({
   note: '',
-  backInStockDueAt: '',
+  backInStockDueAt: localToday(),
   customerInformed: false,
 });
 
@@ -797,6 +799,12 @@ const fetchOrders = async () => {
     if (filterPaymentMethod.value) {
       params.append('paymentMethod', filterPaymentMethod.value);
     }
+    if (filterDateFrom.value) {
+      params.append('dateFrom', new Date(`${filterDateFrom.value}T00:00:00`).toISOString());
+    }
+    if (filterDateTo.value) {
+      params.append('dateTo', new Date(`${filterDateTo.value}T23:59:59.999`).toISOString());
+    }
     params.append('page', String(currentPage.value));
     params.append('limit', '20');
     params.append('channel', 'courier');
@@ -808,8 +816,8 @@ const fetchOrders = async () => {
 
     orders.value = res.orders || [];
     totalOrders.value = res.pagination?.total || 0;
-    totalPages.value = res.pagination?.pages || 1;
-    counters.value = res.counters || {};
+    totalPages.value = res.pagination?.totalPages || res.pagination?.pages || 1;
+    counters.value = res.counters || res.statusCounts || {};
   } catch (err: any) {
     console.error('Failed to load orders:', err);
   } finally {
@@ -835,10 +843,17 @@ const applyFilters = () => {
   fetchOrders();
 };
 
+watch(filterStatus, () => {
+  currentPage.value = 1;
+  fetchOrders();
+});
+
 const resetFilters = () => {
   filterStatus.value = 'all';
   searchQuery.value = '';
   filterPaymentMethod.value = '';
+  filterDateFrom.value = '';
+  filterDateTo.value = '';
   currentPage.value = 1;
   fetchOrders();
 };
@@ -946,7 +961,7 @@ const openOutOfStockModal = (order: any) => {
   activeOrder.value = order;
   outOfStockForm.value = {
     note: '',
-    backInStockDueAt: '',
+    backInStockDueAt: localToday(),
     customerInformed: false,
   };
   showOutOfStockModal.value = true;
@@ -995,12 +1010,70 @@ const formatDateOnly = (val: any) => {
 
 const formatTimeAgo = (val: any) => {
   if (!val) return '';
-  const diff = Date.now() - new Date(val).getTime();
+  const diff = nowMs.value - new Date(val).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+};
+
+const nowMs = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+
+const formatDuration = (ms: number) => {
+  const totalMins = Math.max(0, Math.floor(ms / 60000));
+  if (totalMins < 60) return `${totalMins}m`;
+  const totalHours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (totalHours < 24) return mins > 0 ? `${totalHours}h ${mins}m` : `${totalHours}h`;
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+};
+
+const getDispatchCounter = (order: any) => {
+  if (!order?.createdAt || order.status === 'cancelled') return null;
+  const createdMs = new Date(order.createdAt).getTime();
+  if (isNaN(createdMs)) return null;
+
+  // Already dispatched or delivered: show total time taken from order confirmation to dispatch
+  if (order.dispatchedAt && (order.status === 'dispatched' || order.status === 'delivered')) {
+    const dispatchedMs = new Date(order.dispatchedAt).getTime();
+    if (isNaN(dispatchedMs)) return null;
+    const diffMs = Math.max(0, dispatchedMs - createdMs);
+    const hours = diffMs / 3600000;
+    return {
+      label: `⏱ Dispatched in ${formatDuration(diffMs)}`,
+      tooltip: `Time from order creation to dispatch: ${formatDuration(diffMs)}`,
+      badgeClass:
+        hours < 24
+          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+          : 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    };
+  }
+
+  // Pending dispatch (order_received, packed, out_of_stock): live aging counter
+  if (order.status === 'order_received' || order.status === 'packed' || order.status === 'out_of_stock') {
+    const diffMs = Math.max(0, nowMs.value - createdMs);
+    const hours = diffMs / 3600000;
+    let badgeClass =
+      'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+    if (hours >= 48) {
+      badgeClass =
+        'bg-rose-50 text-rose-700 border border-rose-200 font-semibold dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60';
+    } else if (hours >= 24) {
+      badgeClass =
+        'bg-amber-50 text-amber-700 border border-amber-200 font-semibold dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60';
+    }
+    return {
+      label: `⏳ Waiting ${formatDuration(diffMs)}`,
+      tooltip: `Pending dispatch for ${formatDuration(diffMs)} since order creation`,
+      badgeClass,
+    };
+  }
+
+  return null;
 };
 
 const formatStatusLabel = (st: string) => {
@@ -1041,6 +1114,16 @@ const getStatusDotClass = (st: string) => {
 onMounted(() => {
   fetchOrders();
   fetchSupportData();
+  clockTimer = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 60000);
+});
+
+onUnmounted(() => {
+  if (clockTimer) {
+    clearInterval(clockTimer);
+    clockTimer = null;
+  }
 });
 </script>
 

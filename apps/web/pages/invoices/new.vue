@@ -114,7 +114,26 @@
               {{ createForm.items.length }} {{ createForm.items.length === 1 ? 'item' : 'items' }}
             </span>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div v-if="treatmentPackages.length > 0" class="flex items-center gap-1.5">
+              <select
+                v-model="selectedPackageId"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+              >
+                <option :value="null">-- Load Treatment Package --</option>
+                <option v-for="pkg in treatmentPackages" :key="pkg.id" :value="pkg.id">
+                  {{ pkg.name }} ({{ pkg.durationDays }}d • ₹{{ Number(pkg.totalPrice || 0).toLocaleString('en-IN') }})
+                </option>
+              </select>
+              <button
+                type="button"
+                :disabled="!selectedPackageId"
+                @click="applySelectedPackage"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-40 transition"
+              >
+                + Apply Package
+              </button>
+            </div>
             <button
               type="button"
               @click="addMultipleLineItems(5)"
@@ -289,7 +308,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 
 const authStore = useAuthStore();
@@ -309,13 +328,17 @@ const formError = ref('');
 const sourceSearch = ref('');
 const sourceOptions = ref<any[]>([]);
 const selectedSourceId = ref<number | null>(null);
+const treatmentPackages = ref<any[]>([]);
+const selectedPackageId = ref<number | null>(null);
+
+const localToday = () => new Date().toLocaleDateString('en-CA');
 
 const createForm = reactive({
   invoiceType: 'manual' as 'manual' | 'order' | 'case_billing' | 'lab',
   partyName: '',
   partyPhone: '',
   partyGstin: '',
-  dueDate: '',
+  dueDate: localToday(),
   notes: '',
   items: [{ description: '', hsnSac: '', quantity: 1, unitPrice: 0, gstRate: 0, discount: 0, taxInclusive: true }],
 });
@@ -381,6 +404,67 @@ const addMultipleLineItems = (count: number) => {
     addLineItem();
   }
 };
+
+const fetchTreatmentPackages = async () => {
+  try {
+    const res = await fetch(`${apiBase}/treatment-packages`, {
+      headers: authHeaders(),
+      credentials: 'include',
+    });
+    if (res.ok) {
+      const json = await res.json();
+      treatmentPackages.value = json.data || [];
+    }
+  } catch {
+    treatmentPackages.value = [];
+  }
+};
+
+const applySelectedPackage = () => {
+  const pkg = treatmentPackages.value.find((p) => p.id === selectedPackageId.value);
+  if (!pkg) return;
+
+  const newRows =
+    pkg.items && pkg.items.length > 0
+      ? pkg.items.map((it: any) => ({
+          description: it.description,
+          hsnSac: it.hsnSac || pkg.sacCode || '999311',
+          quantity: Number(it.quantity || 1),
+          unitPrice: Number(it.unitPrice || 0),
+          gstRate: Number(it.gstRate || 0),
+          discount: 0,
+          taxInclusive: it.taxInclusive !== false,
+        }))
+      : [
+          {
+            description: `${pkg.name} (${pkg.durationDays} ${pkg.durationDays === 1 ? 'day' : 'days'})`,
+            hsnSac: pkg.sacCode || '999311',
+            quantity: 1,
+            unitPrice: Number(pkg.totalPrice || 0),
+            gstRate: Number(pkg.gstRate || 0),
+            discount: 0,
+            taxInclusive: pkg.taxInclusive !== false,
+          },
+        ];
+
+  const isSingleBlankRow =
+    createForm.items.length === 1 &&
+    !createForm.items[0].description.trim() &&
+    Number(createForm.items[0].unitPrice || 0) === 0;
+
+  if (isSingleBlankRow) {
+    createForm.items.splice(0, 1, ...newRows);
+  } else {
+    createForm.items.push(...newRows);
+  }
+
+  if (!createForm.notes.trim() && pkg.name) {
+    createForm.notes = `Package: ${pkg.name}`;
+  }
+  selectedPackageId.value = null;
+};
+
+onMounted(fetchTreatmentPackages);
 
 const submitCreateInvoice = async () => {
   formError.value = '';

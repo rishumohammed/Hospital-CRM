@@ -15,22 +15,17 @@ describe('Product Module Demo Data Seeder', () => {
       where: { leadType: 'product', mobile: { startsWith: '+91980001' } },
     });
     const waitlistCount = await prisma.productWaitlist.count();
-    const refillTaskCount = await prisma.task.count({
-      where: { type: 'refill_reminder' },
-    });
 
     console.log(`Seeded Products (AYUR-*): ${productCount}`);
     console.log(`Seeded Relations: ${relationCount}`);
     console.log(`Seeded Campaigns: ${campaignCount}`);
     console.log(`Seeded Product Leads (+91980001*): ${productLeadCount}`);
     console.log(`Seeded Waitlist Entries: ${waitlistCount}`);
-    console.log(`Seeded Refill Tasks: ${refillTaskCount}`);
 
     expect(productCount).toBe(20);
     expect(relationCount).toBe(15);
     expect(campaignCount).toBeGreaterThanOrEqual(3);
     expect(productLeadCount).toBe(25);
     expect(waitlistCount).toBeGreaterThanOrEqual(2);
-    expect(refillTaskCount).toBeGreaterThanOrEqual(5);
   }, 60000);
 });

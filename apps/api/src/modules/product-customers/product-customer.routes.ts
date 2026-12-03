@@ -38,7 +38,7 @@ export const productCustomerRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requirePermission([Permissions.CUSTOMER_VIEW, Permissions.PRODUCT_LEAD_VIEW])],
       schema: {
-        description: 'List product customers with segmented tabs: buyers, inquiries, and refill due',
+        description: 'List product customers with segmented tabs: buyers and inquiries',
         tags: ['Product Customers'],
       },
     },
@@ -57,7 +57,7 @@ export const productCustomerRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requirePermission([Permissions.CUSTOMER_VIEW, Permissions.PRODUCT_LEAD_VIEW])],
       schema: {
-        description: 'Get full Customer Dossier with order history, inquiry timeline, and refill schedule',
+        description: 'Get full Customer Dossier with order history and inquiry timeline',
         tags: ['Product Customers'],
         params: {
           type: 'object',

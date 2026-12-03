@@ -458,9 +458,9 @@ export async function getSupportReport(
     const isProd = l.leadType === 'product';
     if (isProd) {
       productTotal++;
-      if (l.status === LeadStatuses.NEW || l.status === LeadStatuses.CONTACTED || l.status === LeadStatuses.QUALIFIED) {
+      if (l.status === LeadStatuses.CONTACTED || l.status === LeadStatuses.QUALIFIED) {
         productInProgressCount++;
-      } else if (l.status === LeadStatuses.APPOINTMENT_BOOKED) {
+      } else if (l.status === LeadStatuses.APPOINTMENT_BOOKED || l.status === 'visited') {
         productBookedCount++;
       } else if (l.status === LeadStatuses.CONVERTED) {
         productConvertedCount++;
@@ -468,9 +468,9 @@ export async function getSupportReport(
       }
     } else {
       clinicalTotal++;
-      if (l.status === LeadStatuses.NEW || l.status === LeadStatuses.CONTACTED || l.status === LeadStatuses.QUALIFIED) {
+      if (l.status === LeadStatuses.CONTACTED || l.status === LeadStatuses.QUALIFIED) {
         clinicalInProgressCount++;
-      } else if (l.status === LeadStatuses.APPOINTMENT_BOOKED) {
+      } else if (l.status === LeadStatuses.APPOINTMENT_BOOKED || l.status === 'visited') {
         clinicalBookedCount++;
       } else if (l.status === LeadStatuses.CONVERTED) {
         clinicalConvertedCount++;
@@ -488,6 +488,42 @@ export async function getSupportReport(
     },
   });
 
+  const orderWhere: any = {};
+  if (where.createdAt) {
+    orderWhere.createdAt = where.createdAt;
+  }
+  const ordersForReport = await prisma.order.findMany({
+    where: orderWhere,
+    select: {
+      status: true,
+      totalAmount: true,
+    },
+  });
+
+  let receivedOrders = 0;
+  let packedOrders = 0;
+  let dispatchedOrders = 0;
+  let deliveredOrders = 0;
+  let outOfStockOrders = 0;
+  let cancelledOrders = 0;
+  let orderRevenue = 0;
+
+  for (const o of ordersForReport) {
+    if (o.status === 'cancelled') {
+      cancelledOrders++;
+      continue;
+    }
+    orderRevenue += Number(o.totalAmount || 0);
+    if (o.status === 'order_received') receivedOrders++;
+    else if (o.status === 'packed') packedOrders++;
+    else if (o.status === 'dispatched') dispatchedOrders++;
+    else if (o.status === 'delivered') deliveredOrders++;
+    else if (o.status === 'out_of_stock') outOfStockOrders++;
+  }
+
+  const totalOrders = ordersForReport.length - cancelledOrders;
+  const orderDeliveredRate = totalOrders > 0 ? Math.round((deliveredOrders / totalOrders) * 100) : 0;
+
   const effectiveClinicalConverted = Math.max(clinicalConvertedCount, totalHospitalCases);
   const effectiveClinicalBooked = Math.max(clinicalBookedCount, effectiveClinicalConverted);
   const effectiveProductConverted = productConvertedCount;
@@ -502,24 +538,29 @@ export async function getSupportReport(
 
   const slaComplianceRate = respondedLeadsCount > 0 ? Math.round((slaMetCount / respondedLeadsCount) * 100) : 100;
   const avgResponseMinutes = respondedLeadsCount > 0 ? Math.round(totalResponseMinutes / respondedLeadsCount) : null;
-  const bookingRate = totalLeads > 0 ? Math.round(((appointmentBookedLeads + convertedLeads) / totalLeads) * 100) : 0;
-  const conversionRate = totalLeads > 0 ? Math.round((effectiveConvertedLeads / totalLeads) * 100) : 0;
+  const bookingRate = totalLeads > 0 ? Math.min(100, Math.round((inBookedOrDone / totalLeads) * 100)) : 0;
+  const conversionRate = totalLeads > 0 ? Math.min(100, Math.round((effectiveConvertedLeads / totalLeads) * 100)) : 0;
 
   // 14-day Daily Trend
-  const dailyMap: Record<string, { date: string; label: string; leads: number; converted: number; booked: number }> = {};
+  const dailyMap: Record<string, { date: string; label: string; leads: number; patientLeads: number; productLeads: number; converted: number; booked: number }> = {};
   const nowDay = new Date();
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   for (let i = 13; i >= 0; i--) {
     const d = new Date(nowDay.getTime() - i * 24 * 60 * 60 * 1000);
     const key = d.toISOString().split('T')[0];
     const label = `${monthNames[d.getMonth()]} ${d.getDate()}`;
-    dailyMap[key] = { date: key, label, leads: 0, converted: 0, booked: 0 };
+    dailyMap[key] = { date: key, label, leads: 0, patientLeads: 0, productLeads: 0, converted: 0, booked: 0 };
   }
 
   for (const l of leads) {
     const leadDateKey = l.createdAt.toISOString().split('T')[0];
     if (dailyMap[leadDateKey]) {
       dailyMap[leadDateKey].leads++;
+      if (l.leadType === 'product') {
+        dailyMap[leadDateKey].productLeads++;
+      } else {
+        dailyMap[leadDateKey].patientLeads++;
+      }
       if (l.status === LeadStatuses.CONVERTED) {
         dailyMap[leadDateKey].converted++;
       }
@@ -589,6 +630,17 @@ export async function getSupportReport(
         appointmentBookedLeads: effectiveProductBooked,
         convertedLeads: effectiveProductConverted,
       },
+    },
+    orderSummary: {
+      totalOrders,
+      receivedOrders,
+      packedOrders,
+      dispatchedOrders,
+      deliveredOrders,
+      outOfStockOrders,
+      cancelledOrders,
+      totalRevenue: Math.round(orderRevenue),
+      deliveredRate: orderDeliveredRate,
     },
     sla: {
       complianceRate: slaComplianceRate,
@@ -1835,16 +1887,44 @@ export async function getTeamPerformance(
 
   const isManagerOrAdmin = ['admin', 'owner', 'center_head', 'telecaller_manager', 'super_admin'].includes(user.roleCode);
 
-  // Find all active telecallers, telecaller managers & product sales staff
+  // Find all active telecallers, telecaller managers, product sales staff, and (for admins) any staff with leads/orders
+  let extraUserIds: number[] = [];
+  if (isManagerOrAdmin) {
+    const [leadOwners, orderCreators] = await Promise.all([
+      prisma.lead.findMany({
+        where: { ownerId: { not: null }, archivedAt: null },
+        select: { ownerId: true },
+        distinct: ['ownerId'],
+      }),
+      prisma.order.findMany({
+        where: { status: { not: 'cancelled' } },
+        select: { createdById: true },
+        distinct: ['createdById'],
+      }),
+    ]);
+    extraUserIds = Array.from(
+      new Set([
+        ...leadOwners.map((l) => l.ownerId).filter((id): id is number => id !== null),
+        ...orderCreators.map((o) => o.createdById),
+      ])
+    );
+  }
+
   const whereUsers: any = {
     status: 'active',
     archivedAt: null,
-    role: {
-      code: { in: ['support_telecaller', 'caller', 'telecaller_manager', 'product_sales_executive', 'product_caller', 'product_manager'] },
-    },
+    OR: [
+      {
+        role: {
+          code: { in: ['support_telecaller', 'caller', 'telecaller_manager', 'product_sales_executive', 'product_caller', 'product_manager'] },
+        },
+      },
+      ...(extraUserIds.length > 0 ? [{ id: { in: extraUserIds } }] : []),
+    ],
   };
 
   if (!isManagerOrAdmin) {
+    delete whereUsers.OR;
     whereUsers.id = user.id;
   }
 
@@ -1912,8 +1992,7 @@ export async function getTeamPerformance(
             archivedAt: null,
             OR: [
               { lead: { ownerId: tc.id } },
-              { lead: { appointments: { some: { createdBy: tc.id } } } },
-              { ownerId: tc.id },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { ownerId: tc.id }] },
             ],
             AND: [
               {
@@ -1936,8 +2015,7 @@ export async function getTeamPerformance(
             caseId: null,
             OR: [
               { lead: { ownerId: tc.id } },
-              { createdBy: tc.id },
-              { case: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
             ],
           },
         }),
@@ -1945,17 +2023,32 @@ export async function getTeamPerformance(
 
       const patientsVisitedPeriod = visitedCasesPeriod + visitedApptsPeriod;
 
-      // Pending / upcoming appointments booked in period
+      // Pending / upcoming appointments booked in period (only for leads not already counted as visited/converted)
       const pendingAppointmentsPeriod = await prisma.appointment.count({
         where: {
           createdAt: { gte: startOfPeriod, lte: endOfPeriod },
           status: { in: ['scheduled', 'confirmed', 'booked', 'pending'] },
-          OR: [{ createdBy: tc.id }, { lead: { ownerId: tc.id } }, { case: { ownerId: tc.id } }],
+          caseId: null,
+          AND: [
+            {
+              OR: [
+                { leadId: null },
+                { lead: { status: { notIn: ['visited', 'converted'] } } },
+              ],
+            },
+            {
+              OR: [
+                { lead: { ownerId: tc.id } },
+                { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
+              ],
+            },
+          ],
         },
       });
 
       // Leads with status appointment_booked or converted assigned to tc in period
-      const [bookedLeadsPeriod, convertedLeadsPeriod] = await Promise.all([
+      // Plus Product Orders created/delivered by tc in period (excluding cancelled)
+      const [bookedLeadsPeriod, convertedClinicalOrLegacyLeadsPeriod, ordersCreatedPeriod, ordersDeliveredPeriod] = await Promise.all([
         prisma.lead.count({
           where: {
             ownerId: tc.id,
@@ -1970,15 +2063,32 @@ export async function getTeamPerformance(
             createdAt: { gte: startOfPeriod, lte: endOfPeriod },
             status: 'converted',
             archivedAt: null,
+            OR: [{ leadType: { not: 'product' } }, { orders: { none: {} } }],
+          },
+        }),
+        prisma.order.count({
+          where: {
+            createdById: tc.id,
+            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            status: { not: 'cancelled' },
+          },
+        }),
+        prisma.order.count({
+          where: {
+            createdById: tc.id,
+            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            status: { in: ['dispatched', 'delivered'] },
           },
         }),
       ]);
 
-      const effectivePatientsVisitedPeriod = Math.max(convertedLeadsPeriod, patientsVisitedPeriod);
-      const effectiveAppointmentsBookedPeriod = Math.max(
-        bookedLeadsPeriod + convertedLeadsPeriod,
-        effectivePatientsVisitedPeriod + pendingAppointmentsPeriod
+      const clinicalVisitedPeriod = Math.max(convertedClinicalOrLegacyLeadsPeriod, patientsVisitedPeriod);
+      const clinicalBookedPeriod = Math.max(
+        bookedLeadsPeriod + convertedClinicalOrLegacyLeadsPeriod,
+        clinicalVisitedPeriod + pendingAppointmentsPeriod
       );
+      const effectivePatientsVisitedPeriod = clinicalVisitedPeriod + ordersDeliveredPeriod;
+      const effectiveAppointmentsBookedPeriod = clinicalBookedPeriod + ordersCreatedPeriod;
 
       const patientsVisitingPeriod = await prisma.appointment.count({
         where: {
@@ -1993,14 +2103,13 @@ export async function getTeamPerformance(
       });
 
       // Monthly metrics
-      const [visitedCasesMonth, visitedApptsMonth, bookedLeadsMonth, convertedLeadsMonth] = await Promise.all([
+      const [visitedCasesMonth, visitedApptsMonth, bookedLeadsMonth, convertedClinicalOrLegacyLeadsMonth, ordersCreatedMonth, ordersDeliveredMonth] = await Promise.all([
         prisma.case.count({
           where: {
             archivedAt: null,
             OR: [
               { lead: { ownerId: tc.id } },
-              { lead: { appointments: { some: { createdBy: tc.id } } } },
-              { ownerId: tc.id },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { ownerId: tc.id }] },
             ],
             AND: [
               {
@@ -2023,8 +2132,7 @@ export async function getTeamPerformance(
             caseId: null,
             OR: [
               { lead: { ownerId: tc.id } },
-              { createdBy: tc.id },
-              { case: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
             ],
           },
         }),
@@ -2042,24 +2150,55 @@ export async function getTeamPerformance(
             createdAt: { gte: startOfMonth, lte: endOfMonth },
             status: 'converted',
             archivedAt: null,
+            OR: [{ leadType: { not: 'product' } }, { orders: { none: {} } }],
+          },
+        }),
+        prisma.order.count({
+          where: {
+            createdById: tc.id,
+            createdAt: { gte: startOfMonth, lte: endOfMonth },
+            status: { not: 'cancelled' },
+          },
+        }),
+        prisma.order.count({
+          where: {
+            createdById: tc.id,
+            createdAt: { gte: startOfMonth, lte: endOfMonth },
+            status: { in: ['dispatched', 'delivered'] },
           },
         }),
       ]);
 
-      const effectiveMonthlyVisits = Math.max(convertedLeadsMonth, visitedCasesMonth + visitedApptsMonth);
+      const clinicalVisitedMonth = Math.max(convertedClinicalOrLegacyLeadsMonth, visitedCasesMonth + visitedApptsMonth);
+      const effectiveMonthlyVisits = clinicalVisitedMonth + ordersDeliveredMonth;
 
       const pendingMonthlyBookings = await prisma.appointment.count({
         where: {
           createdAt: { gte: startOfMonth, lte: endOfMonth },
           status: { in: ['scheduled', 'confirmed', 'booked', 'pending'] },
-          OR: [{ createdBy: tc.id }, { lead: { ownerId: tc.id } }, { case: { ownerId: tc.id } }],
+          caseId: null,
+          AND: [
+            {
+              OR: [
+                { leadId: null },
+                { lead: { status: { notIn: ['visited', 'converted'] } } },
+              ],
+            },
+            {
+              OR: [
+                { lead: { ownerId: tc.id } },
+                { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
+              ],
+            },
+          ],
         },
       });
 
-      const effectiveMonthlyBookings = Math.max(
-        bookedLeadsMonth + convertedLeadsMonth,
-        effectiveMonthlyVisits + pendingMonthlyBookings
+      const clinicalBookedMonth = Math.max(
+        bookedLeadsMonth + convertedClinicalOrLegacyLeadsMonth,
+        clinicalVisitedMonth + pendingMonthlyBookings
       );
+      const effectiveMonthlyBookings = clinicalBookedMonth + ordersCreatedMonth;
 
       const monthlyLeadsCount = await prisma.lead.count({
         where: {
@@ -2074,14 +2213,35 @@ export async function getTeamPerformance(
       });
 
       const distinctLeadsContactedInPeriod = new Set(callsPeriod.map((c) => c.leadId || c.lead?.id).filter(Boolean)).size;
-      const leadsCreatedPeriod = await prisma.lead.count({
-        where: {
-          ownerId: tc.id,
-          createdAt: { gte: startOfPeriod, lte: endOfPeriod },
-          archivedAt: null,
-        },
-      });
-      const totalLeadsPeriod = Math.max(distinctLeadsContactedInPeriod, newLeadsCalled, leadsCreatedPeriod, effectiveAppointmentsBookedPeriod, effectivePatientsVisitedPeriod);
+      const [leadsCreatedPeriod, patientLeadsPeriod, productLeadsPeriod] = await Promise.all([
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            archivedAt: null,
+          },
+        }),
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            archivedAt: null,
+            leadType: { not: 'product' },
+          },
+        }),
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            archivedAt: null,
+            leadType: 'product',
+          },
+        }),
+      ]);
+      const patientConvRatioPeriod = patientLeadsPeriod > 0
+        ? Math.min(100, Number(((clinicalVisitedPeriod / patientLeadsPeriod) * 100).toFixed(1)))
+        : 0;
+      const totalLeadsPeriod = Math.max(distinctLeadsContactedInPeriod, newLeadsCalled, leadsCreatedPeriod, clinicalBookedPeriod, clinicalVisitedPeriod);
       const periodBookingRatio = totalLeadsPeriod > 0
         ? Math.min(100, Number(((effectiveAppointmentsBookedPeriod / Math.max(totalLeadsPeriod, effectiveAppointmentsBookedPeriod)) * 100).toFixed(1)))
         : effectiveAppointmentsBookedPeriod > 0 ? 100 : 0;
@@ -2089,7 +2249,7 @@ export async function getTeamPerformance(
         ? Math.min(100, Number(((effectivePatientsVisitedPeriod / Math.max(totalLeadsPeriod, effectivePatientsVisitedPeriod)) * 100).toFixed(1)))
         : effectivePatientsVisitedPeriod > 0 ? 100 : 0;
 
-      const totalLeadsMonth = Math.max(monthlyLeadsCount, effectiveMonthlyBookings, effectiveMonthlyVisits);
+      const totalLeadsMonth = Math.max(monthlyLeadsCount, clinicalBookedMonth, clinicalVisitedMonth);
       const leadToBookingRatio = totalLeadsMonth > 0
         ? Math.min(100, Number(((effectiveMonthlyBookings / totalLeadsMonth) * 100).toFixed(1)))
         : allTimeLeadsCount > 0
@@ -2114,6 +2274,14 @@ export async function getTeamPerformance(
           patientsVisiting: patientsVisitingPeriod,
           bookingRatio: periodBookingRatio,
           visitRatio: periodVisitRatio,
+          patientLeads: patientLeadsPeriod,
+          clinicalBooked: clinicalBookedPeriod,
+          clinicalVisited: clinicalVisitedPeriod,
+          patientConvRatio: patientConvRatioPeriod,
+          productLeads: productLeadsPeriod,
+          ordersCreated: ordersCreatedPeriod,
+          ordersDispatched: ordersDeliveredPeriod,
+          ordersDelivered: ordersDeliveredPeriod,
         },
         monthly: {
           bookings: effectiveMonthlyBookings,
@@ -2139,6 +2307,8 @@ export async function getTeamPerformance(
     unassignedBookedPeriod,
     unassignedConvertedPeriod,
     unassignedCasesPeriod,
+    unassignedPatientLeadsPeriod,
+    unassignedProductLeadsPeriod,
   ] = await Promise.all([
     prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfMonth, lte: endOfMonth }, archivedAt: null } }),
     prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfMonth, lte: endOfMonth }, status: 'appointment_booked', archivedAt: null } }),
@@ -2148,6 +2318,8 @@ export async function getTeamPerformance(
     prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfPeriod, lte: endOfPeriod }, status: 'appointment_booked', archivedAt: null } }),
     prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfPeriod, lte: endOfPeriod }, status: 'converted', archivedAt: null } }),
     prisma.case.count({ where: { ownerId: null, archivedAt: null, stage: { in: ['visited', 'plan_given', 'counseling_estimate', 'plan_accepted', 'in_treatment', 'aftercare_follow_up', 'completed'] } } }),
+    prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfPeriod, lte: endOfPeriod }, archivedAt: null, leadType: { not: 'product' } } }),
+    prisma.lead.count({ where: { ownerId: null, createdAt: { gte: startOfPeriod, lte: endOfPeriod }, archivedAt: null, leadType: 'product' } }),
   ]);
 
   if (unassignedLeadsMonth > 0 || unassignedLeadsPeriod > 0) {
@@ -2173,6 +2345,14 @@ export async function getTeamPerformance(
         patientsVisiting: 0,
         bookingRatio: unassignedLeadsPeriod > 0 ? Number(((unassignedBookingsPeriod / unassignedLeadsPeriod) * 100).toFixed(1)) : 0,
         visitRatio: unassignedLeadsPeriod > 0 ? Number(((unassignedVisitsPeriod / unassignedLeadsPeriod) * 100).toFixed(1)) : 0,
+        patientLeads: unassignedPatientLeadsPeriod,
+        clinicalBooked: unassignedBookedPeriod + unassignedConvertedPeriod,
+        clinicalVisited: unassignedVisitsPeriod,
+        patientConvRatio: unassignedPatientLeadsPeriod > 0 ? Math.min(100, Number(((unassignedVisitsPeriod / unassignedPatientLeadsPeriod) * 100).toFixed(1))) : 0,
+        productLeads: unassignedProductLeadsPeriod,
+        ordersCreated: 0,
+        ordersDispatched: 0,
+        ordersDelivered: 0,
       },
       monthly: {
         bookings: unassignedBookingsMonth,

@@ -7,15 +7,6 @@
       </div>
 
       <div class="flex items-center gap-2.5 flex-wrap">
-        <NuxtLink
-          v-if="authStore.hasPermission('settings.manage')"
-          to="/admin?tab=therapy_catalog"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
-        >
-          <UIcon name="i-heroicons-cog-6-tooth" class="w-4 h-4 text-teal-600" />
-          Therapy Catalog
-        </NuxtLink>
-
         <button
           v-if="authStore.hasPermission('therapy.manage')"
           @click="openBookModal"
@@ -75,6 +66,7 @@
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
       <div v-if="isLoading" class="p-10 text-center text-sm text-slate-500">Loading therapy sessions...</div>
       <div v-else-if="sessions.length === 0" class="p-12 text-center space-y-2">
+        <UIcon name="i-heroicons-sparkles" class="w-10 h-10 text-slate-300 mx-auto" />
         <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No therapy sessions found</p>
         <p class="text-xs text-slate-500">Click Book Therapy Session to schedule a therapy for a patient.</p>
       </div>

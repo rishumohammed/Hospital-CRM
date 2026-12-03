@@ -8,9 +8,9 @@ import { deductProductStock } from '../products/product.service';
 export interface PrescribeProductItem {
   productId: number;
   quantity: number;
+  unit?: string;
   unitPrice?: number;
   dosageInstructions?: string;
-  refillDays?: number;
 }
 
 export interface DispensePrescriptionInput {
@@ -99,13 +99,14 @@ export async function dispenseCasePrescription(
     orderItemsData.push({
       productId: item.productId,
       quantity: item.quantity,
+      unit: item.unit?.trim() || prod.unit || 'pcs',
       unitPrice: price,
       totalPrice: lineTotal,
-      refillDays: item.refillDays || prod.refillDays || null,
     });
 
+    const itemUnit = item.unit?.trim() || prod.unit || 'pcs';
     itemSummaries.push(
-      `${prod.name} (Qty: ${item.quantity}${item.dosageInstructions ? ' - ' + item.dosageInstructions : ''})`
+      `${prod.name} (Qty: ${item.quantity} ${itemUnit}${item.dosageInstructions ? ' - ' + item.dosageInstructions : ''})`
     );
   }
 

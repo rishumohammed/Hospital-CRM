@@ -116,7 +116,7 @@
                   {{ item.product?.name || 'Medicine' }}
                 </td>
                 <td class="py-3 px-4 font-mono text-slate-500">{{ item.hsnCode || item.product?.hsnCode || '-' }}</td>
-                <td class="py-3 px-4 text-center font-mono font-bold">{{ item.quantity }}</td>
+                <td class="py-3 px-4 text-center font-mono font-bold">{{ item.quantity }} {{ item.unit || item.product?.unit || 'pcs' }}</td>
                 <td class="py-3 px-4 text-right font-mono">₹{{ Number(item.unitPrice || 0).toLocaleString('en-IN') }}</td>
                 <td class="py-3 px-4 text-right font-mono">₹{{ Number(item.taxableAmount || item.totalPrice || 0).toFixed(2) }}</td>
                 <td class="py-3 px-4 text-right font-mono">{{ Number(item.gstRate || 0) }}% (₹{{ Number(item.totalTax || 0).toFixed(2) }})</td>

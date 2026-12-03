@@ -377,30 +377,34 @@
               <button
                 type="button"
                 @click="decisionForm.decision = 'Emergency Hospital Visit Advised. Ask patient to proceed to nearest casualty / hospital immediately.'"
-                class="p-2 text-left rounded-xl border border-rose-200 hover:bg-rose-50 text-[11px] font-semibold text-rose-800 dark:border-rose-900 dark:text-rose-300 transition-colors"
+                class="p-2 text-left rounded-xl border border-rose-200 hover:bg-rose-50 text-[11px] font-semibold text-rose-800 dark:border-rose-900 dark:text-rose-300 transition-colors flex items-center gap-1.5"
               >
-                🚨 Emergency Visit Advised
+                <UIcon name="i-heroicons-exclamation-triangle" class="w-3.5 h-3.5" />
+                <span>Emergency Visit Advised</span>
               </button>
               <button
                 type="button"
                 @click="decisionForm.decision = 'Adjust prescription: Discontinue current medication until review. Take prescribed SOS tablet.'"
-                class="p-2 text-left rounded-xl border border-amber-200 hover:bg-amber-50 text-[11px] font-semibold text-amber-800 dark:border-amber-900 dark:text-amber-300 transition-colors"
+                class="p-2 text-left rounded-xl border border-amber-200 hover:bg-amber-50 text-[11px] font-semibold text-amber-800 dark:border-amber-900 dark:text-amber-300 transition-colors flex items-center gap-1.5"
               >
-                💊 Adjust Medication
+                <UIcon name="i-heroicons-beaker" class="w-3.5 h-3.5" />
+                <span>Adjust Medication</span>
               </button>
               <button
                 type="button"
                 @click="decisionForm.decision = 'Symptoms are mild / expected post-treatment reaction. Reassure patient, keep hydrated, and schedule review in 48 hours.'"
-                class="p-2 text-left rounded-xl border border-emerald-200 hover:bg-emerald-50 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900 dark:text-emerald-300 transition-colors"
+                class="p-2 text-left rounded-xl border border-emerald-200 hover:bg-emerald-50 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900 dark:text-emerald-300 transition-colors flex items-center gap-1.5"
               >
-                ✅ Reassure & Monitor
+                <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
+                <span>Reassure &amp; Monitor</span>
               </button>
               <button
                 type="button"
                 @click="decisionForm.decision = 'Doctor will call the patient directly within 30 minutes for telephonic evaluation.'"
-                class="p-2 text-left rounded-xl border border-blue-200 hover:bg-blue-50 text-[11px] font-semibold text-blue-800 dark:border-blue-900 dark:text-blue-300 transition-colors"
+                class="p-2 text-left rounded-xl border border-blue-200 hover:bg-blue-50 text-[11px] font-semibold text-blue-800 dark:border-blue-900 dark:text-blue-300 transition-colors flex items-center gap-1.5"
               >
-                📞 Doctor Direct Call
+                <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5" />
+                <span>Doctor Direct Call</span>
               </button>
             </div>
           </div>

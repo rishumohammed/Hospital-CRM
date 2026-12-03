@@ -47,65 +47,113 @@
     <!-- Main Content when Product is Loaded -->
     <div v-else-if="product" class="space-y-6">
       <!-- 1. Hero Product Card -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-6">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-5">
+        <!-- Row 1: Identity on Left, Price & Edit Action on Right -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="flex items-start gap-4">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-500/15 to-emerald-500/20 dark:from-teal-900/40 dark:to-emerald-900/40 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-2xl flex items-center justify-center shrink-0 shadow-inner">
-              🌿
+            <div class="w-14 h-14 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+              <UIcon name="i-heroicons-beaker" class="w-7 h-7" />
             </div>
             <div class="space-y-1.5">
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <h1 class="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white tracking-tight">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
                   {{ product.name }}
                 </h1>
                 <span
                   v-if="product.prescriptionRequired"
-                  class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                  class="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
                 >
-                  💊 Prescription Required
+                  <UIcon name="i-heroicons-clipboard-document-check" class="w-3.5 h-3.5" />
+                  <span>Prescription Required</span>
                 </span>
                 <span
                   v-else
-                  class="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                  class="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                 >
-                  🌿 Over-the-Counter (OTC)
+                  <UIcon name="i-heroicons-shield-check" class="w-3.5 h-3.5" />
+                  <span>Over-the-Counter (OTC)</span>
                 </span>
                 <span
                   :class="product.sellOnline ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600'"
-                  class="px-2.5 py-0.5 text-xs font-semibold rounded-lg border"
+                  class="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-lg border"
                 >
-                  {{ product.sellOnline ? 'Online Store' : 'Clinic / Lead Only' }}
+                  <UIcon :name="product.sellOnline ? 'i-heroicons-globe-alt' : 'i-heroicons-building-office-2'" class="w-3.5 h-3.5" />
+                  <span>{{ product.sellOnline ? 'Online Store' : 'Clinic / Lead Only' }}</span>
                 </span>
               </div>
 
-              <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+              <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
                 <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">SKU: {{ product.sku }}</span>
-                <span>•</span>
-                <span>📁 {{ product.category?.parent ? `${product.category.parent.name} → ${product.category.name}` : (product.category?.name || 'Uncategorized') }}</span>
-                <span v-if="product.packSize">•</span>
-                <span v-if="product.packSize">📦 {{ product.packSize }}</span>
-                <span v-if="product.refillDays">•</span>
-                <span v-if="product.refillDays">🔄 Refill: {{ product.refillDays }} days</span>
+                <span class="text-slate-300 dark:text-slate-600">•</span>
+                <span class="inline-flex items-center gap-1">
+                  <UIcon name="i-heroicons-folder" class="w-3.5 h-3.5 text-slate-400" />
+                  <span>{{ product.category?.parent ? `${product.category.parent.name} → ${product.category.name}` : (product.category?.name || 'Uncategorized') }}</span>
+                </span>
+                <template v-if="product.packSize">
+                  <span class="text-slate-300 dark:text-slate-600">•</span>
+                  <span class="inline-flex items-center gap-1">
+                    <UIcon name="i-heroicons-cube" class="w-3.5 h-3.5 text-slate-400" />
+                    <span>{{ product.packSize }}</span>
+                  </span>
+                </template>
               </div>
             </div>
           </div>
 
-          <!-- Stock Status Switcher & Price Display -->
-          <div class="flex items-center gap-4 flex-wrap">
-            <div class="text-right">
-              <div class="text-[11px] text-slate-400 font-normal">Listed Retail Price</div>
-              <div class="text-3xl font-semibold text-slate-900 dark:text-white">
-                ₹{{ Number(product.price).toFixed(2) }}
+          <div class="flex items-center gap-5 flex-wrap shrink-0">
+            <div class="text-left lg:text-right">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Listed Retail Price</div>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span class="text-2xl font-bold font-mono text-slate-900 dark:text-white">
+                  ₹{{ Number(product.price).toFixed(2) }}
+                </span>
+                <span class="text-xs text-slate-500">/ {{ product.unit || 'pcs' }}</span>
               </div>
             </div>
 
-            <!-- Stock Toggle Button -->
+            <NuxtLink
+              v-if="canEditProduct"
+              :to="`/products/edit/${product.id}`"
+              class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs shadow-2xs transition inline-flex items-center gap-1.5"
+            >
+              <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-teal-600" />
+              <span>Edit Product</span>
+            </NuxtLink>
+          </div>
+        </div>
+
+        <!-- Row 2: Description & Clinical Guidelines on Left, Availability & Stock Controls on Right -->
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-700/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs flex-1">
+            <div class="space-y-1">
+              <span class="font-semibold text-slate-700 dark:text-slate-300">Usage &amp; Indications:</span>
+              <p class="text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
+                {{ product.usageDescription }}
+              </p>
+            </div>
+            <div v-if="product.howToUse || product.contraindications" class="space-y-2">
+              <div v-if="product.howToUse">
+                <span class="font-semibold text-slate-700 dark:text-slate-300">Dosage &amp; Timing:</span>
+                <p class="text-slate-600 dark:text-slate-400 font-normal">
+                  {{ product.howToUse }}
+                </p>
+              </div>
+              <div v-if="product.contraindications">
+                <span class="font-semibold text-rose-700 dark:text-rose-400">Contraindications:</span>
+                <p class="text-slate-600 dark:text-slate-400 font-normal">
+                  {{ product.contraindications }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 flex-wrap shrink-0">
             <button
               type="button"
               :disabled="isTogglingStock || !canUpdateStock"
               @click="toggleStock"
               :class="[
-                'px-4 py-2.5 rounded-xl font-semibold text-xs transition-all border shadow-2xs flex items-center gap-2',
+                'px-3.5 py-2 rounded-xl font-semibold text-xs transition-colors border inline-flex items-center gap-2 cursor-pointer',
                 product.stockStatus === 'in_stock'
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
                   : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
@@ -113,15 +161,14 @@
             >
               <span
                 :class="[
-                  'w-2.5 h-2.5 rounded-full',
-                  product.stockStatus === 'in_stock' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
+                  'w-2 h-2 rounded-full',
+                  product.stockStatus === 'in_stock' ? 'bg-emerald-500' : 'bg-rose-500'
                 ]"
               ></span>
               <span>{{ product.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}</span>
-              <span v-if="isTogglingStock" class="animate-spin text-xs">⟳</span>
+              <UIcon v-if="isTogglingStock" name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin" />
             </button>
 
-            <!-- Numeric Stock Quantity Quick Editor -->
             <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900/60 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
               <span class="text-[11px] font-semibold text-slate-500">Qty:</span>
               <input
@@ -129,52 +176,18 @@
                 type="number"
                 min="0"
                 :disabled="!canUpdateStock"
-                class="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100"
+                class="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 text-center"
               />
+              <span class="text-xs font-medium text-slate-500">{{ product.unit || 'pcs' }}</span>
               <button
                 v-if="canUpdateStock"
                 type="button"
                 @click="saveStockQuantity"
                 :disabled="isSavingStockQty"
-                class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold disabled:opacity-50"
+                class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer transition-colors"
               >
                 {{ isSavingStockQty ? '...' : 'Update' }}
               </button>
-            </div>
-
-            <!-- Edit Product Button -->
-            <button
-              v-if="canEditProduct"
-              type="button"
-              @click="openEditModal"
-              class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs shadow-2xs transition flex items-center gap-1.5"
-            >
-              <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-teal-600" />
-              <span>Edit Details &amp; Price</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Description & Clinical Guidelines -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 text-xs">
-          <div class="space-y-1">
-            <span class="font-semibold text-slate-700 dark:text-slate-300">Usage &amp; Indications:</span>
-            <p class="text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
-              {{ product.usageDescription }}
-            </p>
-          </div>
-          <div class="space-y-2">
-            <div v-if="product.howToUse">
-              <span class="font-semibold text-slate-700 dark:text-slate-300">Dosage &amp; Timing:</span>
-              <p class="text-slate-600 dark:text-slate-400 font-normal">
-                {{ product.howToUse }}
-              </p>
-            </div>
-            <div v-if="product.contraindications">
-              <span class="font-semibold text-rose-700 dark:text-rose-400">Contraindications:</span>
-              <p class="text-slate-600 dark:text-slate-400 font-normal">
-                {{ product.contraindications }}
-              </p>
             </div>
           </div>
         </div>
@@ -488,10 +501,6 @@
             <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pack Size</label>
             <input v-model="editForm.packSize" type="text" placeholder="e.g. 200ml / 60 caps" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
           </div>
-          <div>
-            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Refill Cycle (Days)</label>
-            <input v-model.number="editForm.refillDays" type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
-          </div>
         </div>
 
         <div class="space-y-3 text-xs">
@@ -645,7 +654,6 @@ const editForm = ref({
   hsnCode: '',
   gstRate: 0,
   packSize: '',
-  refillDays: 30,
   usageDescription: '',
   howToUse: '',
   contraindications: '',
@@ -879,7 +887,6 @@ const openEditModal = () => {
     hsnCode: product.value.hsnCode || '',
     gstRate: Number(product.value.gstRate || 0),
     packSize: product.value.packSize || '',
-    refillDays: product.value.refillDays ?? 30,
     usageDescription: product.value.usageDescription || '',
     howToUse: product.value.howToUse || '',
     contraindications: product.value.precautions || product.value.contraindications || '',

@@ -301,6 +301,8 @@ model Lead {
   altMobileNorm       String?      @map("alt_mobile_norm") @db.VarChar(20)
   age                 Int?
   location            String?      @db.VarChar(150)
+  shippingAddress     String?      @map("shipping_address") @db.Text
+  pincode             String?      @db.VarChar(20)
   language            String       @default("en") @db.VarChar(10)
   concern             String?      @db.Text
   departmentId        Int          @map("department_id") @db.UnsignedInt
@@ -1110,6 +1112,7 @@ model Product {
   categoryId           Int                   @map("category_id") @db.UnsignedInt
   shortDescription     String?               @map("short_description") @db.VarChar(160)
   packSize             String?               @map("pack_size") @db.VarChar(100)
+  unit                 String                @default("pcs") @db.VarChar(30)
   howToUse             String?               @map("how_to_use") @db.Text
   ingredients          String?               @db.Text
   precautions          String?               @db.Text
@@ -1117,7 +1120,6 @@ model Product {
   hsnCode              String?               @map("hsn_code") @db.VarChar(20)
   gstRate              Decimal               @default(0) @map("gst_rate") @db.Decimal(5, 2)
   taxInclusive         Boolean               @default(true) @map("tax_inclusive")
-  refillDays           Int?                  @map("refill_days")
   imageUrl             String?               @map("image_url") @db.VarChar(500)
   sellOnline           Boolean               @default(false) @map("sell_online")
   webSlug              String?               @unique @map("web_slug") @db.VarChar(180)
@@ -1334,7 +1336,6 @@ model ProductCustomer {
   totalSpend         Decimal   @default(0) @map("total_spend") @db.Decimal(12, 2)
   ordersCount        Int       @default(0) @map("orders_count")
   lastOrderAt        DateTime? @map("last_order_at")
-  nextRefillDueAt    DateTime? @map("next_refill_due_at")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
@@ -1345,7 +1346,6 @@ model ProductCustomer {
   @@index([phoneNorm])
   @@index([secondaryPhoneNorm])
   @@index([segment])
-  @@index([nextRefillDueAt])
   @@map("product_customers")
 }
 
@@ -1403,10 +1403,6 @@ model Order {
   customerInformed  Boolean         @default(false) @map("customer_informed")
   backInStockDueAt  DateTime?       @map("back_in_stock_due_at")
 
-  // Replenishment Follow-up
-  nextRefillDate    DateTime?       @map("next_refill_date")
-  refillTaskId      Int?            @map("refill_task_id") @db.UnsignedInt
-
   createdById       Int             @map("created_by_id") @db.UnsignedInt
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
@@ -1427,7 +1423,6 @@ model Order {
   @@index([status])
   @@index([paymentStatus])
   @@index([trackingNumber])
-  @@index([nextRefillDate])
   @@index([createdAt])
   @@map("orders")
 }
@@ -1437,6 +1432,7 @@ model OrderItem {
   orderId    Int      @map("order_id") @db.UnsignedInt
   productId  Int      @map("product_id") @db.UnsignedInt
   quantity   Int      @default(1)
+  unit       String   @default("pcs") @db.VarChar(30)
   unitPrice     Decimal  @map("unit_price") @db.Decimal(10, 2)
   totalPrice    Decimal  @map("total_price") @db.Decimal(12, 2)
   hsnCode       String?  @map("hsn_code") @db.VarChar(20)
@@ -1447,7 +1443,6 @@ model OrderItem {
   sgstAmount    Decimal  @default(0) @map("sgst_amount") @db.Decimal(12, 2)
   igstAmount    Decimal  @default(0) @map("igst_amount") @db.Decimal(12, 2)
   totalTax      Decimal  @default(0) @map("total_tax") @db.Decimal(12, 2)
-  refillDays    Int?     @map("refill_days")
 
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id])
@@ -1722,4 +1717,63 @@ model TherapySession {
   @@index([executionStatus])
   @@index([paymentStatus])
   @@map("therapy_sessions")
+}
+
+// ============================================================
+// TREATMENT PACKAGES (REUSABLE BILLING TEMPLATES)
+// ============================================================
+
+model TreatmentPackage {
+  id           Int                    @id @default(autoincrement()) @db.UnsignedInt
+  code         String                 @unique @db.VarChar(50)
+  name         String                 @db.VarChar(150)
+  description  String?                @db.Text
+  durationDays Int                    @default(1) @map("duration_days")
+  sacCode      String                 @default("999311") @map("sac_code") @db.VarChar(20)
+  gstRate      Decimal                @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive Boolean                @default(true) @map("tax_inclusive")
+  totalPrice   Decimal                @default(0) @map("total_price") @db.Decimal(12, 2)
+  isActive     Boolean                @default(true) @map("is_active")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  items        TreatmentPackageItem[]
+
+  @@index([isActive])
+  @@map("treatment_packages")
+}
+
+model TreatmentPackageItem {
+  id           Int              @id @default(autoincrement()) @db.UnsignedInt
+  packageId    Int              @map("package_id") @db.UnsignedInt
+  description  String           @db.VarChar(255)
+  hsnSac       String?          @map("hsn_sac") @db.VarChar(20)
+  quantity     Int              @default(1)
+  unitPrice    Decimal          @default(0) @map("unit_price") @db.Decimal(12, 2)
+  gstRate      Decimal          @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive Boolean          @default(true) @map("tax_inclusive")
+
+  package      TreatmentPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@index([packageId])
+  @@map("treatment_package_items")
+}
+
+// ============================================================
+// LAB TESTS CATALOG (SETTINGS MASTER)
+// ============================================================
+
+model LabTest {
+  id           Int      @id @default(autoincrement()) @db.UnsignedInt
+  name         String   @unique @db.VarChar(150)
+  category     String   @default("blood_test") @db.VarChar(40) // blood_test | scan | x_ray | urine | other
+  sacCode      String   @default("999312") @map("sac_code") @db.VarChar(20)
+  gstRate      Decimal  @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  price        Decimal  @default(0) @db.Decimal(10, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@map("lab_tests")
 }

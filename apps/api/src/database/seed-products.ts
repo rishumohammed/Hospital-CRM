@@ -63,7 +63,6 @@ export async function seedProductModule() {
       mrp: 290.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '200ml Bottle',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -79,7 +78,6 @@ export async function seedProductModule() {
       mrp: 540.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 45,
       packSize: '450ml Economy Pack',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -95,7 +93,6 @@ export async function seedProductModule() {
       mrp: 320.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '200ml Bottle',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -111,7 +108,6 @@ export async function seedProductModule() {
       mrp: 360.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '200ml Bottle',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -127,7 +123,6 @@ export async function seedProductModule() {
       mrp: 410.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 45,
       packSize: '250ml Glass Bottle',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -143,7 +138,6 @@ export async function seedProductModule() {
       mrp: 340.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '200ml Bottle',
       status: 'approved',
       stockStatus: 'out_of_stock', // OOS for waitlist demonstration
@@ -159,7 +153,6 @@ export async function seedProductModule() {
       mrp: 220.00,
       taxPercent: 12.00,
       prescriptionRequired: false,
-      refillDays: 20,
       packSize: '200ml Liquid Extract',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -175,7 +168,6 @@ export async function seedProductModule() {
       mrp: 260.00,
       taxPercent: 12.00,
       prescriptionRequired: false,
-      refillDays: 20,
       packSize: '200ml Liquid Extract',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -191,7 +183,6 @@ export async function seedProductModule() {
       mrp: 310.00,
       taxPercent: 12.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '200ml Liquid Extract',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -207,7 +198,6 @@ export async function seedProductModule() {
       mrp: 240.00,
       taxPercent: 12.00,
       prescriptionRequired: false,
-      refillDays: 20,
       packSize: '200ml Liquid Extract',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -223,7 +213,6 @@ export async function seedProductModule() {
       mrp: 160.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '100g Airtight Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -239,7 +228,6 @@ export async function seedProductModule() {
       mrp: 190.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '100g Airtight Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -255,7 +243,6 @@ export async function seedProductModule() {
       mrp: 280.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '100g Airtight Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -271,7 +258,6 @@ export async function seedProductModule() {
       mrp: 175.00,
       taxPercent: 5.00,
       prescriptionRequired: false,
-      refillDays: 30,
       packSize: '100g Jar',
       status: 'approved',
       stockStatus: 'out_of_stock', // OOS for testing waitlists
@@ -287,7 +273,6 @@ export async function seedProductModule() {
       mrp: 490.00,
       taxPercent: 12.00,
       prescriptionRequired: true, // Rx Required
-      refillDays: 30,
       packSize: '150g Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -303,7 +288,6 @@ export async function seedProductModule() {
       mrp: 520.00,
       taxPercent: 12.00,
       prescriptionRequired: true, // Rx Required
-      refillDays: 30,
       packSize: '150g Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -319,7 +303,6 @@ export async function seedProductModule() {
       mrp: 460.00,
       taxPercent: 12.00,
       prescriptionRequired: true, // Rx Required
-      refillDays: 30,
       packSize: '150g Jar',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -335,7 +318,6 @@ export async function seedProductModule() {
       mrp: 680.00,
       taxPercent: 12.00,
       prescriptionRequired: true, // Rx Required
-      refillDays: 45,
       packSize: '100 Tablets Pack',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -351,7 +333,6 @@ export async function seedProductModule() {
       mrp: 560.00,
       taxPercent: 12.00,
       prescriptionRequired: true, // Rx Required
-      refillDays: 45,
       packSize: '100 Tablets Pack',
       status: 'approved',
       stockStatus: 'in_stock',
@@ -367,7 +348,6 @@ export async function seedProductModule() {
       mrp: 420.00,
       taxPercent: 12.00,
       prescriptionRequired: false,
-      refillDays: 45,
       packSize: '100 Tablets Pack',
       status: 'approved',
       stockStatus: 'out_of_stock', // OOS for testing waitlists
@@ -388,7 +368,6 @@ export async function seedProductModule() {
         categoryId: category.id,
         price: p.mrp,
         prescriptionRequired: p.prescriptionRequired,
-        refillDays: p.refillDays,
         packSize: p.packSize,
         status: p.status,
         stockStatus: p.stockStatus,
@@ -405,7 +384,6 @@ export async function seedProductModule() {
         categoryId: category.id,
         price: p.mrp,
         prescriptionRequired: p.prescriptionRequired,
-        refillDays: p.refillDays,
         packSize: p.packSize,
         status: p.status,
         stockStatus: p.stockStatus,
@@ -638,28 +616,9 @@ export async function seedProductModule() {
           addedById: prodCaller.id,
         },
       });
-
-      // If converted and refill days exist, schedule refill reminder task
-      if (ls.status === 'converted' && product.refillDays) {
-        const reminderDue = new Date();
-        reminderDue.setDate(reminderDue.getDate() + Math.max(product.refillDays - 5, 1));
-
-        await prisma.task.deleteMany({ where: { leadId: lead.id, type: 'refill_reminder' } });
-        await prisma.task.create({
-          data: {
-            title: `Refill Reminder: ${product.name} (order #${(ls as any).orderRef})`,
-            type: 'refill_reminder',
-            dueAt: reminderDue,
-            priority: 'warm',
-            status: 'open',
-            ownerId: prodCaller.id,
-            leadId: lead.id,
-          },
-        });
-      }
     }
   }
-  console.log(`✓ Seeded ${leadSeeds.length} Product Leads (new, contacted, interested, converted, closed) with interests and refill reminders`);
+  console.log(`✓ Seeded ${leadSeeds.length} Product Leads (new, contacted, interested, converted, closed) with interests`);
 
   // 7. Seed 2 Waitlist entries on Out-of-Stock items
   const waitlistLead1 = await prisma.lead.findFirst({ where: { mobile: '+919800010002' } });

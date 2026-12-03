@@ -97,7 +97,7 @@
     <div v-else-if="caseData" class="space-y-6">
       <!-- Patient & Case Header Card -->
       <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 dark:border-slate-700">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="flex flex-col md:flex-row md:items-stretch justify-between gap-6">
           <div class="flex items-start space-x-4">
             <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 text-white flex items-center justify-center font-semibold text-2xl shadow-lg shadow-teal-500/20 flex-shrink-0">
               {{ caseData.patient?.name ? caseData.patient.name.charAt(0).toUpperCase() : 'P' }}
@@ -160,56 +160,32 @@
             </div>
           </div>
 
-          <!-- Quick Actions -->
-          <div class="flex items-center space-x-2">
-            <a
-              :href="`tel:${caseData.patient?.mobileNorm}`"
-              class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors"
-            >
-              <UIcon name="i-heroicons-phone" class="w-4 h-4" />
-              <span>{{ t('common.call') }}</span>
-            </a>
-            <a
-              :href="`https://wa.me/${caseData.patient?.mobileNorm?.replace(/[^0-9]/g, '')}`"
-              target="_blank"
-              class="px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/50 dark:hover:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors"
-            >
-              <UIcon name="i-heroicons-chat-bubble-left-right" class="w-4 h-4" />
-              <span>{{ t('common.whatsapp') }}</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Stage Stepper -->
-        <div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-700/60 overflow-x-auto">
-          <div class="flex items-center justify-between min-w-[650px] relative">
-            <div
-              v-for="(stg, idx) in stagesList"
-              :key="stg.key"
-              class="flex flex-col items-center relative z-10"
-            >
-              <div
-                :class="[
-                  'w-9 h-9 rounded-full flex items-center justify-center font-semibold text-xs transition-all shadow-sm',
-                  getStepClass(stg.key)
-                ]"
+          <!-- Quick Actions & Status -->
+          <div class="flex flex-col items-start md:items-end justify-between gap-3 shrink-0">
+            <div class="flex items-center space-x-2">
+              <a
+                :href="`tel:${caseData.patient?.mobileNorm}`"
+                class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors"
               >
-                <UIcon
-                  v-if="isStepCompleted(stg.key)"
-                  name="i-heroicons-check"
-                  class="w-5 h-5 text-white"
-                />
-                <span v-else>{{ idx + 1 }}</span>
-              </div>
+                <UIcon name="i-heroicons-phone" class="w-4 h-4" />
+                <span>{{ t('common.call') }}</span>
+              </a>
+              <a
+                :href="`https://wa.me/${caseData.patient?.mobileNorm?.replace(/[^0-9]/g, '')}`"
+                target="_blank"
+                class="px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/50 dark:hover:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors"
+              >
+                <UIcon name="i-heroicons-chat-bubble-left-right" class="w-4 h-4" />
+                <span>{{ t('common.whatsapp') }}</span>
+              </a>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</span>
               <span
-                :class="[
-                  'text-xs font-semibold mt-2 whitespace-nowrap',
-                  caseData.stage === stg.key
-                    ? 'text-teal-600 dark:text-teal-400 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400'
-                ]"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800"
               >
-                {{ stg.label }}
+                <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+                <span>{{ currentStageLabel }}</span>
               </span>
             </div>
           </div>
@@ -600,7 +576,6 @@
             <thead>
               <tr class="border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-semibold">
                 <th class="py-3 px-3">Test & Category</th>
-                <th class="py-3 px-3">Provider</th>
                 <th class="py-3 px-3">Charges (₹)</th>
                 <th class="py-3 px-3">Status</th>
                 <th class="py-3 px-3">Report / Review</th>
@@ -612,11 +587,6 @@
                 <td class="py-3 px-3">
                   <div class="font-bold text-slate-800 dark:text-slate-100">{{ lab.testName }}</div>
                   <div class="text-[11px] text-slate-500 capitalize">{{ (lab.category || 'other').replace('_', ' ') }}</div>
-                </td>
-                <td class="py-3 px-3">
-                  <span class="px-2 py-0.5 rounded-md font-semibold text-[11px] bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                    {{ lab.provider === 'in_house' ? 'In-House Lab' : 'Referral Partner' }}
-                  </span>
                 </td>
                 <td class="py-3 px-3 font-mono font-bold text-slate-700 dark:text-slate-200">
                   ₹{{ Number(lab.billingAmount || 0).toLocaleString('en-IN') }}
@@ -637,11 +607,20 @@
                     {{ (lab.status || 'ordered').replace('_', ' ') }}
                   </span>
                 </td>
-                <td class="py-3 px-3 max-w-[200px]">
-                  <div v-if="lab.reportUrl" class="flex items-center gap-1.5 text-indigo-600 font-semibold hover:underline">
-                    <UIcon name="i-heroicons-document-arrow-down" class="w-4 h-4" />
-                    <a :href="lab.reportUrl" target="_blank" class="truncate">{{ lab.reportFileName || 'Download Report' }}</a>
-                  </div>
+                <td class="py-3 px-3 max-w-[220px]">
+                  <button
+                    v-if="lab.reportUrl"
+                    type="button"
+                    @click="openReportPreview(lab)"
+                    class="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-semibold hover:underline max-w-full cursor-pointer"
+                    :title="lab.reportFileName || 'View Report'"
+                  >
+                    <UIcon
+                      :name="isImageReport(lab.reportUrl, lab.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
+                      class="w-4 h-4 flex-shrink-0"
+                    />
+                    <span class="truncate">{{ lab.reportFileName || 'View Report' }}</span>
+                  </button>
                   <div v-if="lab.doctorReview" class="text-[11px] text-slate-600 dark:text-slate-300 italic truncate" :title="lab.doctorReview">
                     Dr: {{ lab.doctorReview }}
                   </div>
@@ -1727,95 +1706,21 @@
         </div>
 
         <form @submit.prevent="submitLabOrder" class="space-y-4">
-          <!-- Quick test selection chips -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-              Quick Test Presets
-            </label>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                v-for="preset in ['Complete Blood Count (CBC)', 'Liver Function Test (LFT)', 'Kidney Function Test (KFT)', 'HbA1c & Fasting Glucose', 'Lipid Profile', 'X-Ray Lumbar Spine AP/LAT', 'Ultrasound Whole Abdomen', 'MRI Cervical Spine']"
-                :key="preset"
-                type="button"
-                @click="labOrderForm.testName = preset"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors"
-              >
-                + {{ preset }}
-              </button>
-            </div>
-          </div>
-
           <div>
             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Test / Scan Name *
             </label>
-            <input
+            <select
               v-model="labOrderForm.testName"
-              type="text"
+              @change="onLabTestSelected"
               required
-              placeholder="e.g. Complete Blood Count (CBC) or X-Ray Spine"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Category *
-              </label>
-              <select
-                v-model="labOrderForm.category"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
-              >
-                <option value="blood_test">Blood Investigation</option>
-                <option value="radiology_scan">Radiology / X-Ray / Scan</option>
-                <option value="biochemistry">Biochemistry</option>
-                <option value="pathology">Pathology</option>
-                <option value="other">Other Diagnostic</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Diagnostic Provider *
-              </label>
-              <select
-                v-model="labOrderForm.provider"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
-              >
-                <option value="in_house">In-House Hospital Lab</option>
-                <option value="referral_partner">Referral Diagnostic Partner</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Billing Amount (₹ INR) *
-              </label>
-              <input
-                v-model.number="labOrderForm.billingAmount"
-                type="number"
-                min="0"
-                step="50"
-                required
-                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-mono font-bold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Payment Status
-              </label>
-              <select
-                v-model="labOrderForm.paymentStatus"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
-              >
-                <option value="pending">Pending (Pay at Labs)</option>
-                <option value="paid">Paid & Settled</option>
-              </select>
-            </div>
+            >
+              <option value="" disabled>-- Select Test / Scan --</option>
+              <option v-for="lt in labTestsCatalog" :key="lt.id" :value="lt.name">
+                {{ lt.name }}
+              </option>
+            </select>
           </div>
 
           <div>
@@ -1862,29 +1767,48 @@
         <form @submit.prevent="submitLabUpdate" class="space-y-4">
           <div>
             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Investigation Status *
+              Report Document / File
             </label>
-            <select
-              v-model="labUpdateForm.status"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+            <div
+              v-if="labUpdateForm.reportUrl && labUpdateForm.reportUrl.startsWith('data:')"
+              class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
             >
-              <option value="ordered">Ordered</option>
-              <option value="sample_collected">Sample Collected</option>
-              <option value="report_uploaded">Report Uploaded / Document Ready</option>
-              <option value="reviewed">Doctor Reviewed</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Report Document URL or File Name
-            </label>
+              <div class="flex items-center gap-2 min-w-0">
+                <UIcon
+                  :name="isImageReport(labUpdateForm.reportUrl, labUpdateForm.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
+                  class="w-4 h-4 text-indigo-600 flex-shrink-0"
+                />
+                <span class="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {{ labUpdateForm.reportFileName || 'Uploaded Report File' }}
+                </span>
+              </div>
+              <button
+                type="button"
+                @click="clearLabUpdateFile"
+                class="text-rose-500 hover:text-rose-700 font-semibold text-[11px] flex-shrink-0 cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
             <input
+              v-else
               v-model="labUpdateForm.reportUrl"
               type="text"
-              placeholder="e.g. https://storage.hospital.in/reports/cbc-102.pdf or CBC_Report_Nov24.pdf"
+              placeholder="e.g. https://storage.hospital.in/reports/cbc-102.pdf"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
             />
+            <div class="mt-2 flex items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[11px] cursor-pointer transition-colors">
+                <UIcon name="i-heroicons-arrow-up-tray" class="w-3.5 h-3.5 text-indigo-600" />
+                <span>{{ labUpdateForm.reportUrl ? 'Replace File' : 'Upload PDF / Image' }}</span>
+                <input
+                  type="file"
+                  @change="handleLabFileUpload"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  class="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           <div>
@@ -1911,8 +1835,62 @@
       </div>
     </UModal>
 
+    <!-- 4b. Lab Report Preview Modal (PDF & Image) -->
+    <UModal v-model="showReportPreviewModal" :ui="{ width: 'sm:max-w-4xl' }">
+      <div class="p-5 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+              {{ reportPreview.fileName || 'Lab Report Preview' }}
+            </h3>
+            <p class="text-xs text-slate-500 truncate">{{ reportPreview.testName }}</p>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <a
+              v-if="reportPreview.rawUrl"
+              :href="reportPreview.rawUrl"
+              :download="reportPreview.fileName || 'lab-report'"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors"
+            >
+              <UIcon name="i-heroicons-arrow-down-tray" class="w-4 h-4" />
+              <span>Download</span>
+            </a>
+            <button @click="closeReportPreview" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer">
+              <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-900 rounded-2xl p-3 flex items-center justify-center min-h-[320px]">
+          <img
+            v-if="reportPreview.type === 'image'"
+            :src="reportPreview.displayUrl"
+            :alt="reportPreview.fileName || 'Lab report image'"
+            class="max-h-[72vh] w-auto rounded-xl object-contain"
+          />
+          <iframe
+            v-else-if="reportPreview.type === 'pdf'"
+            :src="reportPreview.displayUrl"
+            class="w-full h-[72vh] rounded-xl border border-slate-200 dark:border-slate-700 bg-white"
+          ></iframe>
+          <div v-else class="text-center py-10 space-y-3">
+            <UIcon name="i-heroicons-document-text" class="w-10 h-10 text-slate-400 mx-auto" />
+            <p class="text-xs text-slate-500">Preview not available for this file format.</p>
+            <a
+              v-if="reportPreview.rawUrl"
+              :href="reportPreview.rawUrl"
+              target="_blank"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+            >
+              Open Document
+            </a>
+          </div>
+        </div>
+      </div>
+    </UModal>
+
     <!-- 5. Prescribe & Dispense Medicine Modal -->
-    <UModal v-model="showPrescriptionModal">
+    <UModal v-model="showPrescriptionModal" :ui="{ width: 'sm:max-w-3xl' }">
       <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
           <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1925,62 +1903,112 @@
         </div>
 
         <form @submit.prevent="submitPrescription" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Select Medicine / Product *
-            </label>
-            <select
-              v-model="prescriptionForm.productId"
-              required
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-emerald-500"
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Medicines ({{ prescriptionForm.items.length }})
+            </span>
+            <button
+              type="button"
+              @click="addPrescriptionItem"
+              class="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 transition"
             >
-              <option value="" disabled>Select medicine from catalog</option>
-              <option v-for="prod in availableProducts" :key="prod.id" :value="prod.id">
-                {{ prod.name }} (SKU: {{ prod.sku }}) — ₹{{ prod.price }}
-              </option>
-            </select>
+              + Add Medicine
+            </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Quantity *
-              </label>
-              <input
-                v-model.number="prescriptionForm.quantity"
-                type="number"
-                min="1"
-                required
-                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-mono font-bold"
-              />
-            </div>
+          <div class="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
+            <div
+              v-for="(item, idx) in prescriptionForm.items"
+              :key="idx"
+              class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 space-y-2.5"
+            >
+              <div class="grid grid-cols-12 gap-2.5 items-end">
+                <div class="col-span-12 sm:col-span-6">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Medicine / Product *
+                  </label>
+                  <select
+                    v-model="item.productId"
+                    required
+                    @change="onPrescriptionProductChange(item)"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="" disabled>Select medicine from catalog</option>
+                    <option v-for="prod in availableProducts" :key="prod.id" :value="prod.id">
+                      {{ prod.name }} (SKU: {{ prod.sku }}) — ₹{{ prod.price }} / {{ prod.unit || 'pcs' }}
+                    </option>
+                  </select>
+                </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Payment Method *
-              </label>
-              <select
-                v-model="prescriptionForm.paymentMethod"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-semibold"
-              >
-                <option value="upi">UPI / GPay / PhonePe</option>
-                <option value="cash">Cash at Counter</option>
-                <option value="card">Debit / Credit Card</option>
-              </select>
+                <div class="col-span-5 sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Quantity *
+                  </label>
+                  <input
+                    v-model.number="item.quantity"
+                    type="number"
+                    min="1"
+                    required
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs font-mono font-bold text-center"
+                  />
+                </div>
+
+                <div class="col-span-5 sm:col-span-3">
+                  <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    Unit *
+                  </label>
+                  <select
+                    v-model="item.unit"
+                    class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+                  >
+                    <option value="pcs">pcs</option>
+                    <option value="ml">ml</option>
+                    <option value="strip">strip</option>
+                    <option value="tab">tab</option>
+                    <option value="bottle">bottle</option>
+                    <option value="pack">pack</option>
+                    <option value="box">box</option>
+                    <option value="g">g</option>
+                    <option value="kg">kg</option>
+                    <option value="sachet">sachet</option>
+                  </select>
+                </div>
+
+                <div class="col-span-2 sm:col-span-1 flex justify-end">
+                  <button
+                    v-if="prescriptionForm.items.length > 1"
+                    type="button"
+                    @click="removePrescriptionItem(idx)"
+                    class="p-2 text-rose-500 hover:text-rose-700 text-sm font-bold"
+                    title="Remove medicine"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Dosage &amp; Administration Instructions *
+                </label>
+                <input
+                  v-model="item.dosageInstructions"
+                  type="text"
+                  required
+                  placeholder="e.g. 1 tablet twice daily after meals for 14 days"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
+                />
+              </div>
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Dosage & Administration Instructions *
-            </label>
-            <input
-              v-model="prescriptionForm.dosageInstructions"
-              type="text"
-              required
-              placeholder="e.g. 1 tablet twice daily after meals for 14 days"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
-            />
+          <div class="flex justify-end pt-1">
+            <div class="px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-right">
+              <div class="text-[10px] uppercase font-semibold text-emerald-700 dark:text-emerald-300">Estimated Total</div>
+              <div class="text-base font-bold font-mono text-emerald-800 dark:text-emerald-200">
+                ₹{{ prescriptionEstimatedTotal.toLocaleString('en-IN') }}
+              </div>
+            </div>
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
@@ -2058,9 +2086,11 @@ const declineReasons = ref<any[]>([]);
 
 const showTreatmentModal = ref(false);
 const submittingTreatment = ref(false);
+const localToday = () => new Date().toLocaleDateString('en-CA');
+
 const treatmentForm = ref({
   treatmentCompletedAt: '',
-  dischargeDate: '',
+  dischargeDate: localToday(),
   notes: '',
   generateSummary: true,
 });
@@ -2083,7 +2113,7 @@ const aftercareForm = ref({
   escalationReason: '',
   feedbackScore: 9,
   reviewVisitBooked: false,
-  reviewDate: '',
+  reviewDate: localToday(),
   closeCase: false,
   closureCodeId: '',
   notes: '',
@@ -2091,7 +2121,7 @@ const aftercareForm = ref({
 
 const advanceForm = ref({
   stage: 'counseling_estimate',
-  expectedAdmissionDate: '',
+  expectedAdmissionDate: localToday(),
   notStartedReasonId: null as string | null,
   note: '',
 });
@@ -2129,11 +2159,14 @@ const missedForm = ref({
 
 const showLabOrderModal = ref(false);
 const submittingLabOrder = ref(false);
+const labTestsCatalog = ref<any[]>([]);
 const labOrderForm = ref({
   testName: '',
   category: 'blood_test',
   provider: 'in_house',
-  billingAmount: 500,
+  billingAmount: 0,
+  sacCode: '999312',
+  gstRate: 0,
   clinicalNotes: '',
   paymentStatus: 'pending',
 });
@@ -2148,15 +2181,38 @@ const labUpdateForm = ref({
   doctorReview: '',
 });
 
+const showReportPreviewModal = ref(false);
+const reportPreview = ref({
+  testName: '',
+  fileName: '',
+  rawUrl: '',
+  displayUrl: '',
+  type: 'other' as 'image' | 'pdf' | 'other',
+  isBlob: false,
+});
+
 const showPrescriptionModal = ref(false);
 const submittingPrescription = ref(false);
 const prescriptionForm = ref({
-  productId: '' as string | number,
-  quantity: 1,
-  dosageInstructions: '1 tablet twice daily after meals',
+  items: [
+    {
+      productId: '' as string | number,
+      quantity: 1,
+      unit: 'pcs',
+      dosageInstructions: '1 tablet twice daily after meals',
+    },
+  ],
   paymentMethod: 'upi' as 'cash' | 'upi' | 'card',
-  paymentStatus: 'paid' as 'pending' | 'paid',
+  paymentStatus: 'pending' as 'pending' | 'paid',
   customerNotes: '',
+});
+
+const prescriptionEstimatedTotal = computed(() => {
+  return prescriptionForm.value.items.reduce((sum, item) => {
+    const prod = availableProducts.value.find((p: any) => p.id === Number(item.productId));
+    const price = prod ? Number(prod.price || 0) : 0;
+    return sum + price * Math.max(1, Number(item.quantity || 1));
+  }, 0);
 });
 
 const activeSchedule = computed(() => {
@@ -2286,6 +2342,12 @@ const stagesList = computed(() => {
   ];
 });
 
+const currentStageLabel = computed(() => {
+  const stage = caseData.value?.stage;
+  if (!stage) return '—';
+  return stagesList.value.find((s) => s.key === stage)?.label || stage;
+});
+
 function getStepOrder(stage: string): number {
   const map: Record<string, number> = {
     visited: 1,
@@ -2382,7 +2444,7 @@ function openAdvanceModal() {
 
   advanceForm.value = {
     stage: nextStage,
-    expectedAdmissionDate: caseData.value.expectedAdmissionDate ? new Date(caseData.value.expectedAdmissionDate).toISOString().split('T')[0] : '',
+    expectedAdmissionDate: caseData.value.expectedAdmissionDate ? new Date(caseData.value.expectedAdmissionDate).toLocaleDateString('en-CA') : localToday(),
     notStartedReasonId: caseData.value.notStartedReasonId || null,
     note: '',
   };
@@ -2630,7 +2692,7 @@ function openAftercareCallModal() {
     escalationReason: '',
     feedbackScore: 9,
     reviewVisitBooked: false,
-    reviewDate: '',
+    reviewDate: localToday(),
     closeCase: false,
     closureCodeId: closureCodes.value[0]?.id || '',
     notes: '',
@@ -2798,12 +2860,38 @@ async function submitMissed() {
   }
 }
 
+async function fetchLabTestsCatalog() {
+  if (labTestsCatalog.value.length > 0) return;
+  try {
+    const res: any = await $fetch(`${config.public.apiBase}/lab-tests`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    labTestsCatalog.value = res?.data || [];
+  } catch {
+    labTestsCatalog.value = [];
+  }
+}
+
+function onLabTestSelected() {
+  const found = labTestsCatalog.value.find((lt) => lt.name === labOrderForm.value.testName);
+  if (found) {
+    labOrderForm.value.category = found.category || 'blood_test';
+    labOrderForm.value.billingAmount = Number(found.price || 0);
+    labOrderForm.value.sacCode = found.sacCode || '999312';
+    labOrderForm.value.gstRate = Number(found.gstRate || 0);
+  }
+}
+
 function openLabOrderModal() {
+  fetchLabTestsCatalog();
   labOrderForm.value = {
     testName: '',
     category: 'blood_test',
     provider: 'in_house',
-    billingAmount: 500,
+    billingAmount: 0,
+    sacCode: '999312',
+    gstRate: 0,
     clinicalNotes: '',
     paymentStatus: 'pending',
   };
@@ -2821,7 +2909,9 @@ async function submitLabOrder() {
         testName: labOrderForm.value.testName,
         category: labOrderForm.value.category,
         provider: labOrderForm.value.provider,
-        billingAmount: Number(labOrderForm.value.billingAmount),
+        billingAmount: Number(labOrderForm.value.billingAmount || 0),
+        sacCode: labOrderForm.value.sacCode || undefined,
+        gstRate: Number(labOrderForm.value.gstRate || 0),
         clinicalNotes: labOrderForm.value.clinicalNotes || undefined,
         paymentStatus: labOrderForm.value.paymentStatus,
       },
@@ -2833,6 +2923,96 @@ async function submitLabOrder() {
   } finally {
     submittingLabOrder.value = false;
   }
+}
+
+function isImageReport(url?: string, fileName?: string): boolean {
+  const u = (url || '').toLowerCase();
+  const f = (fileName || '').toLowerCase();
+  return (
+    u.startsWith('data:image/') ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/.test(u) ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(f)
+  );
+}
+
+function isPdfReport(url?: string, fileName?: string): boolean {
+  const u = (url || '').toLowerCase();
+  const f = (fileName || '').toLowerCase();
+  return u.startsWith('data:application/pdf') || /\.pdf(\?|$)/.test(u) || /\.pdf$/.test(f);
+}
+
+async function openReportPreview(lab: any) {
+  if (reportPreview.value.isBlob && reportPreview.value.displayUrl) {
+    URL.revokeObjectURL(reportPreview.value.displayUrl);
+  }
+  const rawUrl = lab.reportUrl || '';
+  const fileName = lab.reportFileName || (rawUrl.startsWith('data:') ? 'Lab_Report' : rawUrl.split('/').pop() || 'Lab_Report');
+
+  if (isImageReport(rawUrl, fileName)) {
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl: rawUrl,
+      type: 'image',
+      isBlob: false,
+    };
+  } else if (isPdfReport(rawUrl, fileName)) {
+    let displayUrl = rawUrl;
+    let isBlob = false;
+    if (rawUrl.startsWith('data:')) {
+      try {
+        const res = await fetch(rawUrl);
+        const blob = await res.blob();
+        displayUrl = URL.createObjectURL(blob);
+        isBlob = true;
+      } catch {
+        displayUrl = rawUrl;
+      }
+    }
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl,
+      type: 'pdf',
+      isBlob,
+    };
+  } else {
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl: rawUrl,
+      type: 'other',
+      isBlob: false,
+    };
+  }
+  showReportPreviewModal.value = true;
+}
+
+function closeReportPreview() {
+  if (reportPreview.value.isBlob && reportPreview.value.displayUrl) {
+    URL.revokeObjectURL(reportPreview.value.displayUrl);
+  }
+  showReportPreviewModal.value = false;
+}
+
+function handleLabFileUpload(e: Event) {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+  labUpdateForm.value.reportFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = () => {
+    labUpdateForm.value.reportUrl = reader.result as string;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearLabUpdateFile() {
+  labUpdateForm.value.reportUrl = '';
+  labUpdateForm.value.reportFileName = '';
 }
 
 function openLabUpdateModal(lab: any) {
@@ -2850,14 +3030,26 @@ async function submitLabUpdate() {
   if (!selectedLab.value) return;
   submittingLabUpdate.value = true;
   try {
+    const nextStatus = labUpdateForm.value.doctorReview?.trim()
+      ? 'reviewed'
+      : labUpdateForm.value.reportUrl && (selectedLab.value.status === 'ordered' || selectedLab.value.status === 'sample_collected')
+      ? 'report_uploaded'
+      : selectedLab.value.status || 'report_uploaded';
+
+    const resolvedFileName =
+      labUpdateForm.value.reportFileName ||
+      (labUpdateForm.value.reportUrl && !labUpdateForm.value.reportUrl.startsWith('data:')
+        ? labUpdateForm.value.reportUrl.split('/').pop()
+        : undefined);
+
     await $fetch(`${config.public.apiBase}/labs/${selectedLab.value.id}`, {
       method: 'PATCH',
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
       body: {
-        status: labUpdateForm.value.status,
+        status: nextStatus,
         reportUrl: labUpdateForm.value.reportUrl || undefined,
-        reportFileName: labUpdateForm.value.reportUrl ? labUpdateForm.value.reportUrl.split('/').pop() : undefined,
+        reportFileName: resolvedFileName,
         doctorReview: labUpdateForm.value.doctorReview || undefined,
       },
     });
@@ -2870,19 +3062,53 @@ async function submitLabUpdate() {
   }
 }
 
+function onPrescriptionProductChange(item: { productId: string | number; unit: string }) {
+  const prod = availableProducts.value.find((p: any) => p.id === Number(item.productId));
+  if (prod?.unit) {
+    item.unit = prod.unit;
+  }
+}
+
 function openPrescriptionModal() {
+  const firstProd = availableProducts.value[0];
   prescriptionForm.value = {
-    productId: availableProducts.value[0]?.id || '',
-    quantity: 1,
-    dosageInstructions: '1 tablet twice daily after meals',
+    items: [
+      {
+        productId: firstProd?.id || '',
+        quantity: 1,
+        unit: firstProd?.unit || 'pcs',
+        dosageInstructions: '1 tablet twice daily after meals',
+      },
+    ],
     paymentMethod: 'upi',
-    paymentStatus: 'paid',
+    paymentStatus: 'pending',
     customerNotes: '',
   };
   showPrescriptionModal.value = true;
 }
 
+function addPrescriptionItem() {
+  const firstProd = availableProducts.value[0];
+  prescriptionForm.value.items.push({
+    productId: firstProd?.id || '',
+    quantity: 1,
+    unit: firstProd?.unit || 'pcs',
+    dosageInstructions: '1 tablet twice daily after meals',
+  });
+}
+
+function removePrescriptionItem(idx: number) {
+  if (prescriptionForm.value.items.length > 1) {
+    prescriptionForm.value.items.splice(idx, 1);
+  }
+}
+
 async function submitPrescription() {
+  const validItems = prescriptionForm.value.items.filter((i) => i.productId && Number(i.quantity) > 0);
+  if (validItems.length === 0) {
+    alert('Please select at least one medicine.');
+    return;
+  }
   submittingPrescription.value = true;
   try {
     await $fetch(`${config.public.apiBase}/cases/${caseId}/prescriptions`, {
@@ -2890,13 +3116,12 @@ async function submitPrescription() {
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
       body: {
-        items: [
-          {
-            productId: Number(prescriptionForm.value.productId),
-            quantity: Number(prescriptionForm.value.quantity),
-            dosageInstructions: prescriptionForm.value.dosageInstructions,
-          },
-        ],
+        items: validItems.map((i) => ({
+          productId: Number(i.productId),
+          quantity: Number(i.quantity),
+          unit: i.unit || 'pcs',
+          dosageInstructions: i.dosageInstructions,
+        })),
         paymentMethod: prescriptionForm.value.paymentMethod,
         paymentStatus: prescriptionForm.value.paymentStatus,
         customerNotes: `Prescription issued for Case #${caseId}`,

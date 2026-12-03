@@ -9,7 +9,7 @@
           <span>Testimonials</span>
         </div>
         <h1 class="text-2xl font-semibold text-slate-900 dark:text-slate-100 flex items-center space-x-2">
-          <span>📜</span>
+          <UIcon name="i-heroicons-document-text" class="w-6 h-6 text-teal-600" />
           <span>{{ t('testimonials.library_admin') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 font-semibold">
             {{ testimonials.length }} Total
@@ -35,7 +35,7 @@
 
     <!-- Plain Rule Banner -->
     <div class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200 text-xs sm:text-sm font-semibold flex items-center gap-3 shadow-xs">
-      <span class="text-xl">⚖️</span>
+      <UIcon name="i-heroicons-shield-check" class="w-5 h-5 text-teal-600 flex-shrink-0" />
       <div class="flex-1">
         <strong class="font-semibold">{{ t('testimonials.library_rule') }}</strong>
         <p class="text-xs text-teal-800 dark:text-teal-300 font-normal mt-0.5">
@@ -54,7 +54,7 @@
           placeholder="Search by title, summary, or reference..."
           class="w-full h-11 pl-9 pr-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-teal-500"
         />
-        <span class="absolute left-3 top-3 text-slate-400 text-xs">🔍</span>
+        <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
       </div>
 
       <!-- Language Filter -->
@@ -91,8 +91,8 @@
 
       <!-- Empty State -->
       <div v-else-if="filteredItems.length === 0" class="p-12 text-center space-y-3">
-        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-2xl">
-          📜
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-document-text" class="w-8 h-8" />
         </div>
         <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">No testimonials found</h3>
         <p class="text-xs text-slate-500 max-w-sm mx-auto">
@@ -128,7 +128,7 @@
             >
               <td class="py-3.5 px-4 max-w-xs">
                 <div class="flex items-center gap-2">
-                  <span class="text-base">{{ getTypeIcon(item.type) }}</span>
+                  <UIcon :name="getTypeIcon(item.type)" class="w-4 h-4 text-slate-500" />
                   <div class="truncate">
                     <a
                       :href="item.url"
@@ -214,7 +214,7 @@
             v-if="hasPiiWarning"
             class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold"
           >
-            ⚠️ Privacy Violation: Phone number pattern detected in title or summary. Please remove it before saving.
+            Privacy Violation: Phone number pattern detected in title or summary. Please remove it before saving.
           </div>
 
           <form @submit.prevent="submitForm" class="space-y-3.5">
@@ -240,10 +240,10 @@
                   v-model="form.type"
                   class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-teal-500"
                 >
-                  <option value="video">Video (🎥)</option>
-                  <option value="text">Text (📝)</option>
-                  <option value="pdf">PDF (📄)</option>
-                  <option value="image">Image (🖼️)</option>
+                  <option value="video">Video</option>
+                  <option value="text">Text</option>
+                  <option value="pdf">PDF</option>
+                  <option value="image">Image</option>
                 </select>
               </div>
 
@@ -419,10 +419,10 @@ const filteredItems = computed(() => {
 
 function getTypeIcon(type: string) {
   switch (type) {
-    case 'video': return '🎥';
-    case 'pdf': return '📄';
-    case 'image': return '🖼️';
-    default: return '📝';
+    case 'video': return 'i-heroicons-video-camera';
+    case 'pdf': return 'i-heroicons-document-text';
+    case 'image': return 'i-heroicons-photo';
+    default: return 'i-heroicons-document';
   }
 }
 

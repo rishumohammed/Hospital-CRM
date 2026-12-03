@@ -40,7 +40,7 @@
         ]"
         @click="setLeadType('treatment')"
       >
-        <span>🏥</span>
+        <UIcon name="i-heroicons-heart" class="w-3.5 h-3.5" />
         <span>Treatment Leads</span>
       </button>
 
@@ -55,7 +55,7 @@
         ]"
         @click="setLeadType('product')"
       >
-        <span>📦</span>
+        <UIcon name="i-heroicons-shopping-bag" class="w-3.5 h-3.5" />
         <span>Product Leads</span>
       </button>
     </div>
@@ -124,7 +124,7 @@
           <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
             {{ selectedDateRange === 'today' ? "Today's Inquiries" : "Total Inquiries" }}
           </span>
-          <span class="text-base">📋</span>
+          <UIcon name="i-heroicons-clipboard-document-list" class="w-4 h-4 text-teal-600 dark:text-teal-300" />
         </div>
         <div class="mt-2 flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-bold text-teal-700 dark:text-teal-200">
@@ -155,7 +155,7 @@
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
           </span>
-          <span v-else class="text-base">🔴</span>
+          <span v-else class="w-2.5 h-2.5 rounded-full bg-rose-300 inline-block"></span>
         </div>
         <div class="mt-2 flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-bold text-rose-600 dark:text-rose-400">
@@ -182,7 +182,7 @@
           <span class="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
             {{ selectedDateRange === 'today' ? "Today's In Follow-up" : "In Follow-up" }}
           </span>
-          <span class="text-base">📞</span>
+          <UIcon name="i-heroicons-phone" class="w-4 h-4 text-amber-600 dark:text-amber-400" />
         </div>
         <div class="mt-2 flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400">
@@ -199,7 +199,7 @@
           class="mt-2.5 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900/80 text-amber-900 dark:text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer"
           title="Open Follow-up to view today's scheduled follow-ups"
         >
-          <span>📅</span>
+          <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
           <span>{{ tasksDueTodayCount }} Callbacks Due Today</span>
           <span class="text-amber-600 font-bold ml-0.5">→</span>
         </span>
@@ -218,7 +218,7 @@
             class="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-teal-500 focus:bg-white dark:focus:bg-slate-800 transition-all"
             placeholder="Search leads by patient name, phone number, or clinical concern..."
           />
-          <span class="absolute left-3.5 top-3 text-slate-400">🔍</span>
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
           <button
             v-if="filters.search"
             type="button"
@@ -237,8 +237,8 @@
             @change="onEmployeeFilterChange"
             class="w-full h-11 px-3 rounded-xl border border-teal-200 dark:border-teal-700/70 bg-teal-50/50 dark:bg-teal-950/30 text-teal-950 dark:text-teal-200 text-xs font-semibold focus:ring-2 focus:ring-teal-500 cursor-pointer shadow-2xs"
           >
-            <option value="">{{ activeLeadType === 'product' ? '👤 All Product Staff' : '👤 All Telecallers' }}</option>
-            <option value="unassigned">⚠️ Unassigned Leads</option>
+            <option value="">{{ activeLeadType === 'product' ? 'All Product Staff' : 'All Telecallers' }}</option>
+            <option value="unassigned">Unassigned Leads</option>
             <option
               v-for="staff in filteredStaffMembers"
               :key="staff.id"
@@ -268,7 +268,7 @@
 
           <!-- Active Telecaller Filter Pill -->
           <div v-if="filters.ownerId" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[11px] font-medium ml-1">
-            <span>👤 {{ selectedStaffName }}</span>
+            <span class="flex items-center gap-1"><UIcon name="i-heroicons-user" class="w-3 h-3" /> {{ selectedStaffName }}</span>
             <button
               type="button"
               @click="clearStaffFilter"
@@ -321,8 +321,8 @@
 
       <!-- Empty State -->
       <div v-else-if="leads.length === 0" class="p-12 text-center space-y-3">
-        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-2xl">
-          📭
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-user-group" class="w-8 h-8" />
         </div>
         <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">
           No leads found
@@ -368,7 +368,7 @@
                     : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600'
                 ]"
               >
-                {{ lead.priority === 'hot' ? '🔥 HOT' : lead.priority === 'warm' ? '⚡ WARM' : '❄️ COLD' }}
+                {{ lead.priority === 'hot' ? 'HOT' : lead.priority === 'warm' ? 'WARM' : 'COLD' }}
               </span>
 
               <!-- Status Badge (Color-coded for quick recognition) -->
@@ -395,10 +395,11 @@
               <!-- Call Count Pill (Shows call attempts) -->
               <span
                 v-if="(lead._count?.interactions || 0) > 0"
-                class="px-2 py-0.5 text-[10px] font-medium rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                class="px-2 py-0.5 text-[10px] font-medium rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1"
                 title="Number of call interactions logged"
               >
-                📞 {{ lead._count.interactions }} {{ lead._count.interactions === 1 ? 'call' : 'calls' }}
+                <UIcon name="i-heroicons-phone" class="w-3 h-3 text-slate-400" />
+                <span>{{ lead._count.interactions }} {{ lead._count.interactions === 1 ? 'call' : 'calls' }}</span>
               </span>
               <span
                 v-else-if="lead.status === 'new'"
@@ -431,8 +432,8 @@
               <span v-if="lead.age" class="text-xs text-slate-400">
                 • <strong class="text-slate-600 dark:text-slate-300 font-medium">{{ lead.age }} yrs</strong>
               </span>
-              <span v-if="lead.location" class="text-xs text-slate-400">
-                • <strong class="text-slate-600 dark:text-slate-300 font-medium">📍 {{ lead.location }}</strong>
+              <span v-if="lead.location" class="text-xs text-slate-400 inline-flex items-center gap-1">
+                • <UIcon name="i-heroicons-map-pin" class="w-3 h-3" /> <strong class="text-slate-600 dark:text-slate-300 font-medium">{{ lead.location }}</strong>
               </span>
             </div>
 
@@ -453,16 +454,19 @@
 
           <!-- Middle Row: Contact & Attribution Metadata -->
           <div class="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
-            <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">
-              📞 {{ lead.mobile }}
+            <span class="font-mono font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1">
+              <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-slate-400" />
+              <span>{{ lead.mobile }}</span>
             </span>
             <span v-if="lead.department?.labelEn" class="text-slate-300 dark:text-slate-600">•</span>
-            <span v-if="lead.department?.labelEn" class="text-slate-600 dark:text-slate-300">
-              🏥 {{ lead.department.labelEn }}
+            <span v-if="lead.department?.labelEn" class="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
+              <UIcon name="i-heroicons-building-office-2" class="w-3.5 h-3.5 text-slate-400" />
+              <span>{{ lead.department.labelEn }}</span>
             </span>
             <span v-if="lead.source?.labelEn" class="text-slate-300 dark:text-slate-600">•</span>
-            <span v-if="lead.source?.labelEn" class="text-slate-600 dark:text-slate-300">
-              📡 {{ lead.source.labelEn }}
+            <span v-if="lead.source?.labelEn" class="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
+              <UIcon name="i-heroicons-megaphone" class="w-3.5 h-3.5 text-slate-400" />
+              <span>{{ lead.source.labelEn }}</span>
             </span>
             <span class="text-slate-300 dark:text-slate-600">•</span>
 
@@ -475,11 +479,12 @@
               :class="lead.owner ? 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-teal-500 hover:text-teal-600' : 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100'"
               :title="lead.owner ? 'Click to reassign lead' : 'Click to assign lead'"
             >
-              <span>👤 {{ lead.owner?.name || 'Unassigned' }}</span>
+              <span class="inline-flex items-center gap-1"><UIcon name="i-heroicons-user" class="w-3 h-3" /> {{ lead.owner?.name || 'Unassigned' }}</span>
               <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold">{{ lead.owner ? '⇄' : '+ Assign' }}</span>
             </button>
-            <span v-else class="text-slate-600 dark:text-slate-400">
-              👤 {{ lead.owner?.name || 'Unassigned' }}
+            <span v-else class="text-slate-600 dark:text-slate-400 inline-flex items-center gap-1">
+              <UIcon name="i-heroicons-user" class="w-3 h-3" />
+              <span>{{ lead.owner?.name || 'Unassigned' }}</span>
             </span>
           </div>
 
@@ -488,11 +493,12 @@
             <!-- Left: Clinical Concern or Product Tags -->
             <div class="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
               <div v-if="lead.concern" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 max-w-xl truncate">
-                <span class="text-slate-400">📝</span>
+                <UIcon name="i-heroicons-document-text" class="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span class="truncate italic">"{{ lead.concern }}"</span>
               </div>
-              <span v-if="lead.campaign" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                📢 {{ lead.campaign.name }}
+              <span v-if="lead.campaign" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800 inline-flex items-center gap-1">
+                <UIcon name="i-heroicons-megaphone" class="w-3 h-3" />
+                <span>{{ lead.campaign.name }}</span>
               </span>
               <span
                 v-for="pi in (lead.productInterests || [])"
@@ -511,7 +517,7 @@
                 class="h-9 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/50 dark:hover:bg-teal-900 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-xs flex items-center gap-1.5 transition-colors"
                 title="Call Patient"
               >
-                <span>📞</span>
+                <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5" />
                 <span>Call</span>
               </a>
 
@@ -522,7 +528,7 @@
                 class="h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold text-xs flex items-center gap-1.5 transition-colors"
                 title="Chat on WhatsApp"
               >
-                <span>💬</span>
+                <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-3.5 h-3.5" />
                 <span>WhatsApp</span>
               </a>
 
@@ -533,7 +539,7 @@
                 class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors"
                 title="Edit Lead Details"
               >
-                <span>✏️</span>
+                <UIcon name="i-heroicons-pencil-square" class="w-3.5 h-3.5" />
                 <span>Edit</span>
               </button>
 
@@ -948,6 +954,9 @@ const fetchTasksDueToday = async () => {
 
 const setLeadType = (type: 'treatment' | 'product') => {
   activeLeadType.value = type;
+  if (import.meta.client) {
+    localStorage.setItem('crm_active_lead_type', type);
+  }
   pagination.page = 1;
   fetchLeads();
   fetchTasksDueToday();
@@ -1045,6 +1054,17 @@ onMounted(async () => {
     activeLeadType.value = 'product';
   } else if (!canViewTreatmentLeads.value && canViewProductLeads.value) {
     activeLeadType.value = 'product';
+  } else if (route.query.leadType === 'product' && canViewProductLeads.value) {
+    activeLeadType.value = 'product';
+  } else if (route.query.leadType === 'treatment' && canViewTreatmentLeads.value) {
+    activeLeadType.value = 'treatment';
+  } else if (import.meta.client) {
+    const savedType = localStorage.getItem('crm_active_lead_type');
+    if (savedType === 'product' && canViewProductLeads.value) {
+      activeLeadType.value = 'product';
+    } else if (savedType === 'treatment' && canViewTreatmentLeads.value) {
+      activeLeadType.value = 'treatment';
+    }
   }
   fetchLeads();
 });
@@ -1066,6 +1086,9 @@ const onLeadCreated = (createdLead?: any) => {
   // If the created lead specifies a type, ensure the active tab matches it
   if (createdLead?.leadType && ['treatment', 'product'].includes(createdLead.leadType)) {
     activeLeadType.value = createdLead.leadType;
+    if (import.meta.client) {
+      localStorage.setItem('crm_active_lead_type', createdLead.leadType);
+    }
   }
 
   // Clear filters that would otherwise hide the newly created lead

@@ -58,8 +58,8 @@
         <div class="space-y-4">
           <!-- Top Row: Icon & Category Badge -->
           <div class="flex items-start justify-between gap-3">
-            <div :class="['w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-sm', report.iconBg]">
-              {{ report.icon }}
+            <div :class="['w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm', report.iconBg]">
+              <UIcon :name="report.icon" class="w-6 h-6" />
             </div>
             <span :class="['px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase', report.badgeClass]">
               {{ report.categoryLabel }}
@@ -174,7 +174,7 @@ const reportsList = [
     title: 'Executive Day-Book & Monthly MIS',
     category: 'executive',
     categoryLabel: 'Management MIS',
-    icon: '📋',
+    icon: 'i-heroicons-chart-bar',
     iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600',
     badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
     route: '/reports/executive-mis',
@@ -184,7 +184,7 @@ const reportsList = [
     title: 'Clinical & Doctor Consultations Report',
     category: 'clinical',
     categoryLabel: 'Clinical & OPD',
-    icon: '🩺',
+    icon: 'i-heroicons-heart',
     iconBg: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600',
     badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300',
     route: '/reports/doctor-consultations',
@@ -194,7 +194,7 @@ const reportsList = [
     title: 'Telecaller Calling & Conversion Audit',
     category: 'telecaller',
     categoryLabel: 'Support',
-    icon: '📞',
+    icon: 'i-heroicons-phone',
     iconBg: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600',
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
     route: '/reports/telecaller-audit',
@@ -204,7 +204,7 @@ const reportsList = [
     title: 'IPD & Therapy Course Adherence',
     category: 'therapy',
     categoryLabel: 'Treatments & IPD',
-    icon: '🏥',
+    icon: 'i-heroicons-building-office-2',
     iconBg: 'bg-amber-50 dark:bg-amber-950/40 text-amber-600',
     badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300',
     route: '/reports/therapy-adherence',
@@ -214,7 +214,7 @@ const reportsList = [
     title: 'Therapist Productivity & Rating Ledger',
     category: 'therapy',
     categoryLabel: 'Staff Productivity',
-    icon: '✨',
+    icon: 'i-heroicons-sparkles',
     iconBg: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600',
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
     route: '/reports/therapist-performance',
@@ -224,7 +224,7 @@ const reportsList = [
     title: 'Product & Pharmacy Sales Ledger',
     category: 'pharmacy',
     categoryLabel: 'Pharmacy & Sales',
-    icon: '📦',
+    icon: 'i-heroicons-shopping-bag',
     iconBg: 'bg-purple-50 dark:bg-purple-950/40 text-purple-600',
     badgeClass: 'bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300',
     route: '/reports/product-sales',
@@ -234,7 +234,7 @@ const reportsList = [
     title: 'Marketing Channels & Source ROI',
     category: 'marketing',
     categoryLabel: 'Marketing & ROI',
-    icon: '🎯',
+    icon: 'i-heroicons-megaphone',
     iconBg: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600',
     badgeClass: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300',
     route: '/reports/marketing-roi',
@@ -244,7 +244,7 @@ const reportsList = [
     title: 'GST Tax & GSTR-1 Summary',
     category: 'pharmacy',
     categoryLabel: 'Tax & GST',
-    icon: '🧾',
+    icon: 'i-heroicons-document-text',
     iconBg: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600',
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
     route: '/reports/gst-summary',

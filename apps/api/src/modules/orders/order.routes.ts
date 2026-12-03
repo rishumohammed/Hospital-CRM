@@ -38,6 +38,7 @@ const createOrderSchema = z.object({
     z.object({
       productId: z.number().int().positive(),
       quantity: z.number().int().positive().default(1),
+      unit: z.string().trim().max(30).optional(),
       unitPrice: z.number().nonnegative().optional(),
     })
   ).min(1, 'At least one item is required'),
@@ -161,13 +162,13 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
   fastify.post('/admin/orders/:id/dispatch', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, dispatchHandler);
 
-  // 6. Deliver Order (Triggers Refill Reminder Engine)
+  // 6. Deliver Order
   const deliverHandler = async (request: any, reply: any) => {
     const { id } = request.params as { id: string };
     const order = await deliverOrder(parseInt(id, 10), request.user!, request.ip, request.headers['user-agent'] as string);
     return reply.send({
       success: true,
-      message: `Order ${order.orderNumber} delivered. Refill follow-up scheduled.`,
+      message: `Order ${order.orderNumber} delivered.`,
       order,
     });
   };

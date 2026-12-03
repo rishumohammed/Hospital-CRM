@@ -55,14 +55,14 @@ export default defineNuxtConfig({
   },
   hooks: {
     'vite:extendConfig'(config) {
-      config.resolve ??= {};
+      const resolve = ((config as any).resolve ??= {});
       const legacyAlias = { find: /^unhead$/, replacement: 'unhead/legacy' };
-      if (Array.isArray(config.resolve.alias)) {
-        config.resolve.alias.unshift(legacyAlias);
+      if (Array.isArray(resolve.alias)) {
+        resolve.alias.unshift(legacyAlias);
       } else {
-        config.resolve.alias = [
+        resolve.alias = [
           legacyAlias,
-          ...Object.entries(config.resolve.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
+          ...Object.entries(resolve.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
         ];
       }
     },

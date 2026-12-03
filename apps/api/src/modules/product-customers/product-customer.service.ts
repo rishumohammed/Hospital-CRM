@@ -4,7 +4,7 @@ import { Permissions } from '@hospital-crm/shared';
 import { createOrder, CreateOrderInput } from '../orders/order.service';
 
 export interface ListCustomersQuery {
-  tab?: 'all' | 'buyers' | 'inquiries' | 'refill_due';
+  tab?: 'all' | 'buyers' | 'inquiries';
   search?: string;
   city?: string;
   page?: number;
@@ -12,7 +12,7 @@ export interface ListCustomersQuery {
 }
 
 /**
- * List product customers with segmented tabs: Buyers vs Inquiries vs Refill Due
+ * List product customers with segmented tabs: Buyers vs Inquiries
  */
 export async function listProductCustomers(user: UserContext, query: ListCustomersQuery) {
   const scopeCondition = scopeWhere(user, 'product_customer', Permissions.CUSTOMER_VIEW);
@@ -27,11 +27,6 @@ export async function listProductCustomers(user: UserContext, query: ListCustome
     where.ordersCount = { gt: 0 };
   } else if (tab === 'inquiries') {
     where.ordersCount = 0;
-  } else if (tab === 'refill_due') {
-    where.nextRefillDueAt = {
-      not: null,
-      lte: nextWeek,
-    };
   }
 
   if (query.city) {
@@ -60,7 +55,7 @@ export async function listProductCustomers(user: UserContext, query: ListCustome
       skip,
       take: limit,
       orderBy: [
-        tab === 'refill_due' ? { nextRefillDueAt: 'asc' } : { lastOrderAt: 'desc' },
+        { lastOrderAt: 'desc' },
         { createdAt: 'desc' },
       ],
       include: {
@@ -89,12 +84,6 @@ export async function listProductCustomers(user: UserContext, query: ListCustome
     Promise.all([
       prisma.productCustomer.count({ where: { ...scopeCondition, ordersCount: { gt: 0 } } }),
       prisma.productCustomer.count({ where: { ...scopeCondition, ordersCount: 0 } }),
-      prisma.productCustomer.count({
-        where: {
-          ...scopeCondition,
-          nextRefillDueAt: { not: null, lte: nextWeek },
-        },
-      }),
       prisma.productCustomer.aggregate({
         where: scopeCondition,
         _sum: { totalSpend: true },
@@ -102,7 +91,7 @@ export async function listProductCustomers(user: UserContext, query: ListCustome
     ]),
   ]);
 
-  const [totalBuyers, totalInquiries, totalRefillDue, spendAggregate] = stats;
+  const [totalBuyers, totalInquiries, spendAggregate] = stats;
 
   return {
     customers,
@@ -113,9 +102,9 @@ export async function listProductCustomers(user: UserContext, query: ListCustome
       totalPages: Math.ceil(total / limit),
     },
     metrics: {
+      totalCustomers: totalBuyers + totalInquiries,
       totalBuyers,
       totalInquiries,
-      totalRefillDue,
       totalRevenue: Number(spendAggregate._sum.totalSpend || 0),
     },
   };
@@ -146,7 +135,6 @@ export async function getProductCustomerDetails(customerId: number, user: UserCo
                   price: true,
                   imageUrl: true,
                   packSize: true,
-                  refillDays: true,
                 },
               },
             },
@@ -178,47 +166,14 @@ export async function getProductCustomerDetails(customerId: number, user: UserCo
     throw new Error('Customer not found or access denied.');
   }
 
-  // Aggregate active products currently being consumed
-  const activeProducts: Array<{
-    productName: string;
-    packSize?: string | null;
-    deliveredAt?: Date | null;
-    refillDays?: number | null;
-    estimatedFinishDate?: Date | null;
-    daysRemaining: number;
-  }> = [];
-
-  const now = new Date();
-
-  for (const order of customer.orders) {
-    if (order.status === 'delivered' && order.deliveredAt) {
-      for (const item of order.items) {
-        const refillDays = item.refillDays || item.product.refillDays;
-        if (refillDays && refillDays > 0) {
-          const finishDate = new Date(order.deliveredAt.getTime() + refillDays * 24 * 60 * 60 * 1000);
-          const daysRemaining = Math.ceil((finishDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
-
-          activeProducts.push({
-            productName: item.product.name,
-            packSize: item.product.packSize,
-            deliveredAt: order.deliveredAt,
-            refillDays,
-            estimatedFinishDate: finishDate,
-            daysRemaining,
-          });
-        }
-      }
-    }
-  }
-
   return {
     customer,
-    activeProducts,
+    activeProducts: [],
   };
 }
 
 /**
- * 1-Click re-order generation for returning customer during refill follow-up
+ * 1-Click re-order generation for returning customer
  */
 export async function createCustomerReorder(
   customerId: number,

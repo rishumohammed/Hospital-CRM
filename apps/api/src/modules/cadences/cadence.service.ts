@@ -610,20 +610,6 @@ export const DEFAULT_CADENCES: DefaultCadenceDefinition[] = [
       },
     ],
   },
-  {
-    key: 'product.refill',
-    name: 'Product Lead - Routine Refill Sequence',
-    steps: [
-      {
-        stepNo: 1,
-        offsetUnit: 'days',
-        offsetValue: 25,
-        taskType: 'call',
-        titleTemplate: 'Refill Reminder: Check supply level & schedule reorder',
-        assigneeRule: 'owner',
-      },
-    ],
-  },
 ];
 
 /**

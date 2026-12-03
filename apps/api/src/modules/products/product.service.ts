@@ -280,6 +280,7 @@ export async function createProduct(
         categoryId,
         shortDescription,
         packSize: input.packSize ?? input.pack_size ?? null,
+        unit: input.unit?.trim() || 'pcs',
         howToUse: input.howToUse ?? input.how_to_use ?? null,
         ingredients: input.ingredients ?? null,
         precautions: input.precautions ?? null,
@@ -287,7 +288,6 @@ export async function createProduct(
         hsnCode: input.hsnCode ?? input.hsn_code ?? null,
         gstRate: input.gstRate !== undefined ? Number(input.gstRate) : (input.gst_rate !== undefined ? Number(input.gst_rate) : 0),
         taxInclusive: input.taxInclusive ?? input.tax_inclusive ?? true,
-        refillDays: input.refillDays ?? input.refill_days ?? null,
         imageUrl: input.imageUrl ?? input.image_url ?? null,
         sellOnline: Boolean(input.sellOnline),
         webSlug:
@@ -416,8 +416,7 @@ export async function updateProduct(
   if (input.short_description !== undefined) data.shortDescription = input.short_description;
   if (input.packSize !== undefined) data.packSize = input.packSize;
   if (input.pack_size !== undefined) data.packSize = input.pack_size;
-  if (input.refillDays !== undefined) data.refillDays = input.refillDays;
-  if (input.refill_days !== undefined) data.refillDays = input.refill_days;
+  if (input.unit !== undefined) data.unit = input.unit?.trim() || 'pcs';
   if (input.imageUrl !== undefined) data.imageUrl = input.imageUrl;
   if (input.image_url !== undefined) data.imageUrl = input.image_url;
   if (input.sellOnline !== undefined) data.sellOnline = Boolean(input.sellOnline);
@@ -961,6 +960,7 @@ export async function listStorefrontProducts(filters?: { categorySlug?: string; 
       usageDescription: true,
       webDescription: true,
       packSize: true,
+      unit: true,
       howToUse: true,
       ingredients: true,
       precautions: true,
@@ -998,6 +998,7 @@ export async function getStorefrontProduct(slugOrId: string) {
       usageDescription: true,
       webDescription: true,
       packSize: true,
+      unit: true,
       howToUse: true,
       ingredients: true,
       precautions: true,

@@ -376,8 +376,8 @@ describe('Milestone P4: Product Leads, Campaigns, Sale Confirmation & Operations
     expect(checkProductLead?.leadType).toBe('product');
   });
 
-  it('sale confirmation enforces prescription verification gate, order reference, and schedules refill reminder task', async () => {
-    // Create prescription-required product with refill_days = 30
+  it('sale confirmation enforces prescription verification gate and order reference', async () => {
+    // Create prescription-required product
     const rxProd = await prisma.product.create({
       data: {
         sku: 'RX-MED-01',
@@ -386,7 +386,6 @@ describe('Milestone P4: Product Leads, Campaigns, Sale Confirmation & Operations
         usageDescription: 'Potent mineral formulation requiring physician prescription',
         categoryId,
         prescriptionRequired: true,
-        refillDays: 30,
         status: ProductStatuses.APPROVED,
         stockStatus: StockStatuses.IN_STOCK,
         createdById: 14,
@@ -460,20 +459,5 @@ describe('Milestone P4: Product Leads, Campaigns, Sale Confirmation & Operations
     expect(confirmedLead?.orderReference).toBe('INV-2026-001');
     expect(Number(confirmedLead?.saleAmount)).toBe(1800);
     expect(confirmedLead?.saleConfirmedAt).not.toBeNull();
-
-    // 3. Verify Refill Reminder Task is created at refillDays - 5 = 25 days
-    const tasks = await prisma.task.findMany({
-      where: { leadId: lead.id, type: 'refill_reminder' },
-    });
-    expect(tasks.length).toBe(1);
-    tasks.forEach((t) => createdTaskIds.push(t.id));
-    expect(tasks[0].title).toContain('Classical Suvarna Bhasma Formulation');
-    expect(tasks[0].type).toBe('refill_reminder');
-
-    // Due date should be ~25 days in future
-    const nowMs = Date.now();
-    const dueMs = new Date(tasks[0].dueAt).getTime();
-    const diffDays = Math.round((dueMs - nowMs) / (1000 * 60 * 60 * 24));
-    expect(diffDays).toBe(25);
   });
 });

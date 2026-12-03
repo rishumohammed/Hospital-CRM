@@ -83,7 +83,7 @@
 
     <!-- Empty -->
     <div v-else-if="appointments.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
-      <UIcon name="i-heroicons-calendar-days" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
+      <UIcon name="i-heroicons-clipboard-document-check" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
       <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">No appointments scheduled for this date</h3>
       <p class="text-xs text-slate-500 mt-1">Click <strong>Walk-in Registration</strong> above to register a patient arriving at the front desk.</p>
     </div>

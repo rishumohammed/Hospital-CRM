@@ -184,209 +184,31 @@
         </div>
       </div>
 
-      <!-- 2. Product Images & Live Previews -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
-          <div>
-            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
-              2. Product Images &amp; Live Preview
-            </h2>
-            <p class="text-xs text-slate-500">Upload images directly or paste image URLs.</p>
-          </div>
-        </div>
-
-        <!-- Primary Image -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-          <div class="lg:col-span-2 space-y-3">
-            <label class="block text-xs font-semibold uppercase text-slate-500">Primary Product Image</label>
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-semibold cursor-pointer transition-colors">
-                <UIcon name="i-heroicons-arrow-up-tray" class="w-4 h-4" />
-                <span>{{ uploadingPrimary ? 'Uploading...' : 'Upload Primary Image' }}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  class="hidden"
-                  :disabled="uploadingPrimary"
-                  @change="handlePrimaryImageUpload"
-                />
-              </label>
-
-              <button
-                v-if="form.imageUrl"
-                type="button"
-                @click="form.imageUrl = ''"
-                class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-              >
-                Remove
-              </button>
-            </div>
-
-            <input
-              v-model="form.imageUrl"
-              type="text"
-              placeholder="Or paste image URL (https://... or /api/v1/products/images/...)"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
-            />
-          </div>
-
-          <!-- Primary Image Preview Box -->
-          <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center min-h-[160px]">
-            <img
-              v-if="form.imageUrl"
-              :src="resolveMediaUrl(form.imageUrl)"
-              alt="Primary product preview"
-              class="max-h-40 rounded-xl object-contain"
-            />
-            <div v-else class="text-center text-xs text-slate-400 space-y-1">
-              <UIcon name="i-heroicons-photo" class="w-8 h-8 mx-auto opacity-50" />
-              <p>Primary image preview</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Gallery Images -->
-        <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="block text-xs font-semibold uppercase text-slate-500">Gallery Images ({{ form.galleryImages.length }})</label>
-            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
-              <UIcon name="i-heroicons-plus" class="w-4 h-4" />
-              <span>{{ uploadingGallery ? 'Uploading...' : 'Upload Gallery Images' }}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                multiple
-                class="hidden"
-                :disabled="uploadingGallery"
-                @change="handleGalleryUpload"
-              />
-            </label>
-          </div>
-
-          <div class="flex gap-2">
-            <input
-              v-model="newGalleryUrl"
-              type="text"
-              placeholder="Or paste gallery image URL and click Add..."
-              class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
-            />
-            <UButton type="button" @click="addGalleryUrl" color="gray" variant="soft" size="sm">Add URL</UButton>
-          </div>
-
-          <div v-if="form.galleryImages.length > 0" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 pt-2">
-            <div
-              v-for="(img, idx) in form.galleryImages"
-              :key="idx"
-              class="relative group rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 flex flex-col items-center gap-1.5"
-            >
-              <img :src="resolveMediaUrl(img)" alt="Gallery preview" class="h-24 w-full object-cover rounded-xl" />
-              <div class="flex items-center justify-between w-full text-[11px]">
-                <button
-                  type="button"
-                  @click="form.imageUrl = img"
-                  class="text-teal-600 hover:underline font-semibold"
-                >
-                  Set Primary
-                </button>
-                <button
-                  type="button"
-                  @click="form.galleryImages.splice(idx, 1)"
-                  class="text-rose-600 hover:underline font-semibold"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. YouTube Testimonial Videos & Live Preview -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
-          <div>
-            <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
-              3. Testimonial Videos (YouTube) &amp; Preview
-            </h2>
-            <p class="text-xs text-slate-500">Add YouTube video links and preview the embedded player immediately.</p>
-          </div>
-          <UButton type="button" @click="addTestimonialVideo" color="teal" variant="soft" size="sm" icon="i-heroicons-plus">
-            Add YouTube Video
-          </UButton>
-        </div>
-
-        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-          <input v-model="form.showTestimonials" type="checkbox" class="w-4 h-4 rounded text-teal-600" />
-          <span>Show testimonial videos on storefront / product view</span>
-        </label>
-
-        <div v-if="form.testimonialVideos.length === 0" class="text-xs text-slate-400 italic">
-          No testimonial videos added yet. Click "Add YouTube Video" to attach one.
-        </div>
-
-        <div v-else class="space-y-4">
-          <div
-            v-for="(vid, idx) in form.testimonialVideos"
-            :key="idx"
-            class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
-          >
-            <div class="space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Video #{{ idx + 1 }}</span>
-                <button
-                  type="button"
-                  @click="form.testimonialVideos.splice(idx, 1)"
-                  class="text-xs font-semibold text-rose-600 hover:underline"
-                >
-                  Remove
-                </button>
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Video Title</label>
-                <input
-                  v-model="vid.title"
-                  type="text"
-                  maxlength="150"
-                  placeholder="e.g. Patient Recovery Story - Knee Pain"
-                  class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">YouTube Link *</label>
-                <input
-                  v-model="vid.url"
-                  type="url"
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <!-- Live YouTube Embed Preview -->
-            <div class="rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center border border-slate-200 dark:border-slate-700">
-              <iframe
-                v-if="extractYoutubeId(vid.url)"
-                :src="`https://www.youtube.com/embed/${extractYoutubeId(vid.url)}`"
-                class="w-full h-full"
-                frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
-              ></iframe>
-              <div v-else class="text-xs text-slate-400 p-4 text-center">
-                Paste a valid YouTube link (`youtube.com/watch?v=...`, `youtu.be/...`, or `youtube.com/shorts/...`) to preview video.
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. Clinical & Formulation Details -->
+      <!-- 2. Clinical & Formulation Details -->
       <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
         <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700 pb-3">
-          4. Clinical &amp; Formulation Details
+          2. Clinical &amp; Formulation Details
         </h2>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Unit *</label>
+            <select
+              v-model="form.unit"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            >
+              <option value="pcs">pcs</option>
+              <option value="ml">ml</option>
+              <option value="strip">strip</option>
+              <option value="tab">tab</option>
+              <option value="bottle">bottle</option>
+              <option value="pack">pack</option>
+              <option value="box">box</option>
+              <option value="g">g</option>
+              <option value="kg">kg</option>
+              <option value="sachet">sachet</option>
+            </select>
+          </div>
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Pack Size</label>
             <input
@@ -394,16 +216,6 @@
               type="text"
               placeholder="e.g. 200 ml Bottle / 60 Tablets"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Refill Cycle (Days)</label>
-            <input
-              v-model.number="form.refillDays"
-              type="number"
-              min="1"
-              placeholder="e.g. 30"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[42px]"
             />
           </div>
           <div class="flex items-end pb-2">
@@ -479,11 +291,11 @@
         </div>
       </div>
 
-      <!-- 5. Online Storefront Settings -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+      <!-- 3. Online Storefront Settings & Product Images -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
           <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
-            5. Online Storefront Settings
+            3. Online Storefront Settings
           </h2>
           <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
             <input v-model="form.sellOnline" type="checkbox" class="w-4 h-4 rounded text-teal-600" />
@@ -491,24 +303,216 @@
           </label>
         </div>
 
-        <div v-if="form.sellOnline" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Web URL Slug</label>
-            <input
-              v-model="form.webSlug"
-              type="text"
-              placeholder="e.g. ksheerabala-thailam-101"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono"
-            />
+        <div v-if="form.sellOnline" class="space-y-6">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Web URL Slug</label>
+              <input
+                v-model="form.webSlug"
+                type="text"
+                placeholder="e.g. ksheerabala-thailam-101"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Storefront Description</label>
+              <textarea
+                v-model="form.webDescription"
+                rows="3"
+                placeholder="Customer-facing product description..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+              ></textarea>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Storefront Description</label>
-            <textarea
-              v-model="form.webDescription"
-              rows="3"
-              placeholder="Customer-facing product description..."
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
-            ></textarea>
+
+          <!-- Product Images -->
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-5">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Product Images</h3>
+              <p class="text-xs text-slate-500">Upload images directly or paste image URLs.</p>
+            </div>
+
+            <!-- Primary Image -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+              <div class="lg:col-span-2 space-y-3">
+                <label class="block text-xs font-semibold uppercase text-slate-500">Primary Product Image</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-semibold cursor-pointer transition-colors">
+                    <UIcon name="i-heroicons-arrow-up-tray" class="w-4 h-4" />
+                    <span>{{ uploadingPrimary ? 'Uploading...' : 'Upload Primary Image' }}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      class="hidden"
+                      :disabled="uploadingPrimary"
+                      @change="handlePrimaryImageUpload"
+                    />
+                  </label>
+
+                  <button
+                    v-if="form.imageUrl"
+                    type="button"
+                    @click="form.imageUrl = ''"
+                    class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <input
+                  v-model="form.imageUrl"
+                  type="text"
+                  placeholder="Or paste image URL (https://... or /api/v1/products/images/...)"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+                />
+              </div>
+
+              <!-- Primary Image Preview Box -->
+              <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center min-h-[160px]">
+                <img
+                  v-if="form.imageUrl"
+                  :src="resolveMediaUrl(form.imageUrl)"
+                  alt="Primary product preview"
+                  class="max-h-40 rounded-xl object-contain"
+                />
+                <div v-else class="text-center text-xs text-slate-400 space-y-1">
+                  <UIcon name="i-heroicons-photo" class="w-8 h-8 mx-auto opacity-50" />
+                  <p>Primary image preview</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gallery Images -->
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-semibold uppercase text-slate-500">Gallery Images ({{ form.galleryImages.length }})</label>
+                <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
+                  <UIcon name="i-heroicons-plus" class="w-4 h-4" />
+                  <span>{{ uploadingGallery ? 'Uploading...' : 'Upload Gallery Images' }}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    class="hidden"
+                    :disabled="uploadingGallery"
+                    @change="handleGalleryUpload"
+                  />
+                </label>
+              </div>
+
+              <div class="flex gap-2">
+                <input
+                  v-model="newGalleryUrl"
+                  type="text"
+                  placeholder="Or paste gallery image URL and click Add..."
+                  class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+                />
+                <UButton type="button" @click="addGalleryUrl" color="gray" variant="soft" size="sm">Add URL</UButton>
+              </div>
+
+              <div v-if="form.galleryImages.length > 0" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 pt-2">
+                <div
+                  v-for="(img, idx) in form.galleryImages"
+                  :key="idx"
+                  class="relative group rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 flex flex-col items-center gap-1.5"
+                >
+                  <img :src="resolveMediaUrl(img)" alt="Gallery preview" class="h-24 w-full object-cover rounded-xl" />
+                  <div class="flex items-center justify-between w-full text-[11px]">
+                    <button
+                      type="button"
+                      @click="form.imageUrl = img"
+                      class="text-teal-600 hover:underline font-semibold"
+                    >
+                      Set Primary
+                    </button>
+                    <button
+                      type="button"
+                      @click="form.galleryImages.splice(idx, 1)"
+                      class="text-rose-600 hover:underline font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Testimonial Videos -->
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Testimonial Videos</h3>
+                <p class="text-xs text-slate-500">Add YouTube video links and preview the embedded player immediately.</p>
+              </div>
+              <UButton type="button" @click="addTestimonialVideo" color="teal" variant="soft" size="sm" icon="i-heroicons-plus">
+                Add YouTube Video
+              </UButton>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input v-model="form.showTestimonials" type="checkbox" class="w-4 h-4 rounded text-teal-600" />
+              <span>Show testimonial videos on storefront / product view</span>
+            </label>
+
+            <div v-if="form.testimonialVideos.length === 0" class="text-xs text-slate-400 italic">
+              No testimonial videos added yet. Click "Add YouTube Video" to attach one.
+            </div>
+
+            <div v-else class="space-y-4">
+              <div
+                v-for="(vid, idx) in form.testimonialVideos"
+                :key="idx"
+                class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
+              >
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Video #{{ idx + 1 }}</span>
+                    <button
+                      type="button"
+                      @click="form.testimonialVideos.splice(idx, 1)"
+                      class="text-xs font-semibold text-rose-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Video Title</label>
+                    <input
+                      v-model="vid.title"
+                      type="text"
+                      maxlength="150"
+                      placeholder="e.g. Patient Recovery Story - Knee Pain"
+                      class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">YouTube Link *</label>
+                    <input
+                      v-model="vid.url"
+                      type="url"
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <!-- Live YouTube Embed Preview -->
+                <div class="rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center border border-slate-200 dark:border-slate-700">
+                  <iframe
+                    v-if="extractYoutubeId(vid.url)"
+                    :src="`https://www.youtube.com/embed/${extractYoutubeId(vid.url)}`"
+                    class="w-full h-full"
+                    frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen
+                  ></iframe>
+                  <div v-else class="text-xs text-slate-400 p-4 text-center">
+                    Paste a valid YouTube link (`youtube.com/watch?v=...`, `youtu.be/...`, or `youtube.com/shorts/...`) to preview video.
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -568,11 +572,11 @@ const form = ref({
   taxInclusive: true,
   usageDescription: '',
   shortDescription: '',
+  unit: 'pcs',
   packSize: '',
   howToUse: '',
   ingredients: '',
   precautions: '',
-  refillDays: undefined as number | undefined,
   prescriptionRequired: false,
   internalNote: '',
   imageUrl: '',
@@ -711,11 +715,11 @@ async function loadProduct(id: number) {
     taxInclusive: p.taxInclusive ?? true,
     usageDescription: p.usageDescription || '',
     shortDescription: p.shortDescription || '',
+    unit: p.unit || 'pcs',
     packSize: p.packSize || '',
     howToUse: p.howToUse || '',
     ingredients: p.ingredients || '',
     precautions: p.precautions || '',
-    refillDays: p.refillDays ?? undefined,
     prescriptionRequired: Boolean(p.prescriptionRequired),
     internalNote: p.internalNote || '',
     imageUrl: p.imageUrl || '',
@@ -764,11 +768,11 @@ async function submitForm() {
       taxInclusive: form.value.taxInclusive,
       usageDescription: form.value.usageDescription.trim(),
       shortDescription: form.value.shortDescription.trim() || null,
+      unit: form.value.unit || 'pcs',
       packSize: form.value.packSize.trim() || null,
       howToUse: form.value.howToUse.trim() || null,
       ingredients: form.value.ingredients.trim() || null,
       precautions: form.value.precautions.trim() || null,
-      refillDays: form.value.refillDays || null,
       prescriptionRequired: form.value.prescriptionRequired,
       internalNote: form.value.internalNote.trim() || null,
       imageUrl: form.value.imageUrl.trim() || null,

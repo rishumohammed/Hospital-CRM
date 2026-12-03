@@ -12,7 +12,7 @@
         </NuxtLink>
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <span>{{ dispenseForm.orderChannel === 'counter_otc' ? '🛒' : '💊' }}</span>
+            <UIcon :name="dispenseForm.orderChannel === 'counter_otc' ? 'i-heroicons-shopping-bag' : 'i-heroicons-building-storefront'" class="w-6 h-6 text-teal-600" />
             <span>{{ dispenseForm.orderChannel === 'counter_otc' ? 'Walk-in / OTC Medicine Sale' : 'Dispense Clinic Prescription' }}</span>
           </h1>
           <p class="text-xs text-slate-500">Add medicines to the bill, apply discounts, and generate a GST Tax Invoice.</p>
@@ -25,25 +25,27 @@
           type="button"
           @click="setChannel('counter_otc')"
           :class="[
-            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition',
+            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5',
             dispenseForm.orderChannel === 'counter_otc'
               ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm'
               : 'text-slate-600 dark:text-slate-400'
           ]"
         >
-          🛒 Walk-in / OTC
+          <UIcon name="i-heroicons-shopping-bag" class="w-3.5 h-3.5" />
+          <span>Walk-in / OTC</span>
         </button>
         <button
           type="button"
           @click="setChannel('counter_rx')"
           :class="[
-            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition',
+            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5',
             dispenseForm.orderChannel === 'counter_rx'
               ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm'
               : 'text-slate-600 dark:text-slate-400'
           ]"
         >
-          💊 Clinic Prescription
+          <UIcon name="i-heroicons-building-storefront" class="w-3.5 h-3.5" />
+          <span>Clinic Prescription</span>
         </button>
       </div>
     </div>
@@ -178,6 +180,7 @@
                 <th class="px-3 py-2.5">Medicine / Product</th>
                 <th class="px-3 py-2.5 w-28 text-right">Unit Price (₹)</th>
                 <th class="px-3 py-2.5 w-36 text-center">Quantity</th>
+                <th class="px-3 py-2.5 w-24 text-center">Unit</th>
                 <th class="px-3 py-2.5 w-20 text-right">GST %</th>
                 <th class="px-3 py-2.5 w-32 text-right">Line Total (₹)</th>
                 <th class="px-3 py-2.5 w-12"></th>
@@ -218,6 +221,23 @@
                     <button type="button" @click="updateCartQty(idx, 1)" class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-600 font-bold hover:bg-slate-100 dark:hover:bg-slate-700">+</button>
                   </div>
                 </td>
+                <td class="px-3 py-3 text-center">
+                  <select
+                    v-model="item.unit"
+                    class="w-20 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                  >
+                    <option value="pcs">pcs</option>
+                    <option value="ml">ml</option>
+                    <option value="strip">strip</option>
+                    <option value="tab">tab</option>
+                    <option value="bottle">bottle</option>
+                    <option value="pack">pack</option>
+                    <option value="box">box</option>
+                    <option value="g">g</option>
+                    <option value="kg">kg</option>
+                    <option value="sachet">sachet</option>
+                  </select>
+                </td>
                 <td class="px-3 py-3 text-right font-mono text-slate-500">{{ item.gstRate }}%</td>
                 <td class="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
                   ₹{{ (item.unitPrice * item.quantity).toLocaleString('en-IN') }}
@@ -239,8 +259,9 @@
         v-if="dispenseForm.orderChannel === 'counter_otc' && hasRxItemsInCart"
         class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2"
       >
-        <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">
-          ⚠️ One or more selected items require a prescription. Enter External Rx Reference / Doctor Name to proceed without a clinic consultation:
+        <p class="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+          <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 shrink-0" />
+          <span>One or more selected items require a prescription. Enter External Rx Reference / Doctor Name to proceed without a clinic consultation:</span>
         </p>
         <input
           v-model="dispenseForm.externalRxRef"
@@ -334,7 +355,7 @@ const patientSearchResults = ref<any[]>([]);
 const pickerProductId = ref<any>('');
 const pickerPrice = ref(0);
 const pickerQty = ref(1);
-const cartItems = ref<Array<{ productId: number; name: string; unitPrice: number; quantity: number; prescriptionRequired: boolean; gstRate: number; taxInclusive: boolean }>>([]);
+const cartItems = ref<Array<{ productId: number; name: string; unitPrice: number; quantity: number; unit: string; prescriptionRequired: boolean; gstRate: number; taxInclusive: boolean }>>([]);
 
 const showInvoiceModal = ref(false);
 const invoiceOrder = ref<any | null>(null);
@@ -450,6 +471,7 @@ function addCartItem() {
       name: prod.name,
       unitPrice,
       quantity: qty,
+      unit: prod.unit || 'pcs',
       prescriptionRequired: !!prod.prescriptionRequired,
       gstRate: Number(prod.gstRate || 0),
       taxInclusive: prod.taxInclusive !== false,
@@ -494,6 +516,7 @@ async function submitDispensation() {
       items: cartItems.value.map((i) => ({
         productId: i.productId,
         quantity: i.quantity,
+        unit: i.unit || 'pcs',
         unitPrice: i.unitPrice,
       })),
     });

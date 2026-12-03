@@ -7,15 +7,6 @@
       </div>
 
       <div class="flex items-center gap-2.5 flex-wrap">
-        <NuxtLink
-          v-if="authStore.hasPermission('settings.manage')"
-          to="/admin?tab=expense_headers"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
-        >
-          <UIcon name="i-heroicons-cog-6-tooth" class="w-4 h-4 text-teal-600" />
-          Manage Expense Headers
-        </NuxtLink>
-
         <button
           v-if="authStore.hasPermission('accounts.manage')"
           @click="openExpenseModal"
@@ -116,6 +107,7 @@
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
       <div v-if="isLoading" class="p-10 text-center text-sm text-slate-500">Loading expenses...</div>
       <div v-else-if="expenses.length === 0" class="p-12 text-center space-y-2">
+        <UIcon name="i-heroicons-receipt-percent" class="w-10 h-10 text-slate-300 mx-auto" />
         <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No expenses recorded yet</p>
         <p class="text-xs text-slate-500">Click Record Expense to log a payout or operational cost.</p>
       </div>

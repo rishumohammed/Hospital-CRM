@@ -23,6 +23,8 @@ export interface CreateLeadInput {
   altMobile?: string | null;
   age?: number | null;
   location?: string | null;
+  shippingAddress?: string | null;
+  pincode?: string | null;
   language?: 'en' | 'ml';
   concern?: string;
   departmentId?: number;
@@ -39,6 +41,11 @@ export interface CreateLeadInput {
   referrer_text?: string | null;
   productIds?: number[];
   product_ids?: number[];
+  productItems?: Array<{
+    productId: number;
+    quantity?: number;
+    origin?: 'selected' | 'cross_sell' | 'campaign';
+  }>;
   note?: string | null;
   consentCalls?: boolean;
   consentWhatsapp?: boolean;
@@ -527,6 +534,8 @@ export async function quickCreateLead(
       altMobileNorm: normAltMobile,
       age: input.age !== undefined && input.age !== null && (input.age as any) !== '' ? Number(input.age) : null,
       location: input.location ?? null,
+      shippingAddress: input.shippingAddress?.trim() || null,
+      pincode: input.pincode?.trim() || null,
       language: input.language ?? 'en',
       concern: concernText,
       departmentId,
@@ -556,19 +565,28 @@ export async function quickCreateLead(
   });
 
   // Attach product interests if selected
-  if (isProduct && productIds && productIds.length > 0) {
+  const rawProductItems =
+    input.productItems && input.productItems.length > 0
+      ? input.productItems
+      : (productIds || []).map((id) => ({ productId: id, quantity: 1, origin: 'selected' as const }));
+
+  if (isProduct && rawProductItems.length > 0) {
+    const uniqueIds = Array.from(new Set(rawProductItems.map((item) => item.productId)));
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: uniqueIds } },
     });
-    for (const prod of products) {
+    const productMap = new Map(products.map((p) => [p.id, p]));
+    for (const item of rawProductItems) {
+      const prod = productMap.get(item.productId);
+      if (!prod) continue;
       await prisma.leadProductInterest.create({
         data: {
           leadId: lead.id,
           productId: prod.id,
-          quantity: 1,
+          quantity: Math.max(1, Number(item.quantity) || 1),
           unitPriceAtTime: prod.price,
           status: 'interested',
-          origin: 'selected',
+          origin: item.origin || 'selected',
           prescriptionVerified: false,
           waitlisted: prod.stockStatus === 'out_of_stock',
           addedById: user.id,
@@ -1779,7 +1797,6 @@ export async function getLeadProducts(leadId: number, user: UserContext) {
           stockStatus: true,
           status: true,
           prescriptionRequired: true,
-          refillDays: true,
           packSize: true,
           imageUrl: true,
           shortDescription: true,
@@ -2007,6 +2024,41 @@ export async function updateLeadProductInterest(
   return updated;
 }
 
+export async function deleteLeadProductInterest(
+  id: number,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const existing = await prisma.leadProductInterest.findUnique({
+    where: { id },
+  });
+
+  if (!existing) {
+    const error: any = new Error('Lead product interest line not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  await getLeadById(existing.leadId, user);
+
+  await prisma.leadProductInterest.delete({
+    where: { id },
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'LEAD_PRODUCT_INTEREST_REMOVED',
+    entity: 'lead_product_interest',
+    entityId: id,
+    before: existing,
+    ip,
+    userAgent,
+  });
+
+  return { success: true };
+}
+
 export async function waitlistLeadProduct(
   id: number,
   user: UserContext,
@@ -2165,6 +2217,13 @@ export async function confirmLeadSale(
 ) {
   const lead = await getLeadById(leadId, user);
 
+  if (lead.saleConfirmedAt || lead.status === 'converted') {
+    const error: any = new Error('Order has already been confirmed for this lead');
+    error.statusCode = 400;
+    error.code = 'SALE_ALREADY_CONFIRMED';
+    throw error;
+  }
+
   // 1. Require order reference
   const orderReference = (input.orderReference ?? input.order_reference ?? '').trim();
   if (!orderReference) {
@@ -2253,27 +2312,20 @@ export async function confirmLeadSale(
       },
     });
 
-    // 5. Refill reminder:
-    for (const line of acceptedLines) {
-      const refillDays = line.product.refillDays;
-      if (refillDays && refillDays > 0) {
-        const reminderDays = Math.max(1, refillDays - 5);
-        const dueAt = new Date(now.getTime() + reminderDays * 24 * 60 * 60 * 1000);
+    // Close open follow-up tasks on this lead
+    await tx.task.updateMany({
+      where: {
+        leadId,
+        status: 'open',
+      },
+      data: {
+        status: 'done',
+        completedAt: now,
+        completedBy: user.id,
+      },
+    });
 
-        await tx.task.create({
-          data: {
-            title: `Refill Reminder: ${line.product.name}`,
-            type: 'refill_reminder',
-            dueAt,
-            leadId,
-            ownerId: lead.ownerId || user.id,
-            status: 'open',
-          },
-        });
-      }
-    }
-
-    // 6. Record interaction note with payment method and shipping address
+    // 5. Record interaction note with payment method and shipping address
     const productNames = acceptedLines.map((l) => `${l.product.name} (x${l.quantity})`).join(', ');
     const paymentLabel = paymentMethod === 'upi' ? 'UPI' : paymentMethod === 'bank_transfer' ? 'Bank Transfer' : 'COD';
     await tx.interaction.create({
@@ -2319,10 +2371,13 @@ export async function confirmLeadSale(
           recipientName: lead.name,
           phoneNumber: lead.mobile,
           shippingAddress: shippingAddress || 'Address on file',
+          pincode: lead.pincode || null,
+          customerNotes: `Product Lead Order (${orderReference})`,
           items: {
             create: acceptedLines.map((l) => ({
               productId: l.productId,
               quantity: l.quantity,
+              unit: l.product?.unit || 'pcs',
               unitPrice: Number(l.unitPriceAtTime),
               totalPrice: Number(l.unitPriceAtTime) * l.quantity,
             })),

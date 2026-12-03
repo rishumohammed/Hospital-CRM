@@ -5,6 +5,7 @@ import {
   UpdateTherapySessionStatusInput,
   RecordTherapyPaymentInput,
   UpsertTherapyCatalogInput,
+  UpsertTreatmentPackageInput,
 } from '@hospital-crm/shared';
 import { createInvoice } from '../finance/invoice.service';
 
@@ -313,5 +314,118 @@ export async function updateTherapyCatalogItem(id: number, input: Partial<Upsert
       ...(input.sort !== undefined ? { sort: input.sort } : {}),
     },
   });
+}
+
+// ==================== TREATMENT PACKAGES ====================
+
+export async function listTreatmentPackages(includeInactive = false) {
+  return prisma.treatmentPackage.findMany({
+    where: includeInactive ? {} : { isActive: true },
+    orderBy: [{ name: 'asc' }],
+    include: { items: { orderBy: { id: 'asc' } } },
+  });
+}
+
+export async function createTreatmentPackage(input: UpsertTreatmentPackageInput) {
+  const name = input.name.trim();
+  const code =
+    input.code?.trim().toUpperCase() ||
+    name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') ||
+    `PKG_${Date.now()}`;
+
+  const items = (input.items || []).map((it) => ({
+    description: it.description.trim(),
+    hsnSac: it.hsnSac?.trim() || input.sacCode || '999311',
+    quantity: Math.max(1, Number(it.quantity) || 1),
+    unitPrice: round2(Number(it.unitPrice) || 0),
+    gstRate: round2(Number(it.gstRate) || 0),
+    taxInclusive: it.taxInclusive ?? input.taxInclusive ?? true,
+  }));
+
+  const computedTotal =
+    items.length > 0
+      ? round2(items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0))
+      : round2(Number(input.totalPrice || 0));
+
+  return prisma.treatmentPackage.create({
+    data: {
+      code,
+      name,
+      description: input.description?.trim() || null,
+      durationDays: input.durationDays || 1,
+      sacCode: input.sacCode?.trim() || '999311',
+      gstRate: round2(Number(input.gstRate || 0)),
+      taxInclusive: input.taxInclusive ?? true,
+      totalPrice: input.totalPrice !== undefined ? round2(Number(input.totalPrice)) : computedTotal,
+      isActive: input.isActive ?? true,
+      items: items.length > 0 ? { create: items } : undefined,
+    },
+    include: { items: { orderBy: { id: 'asc' } } },
+  });
+}
+
+export async function updateTreatmentPackage(id: number, input: Partial<UpsertTreatmentPackageInput>) {
+  const existing = await prisma.treatmentPackage.findUnique({ where: { id }, include: { items: true } });
+  if (!existing) {
+    const err: any = new Error('Treatment package not found');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const hasItems = input.items !== undefined;
+  const items = (input.items || []).map((it) => ({
+    description: it.description.trim(),
+    hsnSac: it.hsnSac?.trim() || input.sacCode || existing.sacCode || '999311',
+    quantity: Math.max(1, Number(it.quantity) || 1),
+    unitPrice: round2(Number(it.unitPrice) || 0),
+    gstRate: round2(Number(it.gstRate) || 0),
+    taxInclusive: it.taxInclusive ?? input.taxInclusive ?? existing.taxInclusive,
+  }));
+
+  const computedTotal =
+    hasItems && items.length > 0
+      ? round2(items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0))
+      : undefined;
+
+  return prisma.treatmentPackage.update({
+    where: { id },
+    data: {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
+      ...(input.durationDays !== undefined ? { durationDays: input.durationDays } : {}),
+      ...(input.sacCode !== undefined ? { sacCode: input.sacCode?.trim() || '999311' } : {}),
+      ...(input.gstRate !== undefined ? { gstRate: round2(Number(input.gstRate)) } : {}),
+      ...(input.taxInclusive !== undefined ? { taxInclusive: input.taxInclusive } : {}),
+      ...(input.totalPrice !== undefined
+        ? { totalPrice: round2(Number(input.totalPrice)) }
+        : computedTotal !== undefined
+          ? { totalPrice: computedTotal }
+          : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      ...(hasItems
+        ? {
+            items: {
+              deleteMany: {},
+              create: items,
+            },
+          }
+        : {}),
+    },
+    include: { items: { orderBy: { id: 'asc' } } },
+  });
+}
+
+export async function deleteTreatmentPackage(id: number) {
+  const existing = await prisma.treatmentPackage.findUnique({ where: { id } });
+  if (!existing) {
+    const err: any = new Error('Treatment package not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  await prisma.treatmentPackage.delete({ where: { id } });
+  return { success: true };
 }
 

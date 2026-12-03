@@ -1,39 +1,38 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-50 overflow-hidden">
+  <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
     <!-- Backdrop -->
     <div
-      class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
+      class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
       @click="close"
     />
 
-    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
-      <div class="w-screen max-w-md bg-white dark:bg-slate-800 shadow-2xl flex flex-col">
-        <!-- Header -->
-        <div class="px-6 py-5 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400">
-              <span class="text-xl">{{ form.leadType === 'product' ? '📦' : '⚡' }}</span>
-            </div>
-            <div>
-              <h3 class="text-lg font-semibold text-slate-900 dark:text-white">
-                {{ form.leadType === 'product' ? 'Quick Create Product Lead' : 'Quick Create Treatment Lead' }}
-              </h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                Register a new customer inquiry
-              </p>
-            </div>
+    <div class="relative w-full max-w-2xl max-h-[90vh] bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-600 dark:text-teal-400">
+            <UIcon :name="form.leadType === 'product' ? 'i-heroicons-cube' : 'i-heroicons-bolt'" class="w-5 h-5" />
           </div>
-          <button
-            type="button"
-            class="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"
-            @click="close"
-          >
-            <span class="text-2xl leading-none">&times;</span>
-          </button>
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white">
+              {{ form.leadType === 'product' ? 'Quick Create Product Lead' : 'Quick Create Treatment Lead' }}
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Register a new customer inquiry
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          class="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+          @click="close"
+        >
+          <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+        </button>
+      </div>
 
-        <!-- Form Body -->
-        <form @submit.prevent="submitLead" class="flex-1 overflow-y-auto p-6 space-y-4">
+      <!-- Form Body -->
+      <form @submit.prevent="submitLead" class="flex-1 overflow-y-auto p-6 space-y-4">
           <!-- Lead Type Toggle: Only shown for Management/Admins who oversee both departments -->
           <div
             v-if="canToggleLeadType"
@@ -327,9 +326,9 @@
             </div>
           </div>
 
-          <!-- 4. Source & Department -->
+          <!-- 4. Source & Department / Assign Lead To -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div :class="form.leadType === 'product' && !canAssignLead ? 'sm:col-span-2' : ''">
               <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Source *</label>
               <select
                 v-model.number="form.sourceId"
@@ -341,6 +340,7 @@
                 </option>
               </select>
             </div>
+
             <div v-if="form.leadType !== 'product'">
               <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Department *</label>
               <select
@@ -353,10 +353,34 @@
                 </option>
               </select>
             </div>
+
+            <!-- Assign Lead To inline with Source for Product Leads -->
+            <div v-if="form.leadType === 'product' && canAssignLead">
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Assign Lead To
+              </label>
+              <select
+                v-model="form.ownerId"
+                class="w-full h-10 px-3.5 rounded-xl border border-teal-200 dark:border-teal-700/70 bg-teal-50/40 dark:bg-teal-950/20 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-teal-500"
+              >
+                <option :value="null">Automatic Round-Robin (Default)</option>
+                <option :value="authStore.user?.id">Assign to Myself</option>
+                <optgroup v-if="telecallers.length > 0" label="Support Telecallers">
+                  <option v-for="s in telecallers" :key="s.id" :value="s.id">
+                    {{ s.name }} (Support Telecaller)
+                  </option>
+                </optgroup>
+                <optgroup v-if="otherStaff.length > 0" label="Other Staff & Managers">
+                  <option v-for="s in otherStaff" :key="s.id" :value="s.id">
+                    {{ s.name }} ({{ s.role?.name || s.role?.code || 'Staff' }})
+                  </option>
+                </optgroup>
+              </select>
+            </div>
           </div>
 
-          <!-- 5. Assign Lead To (Only for Managing Director, Branch Manager, or Patient Experience Lead) -->
-          <div v-if="canAssignLead" class="space-y-1">
+          <!-- 5. Assign Lead To (Treatment Leads) -->
+          <div v-if="form.leadType !== 'product' && canAssignLead" class="space-y-1">
             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Assign Lead To
             </label>
@@ -364,8 +388,8 @@
               v-model="form.ownerId"
               class="w-full h-10 px-3.5 rounded-xl border border-teal-200 dark:border-teal-700/70 bg-teal-50/40 dark:bg-teal-950/20 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-teal-500"
             >
-              <option :value="null">⚡ Automatic Round-Robin (Default)</option>
-              <option :value="authStore.user?.id">👤 Assign to Myself</option>
+              <option :value="null">Automatic Round-Robin (Default)</option>
+              <option :value="authStore.user?.id">Assign to Myself</option>
               <optgroup v-if="telecallers.length > 0" label="Support Telecallers">
                 <option v-for="s in telecallers" :key="s.id" :value="s.id">
                   {{ s.name }} (Support Telecaller)
@@ -383,39 +407,219 @@
           </div>
 
           <!-- Product Fields when leadType is 'product' -->
-          <div v-if="form.leadType === 'product'" class="space-y-3 p-3.5 rounded-2xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/60">
-            <div>
-              <label class="block text-xs font-semibold text-teal-900 dark:text-teal-200 mb-1">Marketing Campaign (Optional)</label>
-              <select
-                v-model="form.campaignId"
-                class="w-full h-10 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-850 text-xs font-normal text-slate-800 dark:text-slate-100"
-              >
-                <option :value="null">Direct Inbound / No Campaign</option>
-                <option v-for="c in campaigns" :key="c.id" :value="c.id">
-                  {{ c.name }} ({{ c.channel }})
-                </option>
-              </select>
+          <div v-if="form.leadType === 'product'" class="space-y-4 p-3.5 rounded-2xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/60">
+            <div class="space-y-3">
+              <label class="block text-xs font-semibold text-teal-900 dark:text-teal-200">Products Inquired</label>
+
+              <!-- Multi-Select Dropdown -->
+              <div ref="productDropdownRef" class="relative">
+                <button
+                  type="button"
+                  @click="productDropdownOpen = !productDropdownOpen"
+                  class="w-full h-10 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-850 text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center justify-between cursor-pointer"
+                >
+                  <span class="truncate">
+                    {{ selectedProductEntries.length === 0 ? 'Select products inquired...' : `${selectedProductEntries.length} product(s) selected` }}
+                  </span>
+                  <UIcon
+                    :name="productDropdownOpen ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'"
+                    class="w-4 h-4 text-slate-400 shrink-0"
+                  />
+                </button>
+
+                <div
+                  v-if="productDropdownOpen"
+                  class="mt-1.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 shadow-lg overflow-hidden z-20"
+                >
+                  <div class="p-2 border-b border-slate-100 dark:border-slate-800">
+                    <input
+                      v-model="productSearchQuery"
+                      type="text"
+                      placeholder="Search product by name or SKU..."
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                  <div class="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                    <div
+                      v-if="filteredProducts.length === 0"
+                      class="p-3 text-center text-xs text-slate-400"
+                    >
+                      No matching products found.
+                    </div>
+                    <label
+                      v-for="p in filteredProducts"
+                      :key="p.id"
+                      class="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-teal-50/50 dark:hover:bg-slate-800 cursor-pointer select-none"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ p.name }}</span>
+                          <span class="text-[10px] text-slate-400 font-mono shrink-0">({{ p.sku }})</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                          <span class="font-mono font-semibold text-teal-700 dark:text-teal-400">
+                            ₹{{ Number(p.price || 0).toLocaleString('en-IN') }} / {{ p.unit || 'pcs' }}
+                          </span>
+                          <span
+                            :class="p.stockStatus === 'in_stock' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                            class="font-medium"
+                          >
+                            {{ p.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}
+                          </span>
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        :checked="isProductSelected(p.id)"
+                        @change="toggleProductSelection(p)"
+                        class="rounded text-teal-600 focus:ring-teal-500 border-slate-300 shrink-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Selected Products with Quantity & Details -->
+              <div v-if="selectedProductEntries.length > 0" class="space-y-2">
+                <div
+                  v-for="entry in selectedProductEntries"
+                  :key="entry.productId"
+                  class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800/80 space-y-2"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100">{{ entry.product.name }}</span>
+                        <span class="text-[10px] font-mono text-slate-400">{{ entry.product.sku }}</span>
+                        <span
+                          v-if="entry.origin === 'cross_sell'"
+                          class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold uppercase"
+                        >
+                          Cross-Sell
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
+                        <span>₹{{ Number(entry.product.price || 0).toLocaleString('en-IN') }} / {{ entry.product.unit || 'pcs' }}</span>
+                        <span v-if="entry.product.packSize">• {{ entry.product.packSize }}</span>
+                        <span>•</span>
+                        <span :class="entry.product.stockStatus === 'in_stock' ? 'text-emerald-600' : 'text-rose-600 font-semibold'">
+                          {{ entry.product.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      @click="removeSelectedProduct(entry.productId)"
+                      class="text-rose-500 hover:text-rose-700 text-xs font-bold px-1 cursor-pointer"
+                      title="Remove product"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] font-semibold text-slate-500">Qty:</span>
+                      <button
+                        type="button"
+                        @click="entry.quantity = Math.max(1, entry.quantity - 1)"
+                        class="w-6 h-6 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        -
+                      </button>
+                      <input
+                        v-model.number="entry.quantity"
+                        type="number"
+                        min="1"
+                        class="w-12 py-0.5 px-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-center"
+                      />
+                      <button
+                        type="button"
+                        @click="entry.quantity += 1"
+                        class="w-6 h-6 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        +
+                      </button>
+                      <span class="text-[11px] text-slate-400">{{ entry.product.unit || 'pcs' }}</span>
+                    </div>
+                    <div class="text-xs font-mono font-bold text-teal-700 dark:text-teal-300">
+                      ₹{{ (Number(entry.product.price || 0) * Math.max(1, entry.quantity)).toLocaleString('en-IN') }}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-teal-100/70 dark:bg-teal-900/40 text-xs font-bold text-teal-900 dark:text-teal-100">
+                  <span>Estimated Total</span>
+                  <span class="font-mono">₹{{ selectedProductsTotal.toLocaleString('en-IN') }}</span>
+                </div>
+              </div>
+
+              <!-- Cross-Sell Product Suggestions -->
+              <div v-if="crossSellSuggestions.length > 0" class="pt-2 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    Recommended Cross-Sell Products
+                  </span>
+                  <span v-if="loadingSuggestions" class="text-[10px] text-slate-400">Loading...</span>
+                </div>
+                <div class="space-y-1.5">
+                  <div
+                    v-for="sug in crossSellSuggestions"
+                    :key="sug.id"
+                    class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800/70 flex items-center justify-between gap-2"
+                  >
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{{ sug.name }}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold uppercase">
+                          {{ sug.relationType ? sug.relationType.replace('_', ' ') : 'Recommended' }}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                          ₹{{ Number(sug.price || 0).toLocaleString('en-IN') }}
+                        </span>
+                        <span :class="sug.stockStatus === 'in_stock' ? 'text-emerald-600' : 'text-rose-600'">
+                          {{ sug.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      @click="addCrossSellProduct(sug)"
+                      class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-teal-900 dark:text-teal-200 mb-1">Products Inquired</label>
-              <div class="max-h-36 overflow-y-auto p-2 bg-white dark:bg-slate-850 rounded-xl border border-teal-200 dark:border-teal-800 divide-y divide-slate-100 dark:divide-slate-750">
-                <label
-                  v-for="p in products"
-                  :key="p.id"
-                  class="py-1 px-1.5 flex items-center justify-between text-xs cursor-pointer select-none"
-                >
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-semibold text-slate-800 dark:text-slate-200">{{ p.name }}</span>
-                    <span class="text-[10px] text-slate-400 font-mono">({{ p.sku }})</span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    :value="p.id"
-                    v-model="form.productIds"
-                    class="rounded text-teal-600 focus:ring-teal-500 border-slate-300"
-                  />
+            <!-- Optional Shipping Address & Pincode -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-teal-200/60 dark:border-teal-800/50">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-teal-900 dark:text-teal-200 mb-1">
+                  Shipping Address (Optional)
                 </label>
+                <input
+                  v-model="form.shippingAddress"
+                  type="text"
+                  placeholder="House/Flat, Street, Landmark..."
+                  class="w-full h-10 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-teal-900 dark:text-teal-200 mb-1">
+                  Pincode (Optional)
+                </label>
+                <input
+                  v-model="form.pincode"
+                  type="text"
+                  maxlength="12"
+                  placeholder="e.g. 676503"
+                  class="w-full h-10 px-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100"
+                />
               </div>
             </div>
           </div>
@@ -453,12 +657,11 @@
           </div>
         </form>
       </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from 'vue';
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
 const props = defineProps<{
@@ -491,12 +694,117 @@ const familyRelation = ref('');
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 
+const productDropdownRef = ref<HTMLElement | null>(null);
+const productDropdownOpen = ref(false);
+const productSearchQuery = ref('');
+const selectedProductEntries = ref<Array<{ productId: number; product: any; quantity: number; origin: 'selected' | 'cross_sell' }>>([]);
+const crossSellSuggestions = ref<any[]>([]);
+const loadingSuggestions = ref(false);
+
+const filteredProducts = computed(() => {
+  const q = productSearchQuery.value.trim().toLowerCase();
+  if (!q) return products.value;
+  return products.value.filter(
+    (p: any) =>
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.sku || '').toLowerCase().includes(q)
+  );
+});
+
+const selectedProductsTotal = computed(() => {
+  return selectedProductEntries.value.reduce(
+    (sum, entry) => sum + Number(entry.product?.price || 0) * Math.max(1, Number(entry.quantity || 1)),
+    0
+  );
+});
+
+function isProductSelected(productId: number): boolean {
+  return selectedProductEntries.value.some((e) => e.productId === productId);
+}
+
+function syncProductIds() {
+  form.productIds = selectedProductEntries.value.map((e) => e.productId);
+  refreshCrossSellSuggestions();
+}
+
+function toggleProductSelection(product: any) {
+  const idx = selectedProductEntries.value.findIndex((e) => e.productId === product.id);
+  if (idx >= 0) {
+    selectedProductEntries.value.splice(idx, 1);
+  } else {
+    selectedProductEntries.value.push({
+      productId: product.id,
+      product,
+      quantity: 1,
+      origin: 'selected',
+    });
+  }
+  syncProductIds();
+  productDropdownOpen.value = false;
+}
+
+function removeSelectedProduct(productId: number) {
+  const idx = selectedProductEntries.value.findIndex((e) => e.productId === productId);
+  if (idx >= 0) {
+    selectedProductEntries.value.splice(idx, 1);
+    syncProductIds();
+  }
+}
+
+function addCrossSellProduct(sug: any) {
+  if (isProductSelected(sug.id)) return;
+  const catalogProd = products.value.find((p: any) => p.id === sug.id) || sug;
+  selectedProductEntries.value.push({
+    productId: sug.id,
+    product: catalogProd,
+    quantity: 1,
+    origin: 'cross_sell',
+  });
+  syncProductIds();
+  productDropdownOpen.value = false;
+}
+
+async function refreshCrossSellSuggestions() {
+  const selectedIds = selectedProductEntries.value.map((e) => e.productId);
+  if (selectedIds.length === 0) {
+    crossSellSuggestions.value = [];
+    return;
+  }
+  loadingSuggestions.value = true;
+  try {
+    const headers = getAuthHeaders();
+    const responses = await Promise.all(
+      selectedIds.map((pid) =>
+        fetch(`${apiBase}/products/${pid}/suggestions`, { headers, credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => [])
+      )
+    );
+    const seen = new Set<number>(selectedIds);
+    const merged: any[] = [];
+    for (const res of responses) {
+      const list = Array.isArray(res) ? res : (res?.suggestions || []);
+      for (const item of list) {
+        if (item?.id && !seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+    }
+    crossSellSuggestions.value = merged;
+  } finally {
+    loadingSuggestions.value = false;
+  }
+}
+
 const form = reactive({
   leadType: 'treatment' as 'treatment' | 'product',
   name: '',
   mobile: '',
   age: null as number | null,
   location: '',
+  shippingAddress: '',
+  pincode: '',
   language: 'en',
   concern: '',
   departmentId: 1,
@@ -632,8 +940,19 @@ const fetchPicklists = async () => {
   }
 };
 
+function handleDocumentClick(e: MouseEvent) {
+  if (productDropdownOpen.value && productDropdownRef.value && !productDropdownRef.value.contains(e.target as Node)) {
+    productDropdownOpen.value = false;
+  }
+}
+
 onMounted(() => {
   fetchPicklists();
+  document.addEventListener('click', handleDocumentClick);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick);
 });
 
 const selectReturningPatient = (patient: any) => {
@@ -740,8 +1059,16 @@ const submitLead = async () => {
     }
 
     if (form.leadType === 'product') {
-      if (form.campaignId) payload.campaignId = form.campaignId;
-      if (form.productIds.length > 0) payload.productIds = form.productIds;
+      if (form.shippingAddress.trim()) payload.shippingAddress = form.shippingAddress.trim();
+      if (form.pincode.trim()) payload.pincode = form.pincode.trim();
+      if (selectedProductEntries.value.length > 0) {
+        payload.productIds = selectedProductEntries.value.map((e) => e.productId);
+        payload.productItems = selectedProductEntries.value.map((e) => ({
+          productId: e.productId,
+          quantity: Math.max(1, Number(e.quantity) || 1),
+          origin: e.origin,
+        }));
+      }
     }
 
     const headers: Record<string, string> = {
@@ -787,9 +1114,15 @@ const submitLead = async () => {
     form.mobile = '';
     form.age = null;
     form.location = '';
+    form.shippingAddress = '';
+    form.pincode = '';
     form.concern = '';
     form.campaignId = null;
     form.productIds = [];
+    selectedProductEntries.value = [];
+    crossSellSuggestions.value = [];
+    productDropdownOpen.value = false;
+    productSearchQuery.value = '';
     form.ownerId = null;
     form.overrideDuplicate = false;
     form.overrideReason = '';

@@ -5,6 +5,7 @@ import {
   updateTherapySessionStatusSchema,
   recordTherapyPaymentSchema,
   upsertTherapyCatalogSchema,
+  upsertTreatmentPackageSchema,
 } from '@hospital-crm/shared';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import {
@@ -15,6 +16,10 @@ import {
   listTherapyCatalog,
   createTherapyCatalogItem,
   updateTherapyCatalogItem,
+  listTreatmentPackages,
+  createTreatmentPackage,
+  updateTreatmentPackage,
+  deleteTreatmentPackage,
 } from './therapy.service';
 
 export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
@@ -151,6 +156,69 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
         }
         const updated = await updateTherapyCatalogItem(therapyId, parsed.data);
         return reply.send(updated);
+      }
+    );
+
+    // ==================== TREATMENT PACKAGES ====================
+
+    authGroup.get('/treatment-packages', async (req, reply) => {
+      const query = req.query as { includeInactive?: string };
+      const packages = await listTreatmentPackages(query.includeInactive === 'true');
+      return reply.send({ data: packages });
+    });
+
+    authGroup.post(
+      '/treatment-packages',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const parsed = upsertTreatmentPackageSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid treatment package payload',
+            },
+          });
+        }
+        const created = await createTreatmentPackage(parsed.data);
+        return reply.status(201).send(created);
+      }
+    );
+
+    authGroup.patch(
+      '/treatment-packages/:id',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const packageId = parseInt(id, 10);
+        if (isNaN(packageId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package ID' } });
+        }
+        const parsed = upsertTreatmentPackageSchema.partial().safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid package update payload',
+            },
+          });
+        }
+        const updated = await updateTreatmentPackage(packageId, parsed.data);
+        return reply.send(updated);
+      }
+    );
+
+    authGroup.delete(
+      '/treatment-packages/:id',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const packageId = parseInt(id, 10);
+        if (isNaN(packageId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package ID' } });
+        }
+        const result = await deleteTreatmentPackage(packageId);
+        return reply.send(result);
       }
     );
   });

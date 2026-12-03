@@ -75,7 +75,7 @@
             <option :value="''">All Categories</option>
             <template v-for="cat in parentCategories" :key="cat.id">
               <option :value="cat.id" class="font-semibold text-slate-900 dark:text-slate-100">
-                📁 {{ cat.name }} (All)
+                {{ cat.name }} (All)
               </option>
               <option
                 v-for="sub in (cat.children || allCategories.filter((c: any) => c.parentId === cat.id))"
@@ -142,7 +142,7 @@
             ]"
             @click="setRxFilter('true')"
           >
-            <span>💊</span>
+            <UIcon name="i-heroicons-archive-box" class="w-4 h-4 text-slate-400 shrink-0" />
             <span>Rx Required</span>
           </button>
           <button
@@ -212,7 +212,7 @@
 
       <!-- Empty State -->
       <div v-else-if="products.length === 0" class="p-12 text-center text-slate-500 space-y-3">
-        <UIcon name="i-heroicons-inbox" class="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600" />
+        <UIcon name="i-heroicons-archive-box" class="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600" />
         <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No products found</p>
         <p class="text-xs text-slate-400 max-w-sm mx-auto">
           No formulations match your selected filters. Try resetting the search or category filters.
@@ -324,7 +324,7 @@
                     class="text-[11px] font-mono font-semibold"
                     :class="(p.stockQuantity ?? 0) <= (p.lowStockThreshold ?? 10) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'"
                   >
-                    Qty: {{ p.stockQuantity ?? 0 }}
+                    Qty: {{ p.stockQuantity ?? 0 }} {{ p.unit || 'pcs' }}
                   </span>
                 </div>
               </td>
@@ -345,12 +345,9 @@
                 </span>
               </td>
 
-              <!-- Pack & Refill -->
+              <!-- Pack Size -->
               <td class="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px]">
                 <div v-if="p.packSize">{{ p.packSize }}</div>
-                <div v-if="p.refillDays" class="text-[10px] text-teal-600 dark:text-teal-400">
-                  Refill: {{ p.refillDays }}d
-                </div>
               </td>
 
               <!-- Actions -->
@@ -664,8 +661,26 @@
             ></textarea>
           </div>
 
-          <!-- Pack Size & Shelf Life & Refill Days -->
+          <!-- Unit & Pack Size & Shelf Life -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Unit *</label>
+              <select
+                v-model="productForm.unit"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="pcs">pcs</option>
+                <option value="ml">ml</option>
+                <option value="strip">strip</option>
+                <option value="tab">tab</option>
+                <option value="bottle">bottle</option>
+                <option value="pack">pack</option>
+                <option value="box">box</option>
+                <option value="g">g</option>
+                <option value="kg">kg</option>
+                <option value="sachet">sachet</option>
+              </select>
+            </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Pack Size</label>
               <input
@@ -682,16 +697,6 @@
                 type="number"
                 min="1"
                 placeholder="24"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Refill Cycle (Days)</label>
-              <input
-                v-model.number="productForm.refillDays"
-                type="number"
-                min="1"
-                placeholder="30"
                 class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
@@ -913,9 +918,9 @@ const productForm = ref({
   gstRate: 0,
   taxInclusive: true,
   usageDescription: '',
+  unit: 'pcs',
   packSize: '',
   shelfLifeMonths: 24,
-  refillDays: 30,
   howToUse: '',
   contraindications: '',
   priceChangeReason: '',
@@ -1098,9 +1103,9 @@ const openAddDrawer = () => {
     gstRate: 0,
     taxInclusive: true,
     usageDescription: '',
+    unit: 'pcs',
     packSize: '',
     shelfLifeMonths: 24,
-    refillDays: 30,
     howToUse: '',
     contraindications: '',
     priceChangeReason: '',
@@ -1142,9 +1147,9 @@ const openEditDrawer = (product: any) => {
     gstRate: Number(product.gstRate || 0),
     taxInclusive: product.taxInclusive !== false,
     usageDescription: product.usageDescription || '',
+    unit: product.unit || 'pcs',
     packSize: product.packSize || '',
     shelfLifeMonths: product.shelfLifeMonths || 24,
-    refillDays: product.refillDays || 30,
     howToUse: product.howToUse || '',
     contraindications: product.precautions || product.contraindications || '',
     priceChangeReason: '',
@@ -1198,10 +1203,10 @@ const saveProduct = async () => {
       gstRate: Number(productForm.value.gstRate) || 0,
       taxInclusive: productForm.value.taxInclusive !== false,
       usageDescription: productForm.value.usageDescription?.trim() || productForm.value.name.trim(),
+      unit: productForm.value.unit || 'pcs',
       packSize: productForm.value.packSize?.trim() || null,
       howToUse: productForm.value.howToUse?.trim() || null,
       precautions: productForm.value.contraindications?.trim() || null,
-      refillDays: productForm.value.refillDays ? Number(productForm.value.refillDays) : null,
       prescriptionRequired: false,
       approvalConfirmed: true,
       status: 'approved',

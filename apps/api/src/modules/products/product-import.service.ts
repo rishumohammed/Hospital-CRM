@@ -26,8 +26,6 @@ export interface RawImportRow {
   precautions?: string;
   prescription_required?: boolean | string;
   prescriptionRequired?: boolean | string;
-  refill_days?: number | string;
-  refillDays?: number | string;
   image_url?: string;
   imageUrl?: string;
   internal_note?: string;
@@ -214,8 +212,6 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       String(r.prescription_required).toLowerCase() === 'true' ||
       String(r.prescriptionRequired).toLowerCase() === 'true';
 
-    const refillDays = r.refill_days || r.refillDays ? parseInt(String(r.refill_days || r.refillDays), 10) : null;
-
     previewRows.push({
       row: rowNum,
       action: isUpdate ? 'update' : 'create',
@@ -231,7 +227,6 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       ingredients: (r.ingredients || '').trim() || null,
       precautions: (r.precautions || '').trim() || null,
       prescriptionRequired: rxReq,
-      refillDays: refillDays && !isNaN(refillDays) ? refillDays : null,
       imageUrl: (r.image_url || r.imageUrl || '').trim() || null,
       internalNote: (r.internal_note || r.internalNote || '').trim() || null,
       existingProduct: existing
@@ -293,7 +288,6 @@ export async function commitProductImport(
             ingredients: r.ingredients,
             precautions: r.precautions,
             prescriptionRequired: r.prescriptionRequired,
-            refillDays: r.refillDays,
             imageUrl: r.imageUrl,
             internalNote: r.internalNote,
             // Imported products arrive as draft unless already approved
@@ -327,7 +321,6 @@ export async function commitProductImport(
             ingredients: r.ingredients,
             precautions: r.precautions,
             prescriptionRequired: r.prescriptionRequired,
-            refillDays: r.refillDays,
             imageUrl: r.imageUrl,
             internalNote: r.internalNote,
             status: ProductStatuses.DRAFT, // imported products arrive as draft

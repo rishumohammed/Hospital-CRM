@@ -37,7 +37,7 @@
         ]"
         @click="setDesk('treatment')"
       >
-        <span>🏥</span>
+        <UIcon name="i-heroicons-heart" class="w-3.5 h-3.5" />
         <span>Treatment Follow-ups</span>
       </button>
 
@@ -52,7 +52,7 @@
         ]"
         @click="setDesk('product')"
       >
-        <span>📦</span>
+        <UIcon name="i-heroicons-shopping-bag" class="w-3.5 h-3.5" />
         <span>Product Follow-ups</span>
       </button>
     </div>
@@ -99,7 +99,7 @@
           <span class="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
             Due Today
           </span>
-          <span class="text-base">📅</span>
+          <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-amber-600 dark:text-amber-400" />
         </div>
         <div class="mt-2 flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400">
@@ -125,7 +125,7 @@
           <span class="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
             Today's Visits
           </span>
-          <span class="text-base">🏥</span>
+          <UIcon name="i-heroicons-building-office-2" class="w-4 h-4 text-teal-600 dark:text-teal-400" />
         </div>
         <div class="mt-2 flex items-baseline gap-2">
           <span class="text-2xl sm:text-3xl font-bold text-teal-600 dark:text-teal-400">
@@ -173,7 +173,7 @@
             placeholder="Search patient name, mobile, or note..."
             class="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
           />
-          <span class="absolute left-3.5 top-3 text-slate-400">🔍</span>
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
           <button
             v-if="searchQuery"
             type="button"
@@ -191,10 +191,10 @@
             v-model="priorityFilter"
             class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-teal-500 cursor-pointer"
           >
-            <option value="">⚡ All Priorities</option>
-            <option value="hot">🔥 Hot Priority</option>
-            <option value="warm">🌤️ Warm Priority</option>
-            <option value="cold">❄️ Cold Priority</option>
+            <option value="">All Priorities</option>
+            <option value="hot">Hot Priority</option>
+            <option value="warm">Warm Priority</option>
+            <option value="cold">Cold Priority</option>
           </select>
         </div>
 
@@ -204,7 +204,7 @@
             v-model="ownerFilter"
             class="w-full h-11 px-3 rounded-xl border border-teal-200 dark:border-teal-700/70 bg-teal-50/50 dark:bg-teal-950/30 text-teal-950 dark:text-teal-200 text-xs font-semibold focus:ring-2 focus:ring-teal-500 cursor-pointer"
           >
-            <option value="">{{ activeDesk === 'product' ? '👤 All Product Staff' : '👤 All Telecallers' }}</option>
+            <option value="">{{ activeDesk === 'product' ? 'All Product Staff' : 'All Telecallers' }}</option>
             <option
               v-for="staff in filteredStaffMembers"
               :key="staff.id"
@@ -227,7 +227,7 @@
           @click="toggleNextStepOnly"
           title="Consolidate multiple future follow-up steps under single next step"
         >
-          <span>👥</span>
+          <UIcon name="i-heroicons-user-group" class="w-3.5 h-3.5" />
           <span>Single Next Step: {{ groupByPatient ? 'ON' : 'OFF' }}</span>
         </button>
 
@@ -244,7 +244,7 @@
             @click="setViewMode('cards')"
             title="Cards Grid View"
           >
-            <span>▦</span>
+            <UIcon name="i-heroicons-squares-2x2" class="w-3.5 h-3.5" />
             <span>Cards</span>
           </button>
           <button
@@ -258,7 +258,7 @@
             @click="setViewMode('table')"
             title="Table / List View"
           >
-            <span>☰</span>
+            <UIcon name="i-heroicons-bars-3" class="w-3.5 h-3.5" />
             <span>Table</span>
           </button>
         </div>
@@ -277,8 +277,8 @@
       class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm"
     >
       <div v-if="searchQuery" class="space-y-3">
-        <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400 text-2xl">
-          🔍
+        <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-clock" class="w-7 h-7" />
         </div>
         <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">
           No follow-ups found
@@ -325,8 +325,8 @@
         </div>
       </div>
       <div v-else>
-        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-3xl">
-          🎉
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-clock" class="w-8 h-8" />
         </div>
         <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100 mt-4">
           {{ activeTiming === 'today_visits' ? "No Visits Scheduled Today" : "No Pending Dues Found" }}
@@ -396,8 +396,9 @@
 
               <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span class="font-mono font-medium">{{ item.lead?.mobile || item.case?.patient?.mobileNorm || '—' }}</span>
-                <span v-if="item.lead?.leadType === 'product'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                  📦 Product
+                <span v-if="item.lead?.leadType === 'product'" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 inline-flex items-center gap-1">
+                  <UIcon name="i-heroicons-shopping-bag" class="w-3 h-3" />
+                  <span>Product</span>
                 </span>
                 <span v-if="item.groupedCount && item.groupedCount > 1" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
                   +{{ item.groupedCount - 1 }} more follow-ups
@@ -409,7 +410,7 @@
             <div class="mt-3.5 p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/90 dark:border-slate-800 space-y-2.5">
               <!-- 1. Follow-up Reason / Action -->
               <div class="flex items-start gap-2">
-                <span class="text-teal-600 dark:text-teal-400 text-sm mt-0.5 flex-shrink-0">🎯</span>
+                <UIcon name="i-heroicons-clipboard-document-list" class="w-4 h-4 text-teal-600 dark:text-teal-400 mt-0.5 flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <span class="text-[10px] uppercase font-bold tracking-wider text-teal-700 dark:text-teal-400 block">
                     Follow-up Reason
@@ -422,7 +423,7 @@
 
               <!-- 2. Last Call Note / Discussion (if entered) -->
               <div v-if="getLastNote(item)" class="pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-start gap-2 bg-amber-50/60 dark:bg-amber-950/20 -mx-1 px-2 py-1.5 rounded-lg border border-amber-200/50 dark:border-amber-900/40">
-                <span class="text-amber-500 text-xs mt-0.5 flex-shrink-0">💬</span>
+                <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between gap-1 flex-wrap">
                     <span class="text-[10px] uppercase font-bold tracking-wider text-amber-800 dark:text-amber-300">
@@ -443,7 +444,7 @@
 
               <!-- Scheduled Appointment Banner (if present) -->
               <div v-if="getAppointmentInfo(item)" class="pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-start gap-2 bg-teal-50/70 dark:bg-teal-950/30 -mx-1 px-2 py-1.5 rounded-lg border border-teal-200/60 dark:border-teal-800/60">
-                <span class="text-teal-600 dark:text-teal-400 text-xs mt-0.5 flex-shrink-0">🩺</span>
+                <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-teal-600 dark:text-teal-400 mt-0.5 flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <span class="text-[10px] uppercase font-bold tracking-wider text-teal-800 dark:text-teal-300 block">
                     Scheduled Appointment
@@ -456,7 +457,7 @@
 
               <!-- 3. Initial Concern / Inquiry Topic -->
               <div v-if="item.lead?.concern || item.case?.planNote" class="pt-2 border-t border-slate-200/60 dark:border-slate-800 flex items-start gap-2">
-                <span class="text-indigo-500 text-xs mt-0.5 flex-shrink-0">🩺</span>
+                <UIcon name="i-heroicons-document-text" class="w-4 h-4 text-indigo-500 mt-0.5 flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                   <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
                     Inquiry Concern
@@ -469,8 +470,9 @@
 
               <!-- 4. Metadata: Department & Source -->
               <div class="flex items-center gap-2 text-[11px] text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-800">
-                <span v-if="item.lead?.department || item.case?.department">
-                  🏥 {{ item.lead?.department?.labelEn || item.case?.department?.labelEn }}
+                <span v-if="item.lead?.department || item.case?.department" class="inline-flex items-center gap-1">
+                  <UIcon name="i-heroicons-building-office-2" class="w-3.5 h-3.5" />
+                  <span>{{ item.lead?.department?.labelEn || item.case?.department?.labelEn }}</span>
                 </span>
                 <span v-if="item.lead?.source">
                   &bull; {{ item.lead.source.labelEn }}
@@ -489,7 +491,7 @@
                 class="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/50 hover:text-teal-600 transition-colors"
                 title="Call immediately"
               >
-                📞
+                <UIcon name="i-heroicons-phone" class="w-4 h-4" />
               </a>
 
               <!-- 2. WhatsApp -->
@@ -500,44 +502,44 @@
                 class="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-600 transition-colors"
                 title="Open WhatsApp chat"
               >
-                💬
+                <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-4 h-4" />
               </button>
             </div>
 
             <div class="flex items-center gap-2">
               <!-- Mark Visited (Post-Appointment) -->
               <button
-                v-if="item.lead && isPostAppointment(item) && item.lead.status !== 'converted'"
+                v-if="item.lead && item.lead.leadType !== 'product' && isPostAppointment(item) && item.lead.status !== 'converted'"
                 type="button"
                 @click="openMarkVisited(item)"
                 class="px-3 py-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 text-xs font-semibold transition-colors flex items-center gap-1 shadow-2xs"
                 title="Mark patient arrival & consultation decision"
               >
-                <span>🏥</span>
+                <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
                 <span>Mark Visited</span>
               </button>
 
               <!-- Reschedule Appointment (if appointment exists) -->
               <button
-                v-if="item.lead && hasAppointment(item)"
+                v-if="item.lead && item.lead.leadType !== 'product' && hasAppointment(item)"
                 type="button"
                 @click="openBookAppt(item)"
                 class="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/60 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900 text-amber-800 dark:text-amber-300 text-xs font-semibold transition-colors flex items-center gap-1"
                 title="Reschedule Appointment"
               >
-                <span>📅</span>
+                <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
                 <span>Reschedule</span>
               </button>
 
               <!-- Book Appointment (if NO appointment exists) -->
               <button
-                v-else-if="item.lead"
+                v-else-if="item.lead && item.lead.leadType !== 'product'"
                 type="button"
                 @click="openBookAppt(item)"
                 class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center gap-1"
                 title="Book Appointment"
               >
-                <span>📅</span>
+                <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
                 <span>Book</span>
               </button>
 
@@ -614,8 +616,9 @@
                       <span>{{ item.lead?.mobile || item.case?.patient?.mobileNorm || '—' }}</span>
                     </div>
                     <div class="flex items-center gap-1 flex-wrap pt-0.5">
-                      <span v-if="item.lead?.leadType === 'product'" class="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        📦 Product
+                      <span v-if="item.lead?.leadType === 'product'" class="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 inline-flex items-center gap-1">
+                        <UIcon name="i-heroicons-shopping-bag" class="w-3 h-3" />
+                        <span>Product</span>
                       </span>
                       <span v-if="item.groupedCount && item.groupedCount > 1" class="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                         +{{ item.groupedCount - 1 }} more
@@ -631,7 +634,7 @@
                       {{ getFollowUpReason(item) }}
                     </p>
                     <div v-if="getAppointmentInfo(item)" class="text-[11px] font-medium text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 px-2 py-0.5 rounded border border-teal-200 dark:border-teal-800/60 flex items-center gap-1 w-fit mt-1">
-                      <span>🩺</span>
+                      <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
                       <span>{{ getAppointmentInfo(item) }}</span>
                     </div>
                     <p v-if="getLastNote(item)" class="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 p-1.5 rounded-lg border border-amber-200/50 italic line-clamp-2">
@@ -659,7 +662,7 @@
                 <td class="py-3.5 px-4 align-top whitespace-nowrap text-slate-600 dark:text-slate-400">
                   <div v-if="item.owner" class="flex items-center gap-1.5 font-medium">
                     <span class="w-5 h-5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300 text-[10px] flex items-center justify-center font-bold">
-                      {{ item.owner.name?.charAt(0) || '👤' }}
+                      {{ item.owner.name?.charAt(0) || '?' }}
                     </span>
                     <span>{{ item.owner.name }}</span>
                   </div>
@@ -676,7 +679,7 @@
                       class="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-teal-950 text-slate-700 hover:text-teal-600 transition-colors"
                       title="Direct Call"
                     >
-                      📞
+                      <UIcon name="i-heroicons-phone" class="w-4 h-4" />
                     </a>
 
                     <!-- WhatsApp -->
@@ -687,42 +690,42 @@
                       class="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-slate-700 hover:text-emerald-600 transition-colors"
                       title="WhatsApp Chat"
                     >
-                      💬
+                      <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-4 h-4" />
                     </button>
 
                     <!-- Mark Visited (Post-Appointment) -->
                     <button
-                      v-if="item.lead && isPostAppointment(item) && item.lead.status !== 'converted'"
+                      v-if="item.lead && item.lead.leadType !== 'product' && isPostAppointment(item) && item.lead.status !== 'converted'"
                       type="button"
                       @click="openMarkVisited(item)"
                       class="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold text-xs transition-colors flex items-center gap-1"
                       title="Mark Visited & Record Consultation Decision"
                     >
-                      <span>🏥</span>
+                      <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
                       <span class="hidden sm:inline">Mark Visited</span>
                     </button>
 
                     <!-- Reschedule (if appointment exists) -->
                     <button
-                      v-if="item.lead && hasAppointment(item)"
+                      v-if="item.lead && item.lead.leadType !== 'product' && hasAppointment(item)"
                       type="button"
                       @click="openBookAppt(item)"
                       class="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 hover:bg-amber-100 text-amber-800 dark:text-amber-300 font-semibold text-xs transition-colors flex items-center gap-1"
                       title="Reschedule Appointment"
                     >
-                      <span>📅</span>
+                      <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
                       <span class="hidden sm:inline">Reschedule</span>
                     </button>
 
                     <!-- Book Appt (if NO appointment exists) -->
                     <button
-                      v-else-if="item.lead"
+                      v-else-if="item.lead && item.lead.leadType !== 'product'"
                       type="button"
                       @click="openBookAppt(item)"
-                      class="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors"
+                      class="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors flex items-center gap-1"
                       title="Book Appointment"
                     >
-                      <span>📅</span>
+                      <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
                       <span class="hidden sm:inline">Book</span>
                     </button>
 
@@ -829,7 +832,7 @@ const setViewMode = (mode: 'cards' | 'table') => {
   }
 };
 
-const activeTiming = ref<'all' | 'overdue' | 'today' | 'today_visits' | 'upcoming'>('today');
+const activeTiming = ref<'all' | 'overdue' | 'today' | 'today_visits' | 'upcoming'>('all');
 const searchQuery = ref('');
 const priorityFilter = ref('');
 const ownerFilter = ref('');
@@ -883,6 +886,9 @@ const activeDesk = ref<'treatment' | 'product'>('treatment');
 
 const setDesk = (desk: 'treatment' | 'product') => {
   activeDesk.value = desk;
+  if (import.meta.client) {
+    localStorage.setItem('crm_followup_active_desk', desk);
+  }
   if (desk === 'product' && activeTiming.value === 'today_visits') {
     activeTiming.value = 'all';
   }
@@ -1249,6 +1255,7 @@ const onActionCompleted = () => {
 };
 
 onMounted(() => {
+  const route = useRoute();
   if (import.meta.client) {
     const saved = localStorage.getItem('crm_followup_view_mode');
     if (saved === 'cards' || saved === 'table') {
@@ -1259,6 +1266,17 @@ onMounted(() => {
     activeDesk.value = 'product';
   } else if (!canViewTreatmentFollowups.value && canViewProductFollowups.value) {
     activeDesk.value = 'product';
+  } else if (route.query.desk === 'product' && canViewProductFollowups.value) {
+    activeDesk.value = 'product';
+  } else if (route.query.desk === 'treatment' && canViewTreatmentFollowups.value) {
+    activeDesk.value = 'treatment';
+  } else if (import.meta.client) {
+    const savedDesk = localStorage.getItem('crm_followup_active_desk');
+    if (savedDesk === 'product' && canViewProductFollowups.value) {
+      activeDesk.value = 'product';
+    } else if (savedDesk === 'treatment' && canViewTreatmentFollowups.value) {
+      activeDesk.value = 'treatment';
+    }
   }
   fetchStaffMembers();
   loadTasks();

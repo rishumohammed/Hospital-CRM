@@ -473,9 +473,10 @@ const isNotInterestedOutcome = computed(() => {
 const isAppointmentConfirmedOutcome = computed(() => {
   const code = (selectedOutcome.value?.code || '').toUpperCase();
   const label = (selectedOutcome.value?.labelEn || '').toLowerCase();
+  if (code === 'ORDER_CONFIRMED' || label.includes('order')) return false;
   return (
     code === 'APPOINTMENT_CONFIRMED' ||
-    label.includes('confirmed') ||
+    (label.includes('appointment') && label.includes('confirmed')) ||
     label.includes('ready to visit') ||
     label.includes('ready to come')
   );
@@ -500,11 +501,20 @@ watch(selectedOutcome, (outcome) => {
       (r: any) => (r.code || '').toUpperCase().includes('WRONG_NUMBER') || (r.labelEn || '').toLowerCase().includes('wrong number')
     );
     if (match) closedReasonId.value = match.id;
-  } else if (code === 'APPOINTMENT_CONFIRMED' || label.includes('confirmed') || label.includes('ready to visit') || label.includes('ready to come')) {
+  } else if (
+    code === 'APPOINTMENT_CONFIRMED' ||
+    (!label.includes('order') && ((label.includes('appointment') && label.includes('confirmed')) || label.includes('ready to visit') || label.includes('ready to come')))
+  ) {
     isCloseMode.value = false;
     deleteWrongNumberLead.value = false;
     if (!note.value || note.value.trim() === '') {
       note.value = 'Patient confirmed they are ready to come for appointment.';
+    }
+  } else {
+    isCloseMode.value = false;
+    deleteWrongNumberLead.value = false;
+    if (note.value === 'Patient confirmed they are ready to come for appointment.') {
+      note.value = '';
     }
   }
 });

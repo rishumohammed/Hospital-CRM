@@ -161,9 +161,19 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
     });
   } else if (filter.team === 'product') {
     where.AND.push({
-      OR: [
-        { leadId: { not: null }, lead: { leadType: 'product' } },
-        { cadenceKey: { startsWith: 'product' } },
+      AND: [
+        {
+          OR: [
+            { leadId: { not: null }, lead: { leadType: 'product' } },
+            { cadenceKey: { startsWith: 'product' } },
+          ],
+        },
+        {
+          OR: [
+            { leadId: null },
+            { lead: { status: { not: 'converted' } } },
+          ],
+        },
       ],
     });
   } else if (filter.team === 'admission') {
@@ -215,7 +225,6 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
           not: { contains: 'Appointment' },
         },
         NOT: [
-          { title: { contains: 'Refill' } },
           { title: { contains: 'Post-' } },
         ],
       };
@@ -316,9 +325,20 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
       openTasksWhere.caseId = { not: null };
       openTasksWhere.case = { team: 'aftercare' };
     } else if (filter.team === 'product') {
-      openTasksWhere.OR = [
-        { cadenceKey: { startsWith: 'product' } },
-        { lead: { leadType: 'product' } },
+      openTasksWhere.AND = [
+        ...(openTasksWhere.AND || []),
+        {
+          OR: [
+            { cadenceKey: { startsWith: 'product' } },
+            { lead: { leadType: 'product' } },
+          ],
+        },
+        {
+          OR: [
+            { leadId: null },
+            { lead: { status: { not: 'converted' } } },
+          ],
+        },
       ];
     }
 

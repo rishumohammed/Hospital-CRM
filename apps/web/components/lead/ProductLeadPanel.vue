@@ -330,6 +330,7 @@
 
           <!-- Confirm Sale -->
           <button
+            v-if="lead.status !== 'converted' && !lead.saleConfirmedAt"
             type="button"
             @click="openConfirmSaleModal"
             :disabled="acceptedLines.length === 0"
@@ -343,6 +344,13 @@
             <span>✓</span>
             <span>Confirm Product Sale (₹{{ acceptedTotal.toFixed(2) }})</span>
           </button>
+          <span
+            v-else
+            class="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold text-xs inline-flex items-center gap-1.5"
+          >
+            <UIcon name="i-heroicons-check-badge" class="w-4 h-4" />
+            <span>Order Confirmed</span>
+          </span>
         </div>
       </div>
     </div>
@@ -565,9 +573,6 @@
             step="0.01"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
           />
-          <p class="text-[10px] text-slate-400">
-            Auto-schedules a refill reminder task for caller 5 days before the product supply expires.
-          </p>
         </div>
 
         <div class="flex items-center justify-between pt-2">
@@ -793,7 +798,7 @@ const addProductLine = async (productId: number) => {
 
 const updateQuantity = async (line: any, qty: number) => {
   try {
-    const res = await apiRequest(`${apiBase}/leads/${props.lead.id}/products/${line.id}`, {
+    const res = await apiRequest(`${apiBase}/lead-products/${line.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ quantity: qty }),
@@ -808,13 +813,17 @@ const updateQuantity = async (line: any, qty: number) => {
 
 const updateLineStatus = async (line: any, status: string) => {
   try {
-    const res = await apiRequest(`${apiBase}/leads/${props.lead.id}/products/${line.id}`, {
+    const res = await apiRequest(`${apiBase}/lead-products/${line.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
+      line.status = status;
       emit('updated');
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert(err?.error?.message || 'Failed to update product status');
     }
   } catch (err) {
     console.error('Line status error', err);
@@ -823,7 +832,7 @@ const updateLineStatus = async (line: any, status: string) => {
 
 const toggleRxVerified = async (line: any, isVerified: boolean) => {
   try {
-    const res = await apiRequest(`${apiBase}/leads/${props.lead.id}/products/${line.id}`, {
+    const res = await apiRequest(`${apiBase}/lead-products/${line.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prescriptionVerified: isVerified }),
@@ -839,7 +848,7 @@ const toggleRxVerified = async (line: any, isVerified: boolean) => {
 const removeLine = async (line: any) => {
   if (!confirm(`Remove ${line.product?.name} from this lead?`)) return;
   try {
-    const res = await apiRequest(`${apiBase}/leads/${props.lead.id}/products/${line.id}`, {
+    const res = await apiRequest(`${apiBase}/lead-products/${line.id}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -852,10 +861,10 @@ const removeLine = async (line: any) => {
 
 const updateToCatalogPrice = async (line: any) => {
   try {
-    const res = await apiRequest(`${apiBase}/leads/${props.lead.id}/products/${line.id}`, {
+    const res = await apiRequest(`${apiBase}/lead-products/${line.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unitPriceAtTime: Number(line.product.price) }),
+      body: JSON.stringify({ updatePriceToCurrent: true }),
     });
     if (res.ok) {
       emit('updated');
@@ -904,12 +913,20 @@ const addSuggestedProduct = async (productId: number) => {
 };
 
 const openConfirmSaleModal = () => {
+  if (props.lead?.status === 'converted' || props.lead?.saleConfirmedAt) {
+    return;
+  }
+  if (acceptedLines.value.length === 0) {
+    alert('Please mark at least one product as Accepted below before confirming the order.');
+    return;
+  }
   const autoRef = `ORD-${Date.now().toString().slice(-6)}`;
+  const addrParts = [props.lead?.shippingAddress || props.lead?.location || '', props.lead?.pincode ? `PIN: ${props.lead.pincode}` : ''].filter(Boolean);
   saleForm.value = {
     orderReference: autoRef,
     saleAmount: acceptedTotal.value,
     paymentMethod: 'cod',
-    shippingAddress: props.lead?.location || '',
+    shippingAddress: addrParts.join(', '),
     prescriptionVerified: !hasRxItems.value,
   };
   showConfirmSaleModal.value = true;
@@ -991,4 +1008,6 @@ const submitReferral = async () => {
 onMounted(() => {
   fetchCatalog();
 });
+
+defineExpose({ openConfirmSaleModal });
 </script>

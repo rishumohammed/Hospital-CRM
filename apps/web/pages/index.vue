@@ -16,96 +16,10 @@
             {{ authStore.user?.name || 'Managing Director' }} &bull; {{ userRoleDisplay }} &bull; MAIN Campus
           </p>
         </div>
-
-        <!-- Desktop Quick Create Button (Hidden on Mobile, replaced by FAB) -->
-        <div class="hidden sm:flex items-center gap-3">
-          <button
-            type="button"
-            class="px-4 py-2.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white font-semibold text-xs tracking-wider uppercase border border-teal-400/40 transition-all flex items-center gap-2 min-h-[44px] shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
-            @click="isQuickCreateOpen = true"
-          >
-            <UIcon name="i-heroicons-plus" class="w-4 h-4 stroke-2" />
-            <span>{{ t('common.quick_create_lead') }}</span>
-          </button>
-        </div>
       </div>
 
       <!-- 1. Executive KPI Section: Only for Owner, Admins, Center Head, Managers -->
       <div v-if="isExecutive" class="mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-teal-600/50 flex flex-col gap-3.5 sm:gap-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
-          <!-- View Switcher Tabs: Scrollable without overflow clipping on mobile, compact on small screens -->
-          <div class="w-full sm:w-auto overflow-x-auto scrollbar-none pb-1 sm:pb-0 -mx-1 px-1">
-            <div class="inline-flex min-w-max p-1 rounded-2xl bg-teal-950/50 border border-teal-500/30 text-xs shadow-inner">
-              <button
-                type="button"
-                @click="switchMetricTab('clinical')"
-                :class="[
-                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
-                  activeMetricTab === 'clinical'
-                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-                ]"
-              >
-                <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600 flex-shrink-0" />
-                <span>Consultation<span class="hidden sm:inline"> Leads</span></span>
-                <span
-                  class="text-[10px] px-1.5 py-0.5 rounded-full font-mono flex-shrink-0"
-                  :class="activeMetricTab === 'clinical' ? 'bg-teal-100 text-teal-800' : 'bg-teal-900 text-teal-200'"
-                >
-                  {{ todayMetrics?.clinical?.newLeads ?? 0 }}<span class="hidden sm:inline"> Today</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                @click="switchMetricTab('product')"
-                :class="[
-                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
-                  activeMetricTab === 'product'
-                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-                ]"
-              >
-                <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>Product<span class="hidden sm:inline"> Leads</span></span>
-                <span
-                  class="text-[10px] px-1.5 py-0.5 rounded-full font-mono flex-shrink-0"
-                  :class="activeMetricTab === 'product' ? 'bg-emerald-100 text-emerald-800' : 'bg-teal-900 text-teal-200'"
-                >
-                  {{ todayMetrics?.product?.newLeads ?? 0 }}<span class="hidden sm:inline"> Today</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                @click="switchMetricTab('all')"
-                :class="[
-                  'px-3 sm:px-3.5 py-1.5 rounded-xl font-semibold transition-all flex items-center gap-1.5 sm:gap-2 flex-shrink-0 cursor-pointer',
-                  activeMetricTab === 'all'
-                    ? 'bg-white text-teal-900 shadow-sm shadow-teal-950/20'
-                    : 'text-teal-200 hover:text-white hover:bg-teal-900/40'
-                ]"
-              >
-                <UIcon name="i-heroicons-squares-2x2" class="w-4 h-4 text-amber-500 flex-shrink-0" />
-                <span>All<span class="hidden sm:inline"> Operations</span></span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Reports Action Link -->
-          <div class="flex items-center justify-between sm:justify-end gap-2 self-stretch sm:self-auto flex-shrink-0">
-            <span class="text-[11px] text-teal-200/80 sm:hidden">Detailed Analytics:</span>
-            <NuxtLink
-              to="/reports"
-              class="text-xs font-semibold text-teal-100 hover:text-white flex items-center gap-1.5 transition-all px-3 py-1.5 rounded-xl bg-teal-800/50 hover:bg-teal-700/60 border border-teal-500/30 shadow-xs cursor-pointer"
-            >
-              <UIcon name="i-heroicons-chart-bar" class="w-3.5 h-3.5 text-teal-300" />
-              <span>Business Reports</span>
-              <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
-            </NuxtLink>
-          </div>
-        </div>
-
         <!-- 1. Clinical / Support Consultation Leads Grid -->
         <div v-if="activeMetricTab === 'all' || activeMetricTab === 'clinical'" class="space-y-2.5">
           <div v-if="activeMetricTab === 'all'" class="flex items-center justify-between pt-1">
@@ -126,7 +40,7 @@
               <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>🌟</span>
+                  <UIcon name="i-heroicons-user-plus" class="w-3.5 h-3.5 text-teal-200" />
                   <span>New Leads</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-white tracking-tight">
@@ -148,7 +62,7 @@
               <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>📞</span>
+                  <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Follow-ups Done</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl tracking-tight text-emerald-300">
@@ -170,7 +84,7 @@
               <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>📅</span>
+                  <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Appointments Got</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-teal-100 tracking-tight">
@@ -192,7 +106,7 @@
               <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>🏥</span>
+                  <UIcon name="i-heroicons-building-office-2" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Visiting</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
@@ -226,7 +140,7 @@
               <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>🛍️</span>
+                  <UIcon name="i-heroicons-shopping-bag" class="w-3.5 h-3.5 text-teal-200" />
                   <span>New Inquiries</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-white tracking-tight">
@@ -248,7 +162,7 @@
               <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>🔄</span>
+                  <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Follow-ups Done</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
@@ -270,7 +184,7 @@
               <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5 text-teal-300/40 group-hover:text-teal-200 group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>📞</span>
+                  <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Scheduled Inquiries</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-teal-100 tracking-tight">
@@ -292,7 +206,7 @@
               <UIcon name="i-heroicons-arrow-up-right" class="w-3.5 h-3.5 text-emerald-300/40 group-hover:text-emerald-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all opacity-0 group-hover:opacity-100 absolute top-3 right-3" />
               <div>
                 <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-teal-200/90 font-semibold uppercase tracking-wider">
-                  <span>💰</span>
+                  <UIcon name="i-heroicons-banknotes" class="w-3.5 h-3.5 text-teal-200" />
                   <span>Confirmed Orders</span>
                 </div>
                 <p class="mt-1 font-bold text-2xl sm:text-3xl text-emerald-300 tracking-tight">
@@ -387,8 +301,8 @@
       <!-- 3. Doctor Clinical Workspace Card -->
       <div v-else-if="isDoctor" class="mt-6 pt-5 border-t border-teal-600/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-2xl shadow-inner">
-            🩺
+          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-teal-200 shadow-inner">
+            <UIcon name="i-heroicons-heart" class="w-6 h-6" />
           </div>
           <div>
             <h2 class="text-base font-bold text-white">Doctor Clinical Workspace</h2>
@@ -412,8 +326,8 @@
       <!-- 4. Inpatient Specialist Workspace Card -->
       <div v-else-if="isAdmissionSpecialist" class="mt-6 pt-5 border-t border-teal-600/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-2xl shadow-inner">
-            🛏️
+          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-teal-200 shadow-inner">
+            <UIcon name="i-heroicons-building-office-2" class="w-6 h-6" />
           </div>
           <div>
             <h2 class="text-base font-bold text-white">Inpatient &amp; Bed Allocation Hub</h2>
@@ -437,8 +351,8 @@
       <!-- 5. Aftercare Specialist Workspace Card -->
       <div v-else-if="isAftercareSpecialist" class="mt-6 pt-5 border-t border-teal-600/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-2xl shadow-inner">
-            🌿
+          <div class="w-12 h-12 rounded-2xl bg-teal-950/60 border border-teal-400/30 flex items-center justify-center text-teal-200 shadow-inner">
+            <UIcon name="i-heroicons-heart" class="w-6 h-6" />
           </div>
           <div>
             <h2 class="text-base font-bold text-white">Patient Recovery &amp; After Care Hub</h2>
@@ -460,19 +374,19 @@
       </div>
     </div>
 
-    <!-- Analytics Graphs Section: Daily Leads & Conversion Ratio (Only for Executives/Managers) -->
-  <div v-if="isExecutive" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Analytics Graphs Section: Daily Leads & Separate Patients / Orders Pipelines (Only for Executives/Managers) -->
+  <div v-if="isExecutive" class="space-y-6">
       <!-- Graph 1: Daily Inquiries Trend (Last 14 Days) -->
       <div class="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
         <div>
           <div class="flex flex-col xs:flex-row xs:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-2">
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span>📈</span>
+                <UIcon name="i-heroicons-chart-bar" class="w-5 h-5 text-teal-600" />
                 <span>Daily Inquiries Trend</span>
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                New patient lead volume across the last 14 days
+                New patient &amp; product lead volume across the last 14 days
               </p>
             </div>
             <div class="flex items-center gap-1.5 self-start xs:self-auto">
@@ -495,9 +409,13 @@
               preserveAspectRatio="none"
             >
               <defs>
-                <linearGradient id="leadAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#0d9488" stop-opacity="0.32" />
+                <linearGradient id="patientAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0d9488" stop-opacity="0.24" />
                   <stop offset="100%" stop-color="#0d9488" stop-opacity="0.0" />
+                </linearGradient>
+                <linearGradient id="productAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -529,19 +447,35 @@
                 class="text-slate-300 dark:text-slate-700"
               />
 
-              <!-- Area Fill -->
+              <!-- Area Fills -->
               <path
-                v-if="areaPath"
-                :d="areaPath"
-                fill="url(#leadAreaGradient)"
+                v-if="patientAreaPath"
+                :d="patientAreaPath"
+                fill="url(#patientAreaGradient)"
+              />
+              <path
+                v-if="productAreaPath"
+                :d="productAreaPath"
+                fill="url(#productAreaGradient)"
               />
 
-              <!-- Trend Line -->
+              <!-- Patient Leads Trend Line (Teal) -->
               <path
-                v-if="linePath"
-                :d="linePath"
+                v-if="patientLinePath"
+                :d="patientLinePath"
                 fill="none"
                 stroke="#0d9488"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+
+              <!-- Product Leads Trend Line (Violet) -->
+              <path
+                v-if="productLinePath"
+                :d="productLinePath"
+                fill="none"
+                stroke="#7c3aed"
                 stroke-width="2.5"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -551,13 +485,26 @@
               <g v-for="pt in points" :key="pt.idx">
                 <circle
                   :cx="pt.x"
-                  :cy="pt.y"
+                  :cy="pt.patientY"
                   :r="hoveredDay?.idx === pt.idx ? 5.5 : 3.5"
                   :class="[
                     'transition-all cursor-pointer',
                     hoveredDay?.idx === pt.idx
                       ? 'fill-teal-600 stroke-white dark:stroke-slate-900 stroke-2'
                       : 'fill-teal-500 hover:fill-teal-600'
+                  ]"
+                  @mouseenter="hoveredDay = pt"
+                  @mouseleave="hoveredDay = null"
+                />
+                <circle
+                  :cx="pt.x"
+                  :cy="pt.productY"
+                  :r="hoveredDay?.idx === pt.idx ? 5.5 : 3.5"
+                  :class="[
+                    'transition-all cursor-pointer',
+                    hoveredDay?.idx === pt.idx
+                      ? 'fill-violet-600 stroke-white dark:stroke-slate-900 stroke-2'
+                      : 'fill-violet-500 hover:fill-violet-600'
                   ]"
                   @mouseenter="hoveredDay = pt"
                   @mouseleave="hoveredDay = null"
@@ -581,12 +528,12 @@
             <!-- Floating Hover Tooltip -->
             <div
               v-if="hoveredDay"
-              class="absolute z-10 pointer-events-none -translate-x-1/2 -top-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] shadow-lg border border-slate-700 flex flex-col items-center whitespace-nowrap"
+              class="absolute z-10 pointer-events-none -translate-x-1/2 -top-2 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] shadow-lg border border-slate-700 flex flex-col items-center whitespace-nowrap"
               :style="{ left: `${(hoveredDay.x / chartWidth) * 100}%` }"
             >
-              <span class="font-semibold text-teal-300">{{ hoveredDay.label }}</span>
-              <span class="text-slate-200">{{ hoveredDay.leads }} new inquiries</span>
-              <span class="text-[10px] text-emerald-300">✓ {{ hoveredDay.converted }} converted</span>
+              <span class="font-semibold text-slate-200">{{ hoveredDay.label }}</span>
+              <span class="text-teal-300">● Patient Leads: {{ hoveredDay.patientLeads ?? 0 }}</span>
+              <span class="text-violet-300">● Product Leads: {{ hoveredDay.productLeads ?? 0 }}</span>
             </div>
           </div>
         </div>
@@ -596,11 +543,13 @@
           <div class="flex items-center gap-4">
             <span class="flex items-center gap-1.5">
               <span class="w-3 h-0.5 bg-teal-600 rounded"></span>
-              <span>Inquiries Volume</span>
+              <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+              <span>Patient Leads</span>
             </span>
             <span class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-teal-500"></span>
-              <span>Daily Data Points</span>
+              <span class="w-3 h-0.5 bg-violet-600 rounded"></span>
+              <span class="w-2 h-2 rounded-full bg-violet-500"></span>
+              <span>Product Leads</span>
             </span>
           </div>
           <span class="font-semibold text-slate-700 dark:text-slate-300 font-mono">
@@ -609,17 +558,19 @@
         </div>
       </div>
 
-      <!-- Graph 2: Lead-to-Conversion Ratio & Pipeline Funnel -->
+      <!-- Separate Pipelines Grid: Patients vs Orders -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Graph 2: Patient Leads & Conversion Pipeline (Hospital Consultations Only) -->
       <div class="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
         <div>
           <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-3">
             <div>
               <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span>🎯</span>
-                <span>Lead-to-Conversion Ratio &amp; Pipeline</span>
+                <UIcon name="i-heroicons-user-group" class="w-5 h-5 text-teal-600" />
+                <span>Patient Leads &amp; Pipeline</span>
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Conversion velocity from initial lead to admitted patient
+                Hospital consultation funnel from initial inquiry to admission
               </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -676,36 +627,20 @@
               </div>
 
               <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                {{ supportMetrics?.conversionRate ?? 0 }}% Conversion Ratio
+                {{ patientConversionRate }}% Conversion
               </span>
             </div>
           </div>
 
-          <!-- Loading State for Graph 2 -->
+          <!-- Loading State -->
           <div v-if="isLoadingMetrics || isLoadingFunnel" class="h-48 flex items-center justify-center">
             <div class="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
           </div>
 
-          <!-- Loaded Funnel Stages & Segmented Bars -->
-          <div v-else class="space-y-3 mt-3">
-            <!-- Funnel Sub-Legend: Clinical vs Product Color -->
-            <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 pb-1.5 border-b border-slate-100 dark:border-slate-800">
-              <span class="text-slate-400">Segmented Pipeline:</span>
-              <div class="flex items-center gap-3">
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
-                  <span>Hospital Consultations</span>
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-violet-500 ring-2 ring-violet-200 dark:ring-violet-900/60"></span>
-                  <span class="font-bold text-violet-700 dark:text-violet-300">Product Sales</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Funnel Stages & Progress Bars -->
+          <!-- Patient Funnel Stages -->
+          <div v-else class="space-y-3 mt-4">
             <div
-              v-for="stg in funnelStages"
+              v-for="stg in patientFunnelStages"
               :key="stg.stage"
               class="space-y-1.5"
             >
@@ -716,45 +651,156 @@
                 </span>
                 <div class="flex items-center gap-2 text-slate-500 font-mono">
                   <span class="font-semibold text-slate-900 dark:text-slate-100">{{ stg.count }} leads</span>
-                  <span class="text-[10px] text-slate-400 font-sans">
-                    ({{ stg.clinicalCount }} hospital <span class="text-violet-600 dark:text-violet-400 font-semibold">• {{ stg.productCount }} product</span>)
-                  </span>
                   <span class="text-[11px] font-bold">({{ stg.percentage }}%)</span>
                 </div>
               </div>
 
-              <!-- Horizontal Segmented Progress Bar: Clinical + Product in different color -->
-              <div class="w-full h-3.5 bg-slate-100 dark:bg-slate-700/60 rounded-full overflow-hidden p-0.5 flex">
+              <div class="w-full h-3.5 bg-slate-100 dark:bg-slate-700/60 rounded-full overflow-hidden p-0.5">
                 <div
-                  v-if="stg.clinicalPct > 0"
-                  class="h-full rounded-l-full transition-all duration-700 shadow-xs"
-                  :class="[stg.barClass, { 'rounded-r-full': stg.productPct <= 0 }]"
-                  :style="{ width: `${stg.clinicalPct}%` }"
-                  :title="`Hospital / Clinical: ${stg.clinicalCount} leads (${stg.clinicalPct}%)`"
-                ></div>
-                <div
-                  v-if="stg.productPct > 0"
-                  class="h-full rounded-r-full bg-gradient-to-r from-violet-500 to-purple-600 transition-all duration-700 shadow-xs"
-                  :class="{ 'rounded-l-full': stg.clinicalPct <= 0 }"
-                  :style="{ width: `${stg.productPct}%` }"
-                  :title="`Product Sales: ${stg.productCount} leads (${stg.productPct}%)`"
+                  class="h-full rounded-full transition-all duration-700 shadow-xs"
+                  :class="stg.barClass"
+                  :style="{ width: `${stg.percentage}%` }"
                 ></div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Funnel Summary Footer -->
+        <!-- Patient Funnel Footer -->
         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs">
           <div class="flex items-center gap-4 text-slate-500 dark:text-slate-400">
-            <span>Booking &amp; Order Rate: <strong class="text-slate-800 dark:text-slate-200 font-semibold">{{ supportMetrics?.bookingRate || 0 }}%</strong></span>
+            <span>Booking Rate: <strong class="text-slate-800 dark:text-slate-200 font-semibold">{{ patientBookingRate }}%</strong></span>
             <span>&bull;</span>
-            <span>Admitted / Sold: <strong class="text-emerald-600 font-semibold">{{ supportMetrics?.convertedLeads || 0 }} Patients &amp; Buyers</strong></span>
+            <span>Admitted: <strong class="text-emerald-600 font-semibold">{{ patientConvertedCount }} Patients</strong></span>
           </div>
           <span class="text-emerald-600 dark:text-emerald-400 font-semibold text-xs flex items-center gap-1">
             <span>★ Target: &gt;50%</span>
           </span>
         </div>
+      </div>
+
+      <!-- Graph 3: Orders & Fulfillment Pipeline (Product Orders Only) -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700 gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <UIcon name="i-heroicons-shopping-bag" class="w-5 h-5 text-violet-600" />
+                <span>Orders &amp; Fulfillment Pipeline</span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Product order progression from confirmation to delivery
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <!-- Time Range Switcher (synced with Patient Pipeline) -->
+              <div class="flex items-center p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl">
+                <button
+                  type="button"
+                  @click="setFunnelRange('today')"
+                  :class="[
+                    'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer',
+                    funnelRange === 'today'
+                      ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ]"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  @click="setFunnelRange('this_week')"
+                  :class="[
+                    'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer',
+                    funnelRange === 'this_week'
+                      ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ]"
+                >
+                  This Week
+                </button>
+                <button
+                  type="button"
+                  @click="setFunnelRange('this_month')"
+                  :class="[
+                    'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer',
+                    funnelRange === 'this_month'
+                      ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ]"
+                >
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  @click="setFunnelRange('all')"
+                  :class="[
+                    'px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer',
+                    funnelRange === 'all'
+                      ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ]"
+                >
+                  All Time
+                </button>
+              </div>
+
+              <span class="px-3 py-1 rounded-lg text-xs font-semibold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300">
+                {{ orderSummary.deliveredRate }}% Delivered
+              </span>
+            </div>
+          </div>
+
+          <!-- Loading State -->
+          <div v-if="isLoadingMetrics || isLoadingFunnel" class="h-48 flex items-center justify-center">
+            <div class="w-6 h-6 border-2 border-violet-600 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+
+          <!-- Orders Funnel Stages -->
+          <div v-else class="space-y-3 mt-4">
+            <div
+              v-for="stg in orderFunnelStages"
+              :key="stg.stage"
+              class="space-y-1.5"
+            >
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full" :class="stg.dotClass"></span>
+                  <span>{{ stg.stage }}</span>
+                </span>
+                <div class="flex items-center gap-2 text-slate-500 font-mono">
+                  <span class="font-semibold text-slate-900 dark:text-slate-100">{{ stg.count }} orders</span>
+                  <span class="text-[11px] font-bold">({{ stg.percentage }}%)</span>
+                </div>
+              </div>
+
+              <div class="w-full h-3.5 bg-slate-100 dark:bg-slate-700/60 rounded-full overflow-hidden p-0.5">
+                <div
+                  class="h-full rounded-full transition-all duration-700 shadow-xs"
+                  :class="stg.barClass"
+                  :style="{ width: `${stg.percentage}%` }"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orders Summary Footer -->
+        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs flex-wrap gap-2">
+          <div class="flex items-center gap-4 text-slate-500 dark:text-slate-400">
+            <span>Order Value: <strong class="text-slate-800 dark:text-slate-200 font-semibold">₹{{ Number(orderSummary.totalRevenue || 0).toLocaleString('en-IN') }}</strong></span>
+            <span>&bull;</span>
+            <span>Delivered: <strong class="text-emerald-600 font-semibold">{{ orderSummary.deliveredOrders }} Orders</strong></span>
+            <template v-if="orderSummary.outOfStockOrders > 0">
+              <span>&bull;</span>
+              <span class="text-rose-600 font-semibold">{{ orderSummary.outOfStockOrders }} Out of Stock</span>
+            </template>
+          </div>
+          <NuxtLink to="/orders" class="text-violet-600 dark:text-violet-400 font-semibold text-xs hover:underline">
+            View Orders &rarr;
+          </NuxtLink>
+        </div>
+      </div>
       </div>
     </div>
 
@@ -765,7 +811,7 @@
       <!-- Section Header -->
       <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
         <div class="flex items-center gap-2">
-          <span class="text-lg">🌿</span>
+          <UIcon name="i-heroicons-chart-bar" class="w-5 h-5 text-teal-600" />
           <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
             My Performance
           </h2>
@@ -790,7 +836,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">New Inquiries Called</span>
-            <span class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-teal-600 text-sm">📞</span>
+            <span class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-teal-600">
+              <UIcon name="i-heroicons-phone" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -804,7 +852,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Follow-ups Done</span>
-            <span class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600 text-sm">🔄</span>
+            <span class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600">
+              <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -818,7 +868,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Orders Confirmed</span>
-            <span class="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600 text-sm">🛍️</span>
+            <span class="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600">
+              <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-purple-600 dark:text-purple-400 tracking-tight">
@@ -851,7 +903,7 @@
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>📦</span>
+                  <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4 text-teal-600" />
                   <span>Monthly Sales Scorecard</span>
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -894,7 +946,7 @@
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>🎯</span>
+                  <UIcon name="i-heroicons-chart-pie" class="w-4 h-4 text-teal-600" />
                   <span>Conversion & Order Efficiency</span>
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -934,7 +986,7 @@
           </div>
 
           <p class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
-            💡 Higher conversion rates and AOV reflect strong customer qualification and product upselling.
+            Higher conversion rates and AOV reflect strong customer qualification and product upselling.
           </p>
         </div>
       </div>
@@ -944,7 +996,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-700">
           <div>
             <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>📈</span>
+              <UIcon name="i-heroicons-chart-bar" class="w-4 h-4 text-teal-600" />
               <span>Product Sales & Status Distribution (Last 6 Months)</span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1057,7 +1109,7 @@
       <!-- Section Header -->
       <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
         <div class="flex items-center gap-2">
-          <span class="text-lg">🎯</span>
+          <UIcon name="i-heroicons-chart-bar" class="w-5 h-5 text-teal-600" />
           <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
             My Performance
           </h2>
@@ -1082,7 +1134,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">New Leads Called</span>
-            <span class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-teal-600 text-sm">📞</span>
+            <span class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950 flex items-center justify-center text-teal-600">
+              <UIcon name="i-heroicons-phone" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -1096,7 +1150,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Follow-ups Done</span>
-            <span class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600 text-sm">🔄</span>
+            <span class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center text-blue-600">
+              <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -1110,7 +1166,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Booked Today</span>
-            <span class="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600 text-sm">📅</span>
+            <span class="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600">
+              <UIcon name="i-heroicons-calendar-days" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-purple-600 dark:text-purple-400 tracking-tight">
@@ -1124,7 +1182,9 @@
         <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Visited Today</span>
-            <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-600 text-sm">🏥</span>
+            <span class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-emerald-600">
+              <UIcon name="i-heroicons-building-office-2" class="w-4 h-4" />
+            </span>
           </div>
           <div class="mt-3">
             <p class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">
@@ -1143,7 +1203,7 @@
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>📊</span>
+                  <UIcon name="i-heroicons-chart-bar" class="w-4 h-4 text-teal-600" />
                   <span>Monthly Performance Scorecard</span>
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1186,7 +1246,7 @@
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>🎯</span>
+                  <UIcon name="i-heroicons-chart-pie" class="w-4 h-4 text-teal-600" />
                   <span>Conversion Ratios</span>
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1227,7 +1287,7 @@
           </div>
 
           <p class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
-            💡 Higher booking and visit rates show better follow-up response and patient confirmation.
+            Higher booking and visit rates show better follow-up response and patient confirmation.
           </p>
         </div>
       </div>
@@ -1237,7 +1297,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-700">
           <div>
             <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>📈</span>
+              <UIcon name="i-heroicons-chart-bar" class="w-4 h-4 text-teal-600" />
               <span>Monthly Status Distribution (Last 6 Months)</span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1364,7 +1424,7 @@
       <!-- Hospital-wide Team Performance Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 gap-3">
         <div class="flex items-center gap-2">
-          <span class="text-lg">👥</span>
+          <UIcon name="i-heroicons-user-group" class="w-5 h-5 text-teal-600" />
           <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
             Hospital Telecaller & Staff Performance Leaderboard
           </h2>
@@ -1432,11 +1492,14 @@
             <thead class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 text-[10px]">
               <tr>
                 <th class="py-3 px-4">Employee</th>
-                <th class="py-3 px-3 text-center">Total Leads</th>
-                <th class="py-3 px-3 text-center">Booked / Orders</th>
-                <th class="py-3 px-3 text-center">Visited / Delivered</th>
-                <th class="py-3 px-3 text-center">Leads to Booking %</th>
-                <th class="py-3 px-3 text-center">Leads to Visited %</th>
+                <th class="py-3 px-3 text-center text-teal-700 dark:text-teal-300">Patient Leads</th>
+                <th class="py-3 px-3 text-center text-teal-700 dark:text-teal-300">Booked</th>
+                <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Visited</th>
+                <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Patient Conv %</th>
+                <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300 border-l border-slate-200 dark:border-slate-700">Product Leads</th>
+                <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300">Orders</th>
+                <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Dispatched</th>
+                <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300">Order Conv %</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-slate-700 dark:text-slate-200">
@@ -1449,27 +1512,36 @@
                   <div class="text-[10px] text-slate-400">{{ tc.user.role?.name || tc.user.role?.code }}</div>
                 </td>
                 <td class="py-3 px-3 text-center font-bold text-teal-700 dark:text-teal-300">
-                  {{ leaderboardRange === 'this_month' ? (tc.daily?.totalLeads || tc.monthly?.totalLeads || 0) : (tc.daily?.totalLeads || 0) }}
+                  {{ tc.daily?.patientLeads ?? 0 }}
                 </td>
-                <td class="py-3 px-3 text-center font-bold text-purple-700 dark:text-purple-300">
-                  {{ leaderboardRange === 'this_month' ? (tc.daily?.appointmentsBooked || tc.monthly?.bookings || 0) : (tc.daily?.appointmentsBooked || 0) }}
+                <td class="py-3 px-3 text-center font-bold text-teal-600 dark:text-teal-400">
+                  {{ tc.daily?.clinicalBooked ?? 0 }}
                 </td>
                 <td class="py-3 px-3 text-center font-bold text-emerald-700 dark:text-emerald-300">
-                  {{ leaderboardRange === 'this_month' ? (tc.daily?.patientsVisited || tc.monthly?.visits || 0) : (tc.daily?.patientsVisited || 0) }}
-                </td>
-                <td class="py-3 px-3 text-center">
-                  <span class="font-semibold text-purple-600 dark:text-purple-400">
-                    {{ leaderboardRange === 'this_month' ? (tc.daily?.bookingRatio ?? tc.monthly?.leadToBookingRatio ?? 0) : (tc.daily?.bookingRatio ?? 0) }}%
-                  </span>
+                  {{ tc.daily?.clinicalVisited ?? 0 }}
                 </td>
                 <td class="py-3 px-3 text-center">
                   <span class="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {{ leaderboardRange === 'this_month' ? (tc.daily?.visitRatio ?? tc.monthly?.leadToVisitRatio ?? 0) : (tc.daily?.visitRatio ?? 0) }}%
+                    {{ tc.daily?.patientConvRatio ?? 0 }}%
+                  </span>
+                </td>
+                <td class="py-3 px-3 text-center font-bold text-violet-700 dark:text-violet-300 border-l border-slate-100 dark:border-slate-700/60">
+                  {{ tc.daily?.productLeads ?? 0 }}
+                </td>
+                <td class="py-3 px-3 text-center font-bold text-violet-600 dark:text-violet-400">
+                  {{ tc.daily?.ordersCreated ?? 0 }}
+                </td>
+                <td class="py-3 px-3 text-center font-bold text-emerald-700 dark:text-emerald-300">
+                  {{ tc.daily?.ordersDispatched ?? tc.daily?.ordersDelivered ?? 0 }}
+                </td>
+                <td class="py-3 px-3 text-center">
+                  <span class="font-semibold text-violet-600 dark:text-violet-400">
+                    {{ (tc.daily?.productLeads ?? 0) > 0 ? Math.min(100, Number((((tc.daily?.ordersCreated ?? 0) / tc.daily.productLeads) * 100).toFixed(1))) : 0 }}%
                   </span>
                 </td>
               </tr>
               <tr v-if="!teamPerformance?.telecallers?.length">
-                <td colspan="6" class="py-6 text-center text-slate-400 text-xs">
+                <td colspan="9" class="py-6 text-center text-slate-400 text-xs">
                   No telecaller activity found for this period.
                 </td>
               </tr>
@@ -1481,25 +1553,34 @@
                     <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
                     <span>Hospital &amp; Product Totals</span>
                   </div>
-                  <div class="text-[10px] text-slate-500 font-normal">Reconciled across all clinical &amp; product staff + incoming pool</div>
+                  <div class="text-[10px] text-slate-500 font-normal">Exact sum across all staff &amp; incoming pool</div>
                 </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-teal-700 dark:text-teal-300 text-sm">
-                  {{ leaderboardTotals.totalLeads }}
+                  {{ leaderboardTotals.patientLeads }}
                 </td>
-                <td class="py-3.5 px-3 text-center font-extrabold text-purple-700 dark:text-purple-300 text-sm">
-                  {{ leaderboardTotals.totalBooked }}
+                <td class="py-3.5 px-3 text-center font-extrabold text-teal-600 dark:text-teal-400 text-sm">
+                  {{ leaderboardTotals.clinicalBooked }}
                 </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-emerald-700 dark:text-emerald-300 text-sm">
-                  {{ leaderboardTotals.totalVisited }}
-                </td>
-                <td class="py-3.5 px-3 text-center">
-                  <span class="font-extrabold text-purple-600 dark:text-purple-400 text-xs">
-                    {{ leaderboardTotals.bookingRate }}%
-                  </span>
+                  {{ leaderboardTotals.clinicalVisited }}
                 </td>
                 <td class="py-3.5 px-3 text-center">
                   <span class="font-extrabold text-emerald-600 dark:text-emerald-400 text-xs">
-                    {{ leaderboardTotals.visitRate }}%
+                    {{ leaderboardTotals.patientConvRate }}%
+                  </span>
+                </td>
+                <td class="py-3.5 px-3 text-center font-extrabold text-violet-700 dark:text-violet-300 text-sm border-l border-slate-200 dark:border-slate-700">
+                  {{ leaderboardTotals.productLeads }}
+                </td>
+                <td class="py-3.5 px-3 text-center font-extrabold text-violet-600 dark:text-violet-400 text-sm">
+                  {{ leaderboardTotals.ordersCreated }}
+                </td>
+                <td class="py-3.5 px-3 text-center font-extrabold text-emerald-700 dark:text-emerald-300 text-sm">
+                  {{ leaderboardTotals.ordersDispatched }}
+                </td>
+                <td class="py-3.5 px-3 text-center">
+                  <span class="font-extrabold text-violet-600 dark:text-violet-400 text-xs">
+                    {{ leaderboardTotals.orderConvRate }}%
                   </span>
                 </td>
               </tr>
@@ -1543,19 +1624,6 @@
       @close="isMarkTestimonialOpen = false"
       @sent="onTestimonialSent"
     />
-
-    <!-- Mobile Floating Action Button (FAB) for Quick Lead Creation -->
-    <div class="fixed bottom-6 right-5 z-40 sm:hidden">
-      <button
-        type="button"
-        @click="isQuickCreateOpen = true"
-        class="flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-xs shadow-2xl shadow-teal-950/40 border border-teal-300/30 active:scale-95 transition-all cursor-pointer"
-        aria-label="Quick Create Lead"
-      >
-        <UIcon name="i-heroicons-plus" class="w-5 h-5 stroke-[2.5]" />
-        <span class="tracking-wide uppercase text-[11px] font-bold">New Lead</span>
-      </button>
-    </div>
   </div>
 </template>
 
@@ -1706,7 +1774,9 @@ const dailyAverage = computed(() => {
 const maxDailyLeads = computed(() => {
   const trend = supportMetrics.value?.dailyTrend || [];
   if (trend.length === 0) return 15;
-  const max = Math.max(...trend.map((d: any) => d.leads || 0));
+  const max = Math.max(
+    ...trend.map((d: any) => Math.max(d.patientLeads ?? d.leads ?? 0, d.productLeads ?? 0))
+  );
   return Math.max(max + 2, 10);
 });
 
@@ -1719,100 +1789,150 @@ const points = computed(() => {
 
   return trend.map((d: any, idx: number) => {
     const x = padLeft + (idx / Math.max(trend.length - 1, 1)) * usableWidth;
-    const y = padTop + (1 - (d.leads || 0) / max) * usableHeight;
-    return { x, y, ...d, idx };
+    const pVal = d.patientLeads ?? d.leads ?? 0;
+    const prVal = d.productLeads ?? 0;
+    const patientY = padTop + (1 - pVal / max) * usableHeight;
+    const productY = padTop + (1 - prVal / max) * usableHeight;
+    return { x, y: patientY, patientY, productY, ...d, idx };
   });
 });
 
-const linePath = computed(() => {
-  const pts = points.value;
+function buildSmoothPath(pts: any[], yKey: 'patientY' | 'productY') {
   if (pts.length === 0) return '';
   return pts.reduce((acc: string, pt: any, idx: number) => {
-    if (idx === 0) return `M ${pt.x} ${pt.y}`;
+    if (idx === 0) return `M ${pt.x} ${pt[yKey]}`;
     const prev = pts[idx - 1];
     const cpX1 = prev.x + (pt.x - prev.x) / 2;
     const cpX2 = cpX1;
-    return `${acc} C ${cpX1} ${prev.y}, ${cpX2} ${pt.y}, ${pt.x} ${pt.y}`;
+    return `${acc} C ${cpX1} ${prev[yKey]}, ${cpX2} ${pt[yKey]}, ${pt.x} ${pt[yKey]}`;
   }, '');
-});
+}
 
-const areaPath = computed(() => {
+const patientLinePath = computed(() => buildSmoothPath(points.value, 'patientY'));
+const productLinePath = computed(() => buildSmoothPath(points.value, 'productY'));
+
+const patientAreaPath = computed(() => {
   const pts = points.value;
   if (pts.length === 0) return '';
   const first = pts[0];
   const last = pts[pts.length - 1];
   const baseline = chartHeight - padBottom;
-  return `${linePath.value} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`;
+  return `${patientLinePath.value} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`;
 });
 
-const funnelStages = computed(() => {
-  const m = supportMetrics.value;
-  if (!m) return [];
+const productAreaPath = computed(() => {
+  const pts = points.value;
+  if (pts.length === 0) return '';
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const baseline = chartHeight - padBottom;
+  return `${productLinePath.value} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`;
+});
 
-  const total = m.totalLeads || 0;
-  const bookedOrDone = Math.min(total, (m.appointmentBookedLeads || 0) + (m.visitedLeads || 0));
-  const inPipeline = Math.min(total, (m.inProgressLeads || 0) + bookedOrDone);
-  const converted = Math.min(total, m.convertedLeads || 0);
-
-  const b = m.breakdown || {
-    clinical: { totalLeads: 270, inProgressLeads: 180, appointmentBookedLeads: 94, convertedLeads: 48 },
-    product: { totalLeads: 28, inProgressLeads: 14, appointmentBookedLeads: 2, convertedLeads: 1 },
-  };
-
-  const clinTotal = b.clinical?.totalLeads ?? Math.max(0, total - (b.product?.totalLeads ?? 0));
-  const prodTotal = b.product?.totalLeads ?? Math.min(total, 28);
-
-  const clinPipeline = b.clinical?.inProgressLeads ?? Math.max(0, inPipeline - (b.product?.inProgressLeads ?? 0));
-  const prodPipeline = b.product?.inProgressLeads ?? Math.min(inPipeline, 14);
-
-  const clinBooked = b.clinical?.appointmentBookedLeads ?? Math.max(0, bookedOrDone - (b.product?.appointmentBookedLeads ?? 0));
-  const prodBooked = b.product?.appointmentBookedLeads ?? Math.min(bookedOrDone, 2);
-
-  const clinConverted = b.clinical?.convertedLeads ?? Math.max(0, converted - (b.product?.convertedLeads ?? 0));
-  const prodConverted = b.product?.convertedLeads ?? Math.min(converted, 1);
+const patientFunnelStages = computed(() => {
+  const clin = supportMetrics.value?.breakdown?.clinical;
+  if (!clin) return [];
+  const total = clin.totalLeads || 0;
+  const pipeline = Math.min(total, clin.inProgressLeads || 0);
+  const booked = Math.min(total, clin.appointmentBookedLeads || 0);
+  const converted = Math.min(total, clin.convertedLeads || 0);
 
   return [
     {
-      stage: 'Total Leads Inquiries',
+      stage: 'Total Patient Leads',
       count: total,
-      clinicalCount: clinTotal,
-      productCount: prodTotal,
-      clinicalPct: total > 0 ? Number(((clinTotal / total) * 100).toFixed(1)) : 0,
-      productPct: total > 0 ? Number(((prodTotal / total) * 100).toFixed(1)) : 0,
       percentage: total > 0 ? 100 : 0,
       dotClass: 'bg-teal-500',
       barClass: 'bg-gradient-to-r from-teal-500 to-teal-600',
     },
     {
       stage: 'Contacted & Qualified',
-      count: inPipeline,
-      clinicalCount: clinPipeline,
-      productCount: prodPipeline,
-      clinicalPct: total > 0 ? Number(((clinPipeline / total) * 100).toFixed(1)) : 0,
-      productPct: total > 0 ? Number(((prodPipeline / total) * 100).toFixed(1)) : 0,
-      percentage: total > 0 ? Math.min(100, Math.round((inPipeline / total) * 100)) : 0,
+      count: pipeline,
+      percentage: total > 0 ? Math.min(100, Math.round((pipeline / total) * 100)) : 0,
       dotClass: 'bg-blue-500',
       barClass: 'bg-gradient-to-r from-blue-500 to-blue-600',
     },
     {
-      stage: 'Consultations & Orders Booked',
-      count: bookedOrDone,
-      clinicalCount: clinBooked,
-      productCount: prodBooked,
-      clinicalPct: total > 0 ? Number(((clinBooked / total) * 100).toFixed(1)) : 0,
-      productPct: total > 0 ? Number(((prodBooked / total) * 100).toFixed(1)) : 0,
-      percentage: total > 0 ? Math.min(100, Math.round((bookedOrDone / total) * 100)) : 0,
+      stage: 'Consultations Booked',
+      count: booked,
+      percentage: total > 0 ? Math.min(100, Math.round((booked / total) * 100)) : 0,
       dotClass: 'bg-amber-500',
       barClass: 'bg-gradient-to-r from-amber-500 to-amber-600',
     },
     {
-      stage: 'Admitted Patients & Product Sales',
+      stage: 'Admitted Patients',
       count: converted,
-      clinicalCount: clinConverted,
-      productCount: prodConverted,
-      clinicalPct: total > 0 ? Number(((clinConverted / total) * 100).toFixed(1)) : 0,
-      productPct: total > 0 ? Number(((prodConverted / total) * 100).toFixed(1)) : 0,
-      percentage: total > 0 ? (m.conversionRate ?? Math.min(100, Math.round((converted / total) * 100))) : 0,
+      percentage: total > 0 ? Math.min(100, Math.round((converted / total) * 100)) : 0,
+      dotClass: 'bg-emerald-500',
+      barClass: 'bg-gradient-to-r from-emerald-500 to-emerald-600',
+    },
+  ];
+});
+
+const patientConvertedCount = computed(() => supportMetrics.value?.breakdown?.clinical?.convertedLeads || 0);
+const patientBookingRate = computed(() => {
+  const clin = supportMetrics.value?.breakdown?.clinical;
+  if (!clin || !clin.totalLeads) return 0;
+  return Math.min(100, Math.round(((clin.appointmentBookedLeads || 0) / clin.totalLeads) * 100));
+});
+const patientConversionRate = computed(() => {
+  const clin = supportMetrics.value?.breakdown?.clinical;
+  if (!clin || !clin.totalLeads) return 0;
+  return Math.min(100, Math.round(((clin.convertedLeads || 0) / clin.totalLeads) * 100));
+});
+
+const orderSummary = computed(() => {
+  return (
+    supportMetrics.value?.orderSummary || {
+      totalOrders: 0,
+      receivedOrders: 0,
+      packedOrders: 0,
+      dispatchedOrders: 0,
+      deliveredOrders: 0,
+      outOfStockOrders: 0,
+      cancelledOrders: 0,
+      totalRevenue: 0,
+      deliveredRate: 0,
+    }
+  );
+});
+
+const orderFunnelStages = computed(() => {
+  const o = orderSummary.value;
+  const total = o.totalOrders || 0;
+  return [
+    {
+      stage: 'Total Orders',
+      count: total,
+      percentage: total > 0 ? 100 : 0,
+      dotClass: 'bg-violet-500',
+      barClass: 'bg-gradient-to-r from-violet-500 to-purple-600',
+    },
+    {
+      stage: 'Order Received',
+      count: o.receivedOrders || 0,
+      percentage: total > 0 ? Math.min(100, Math.round(((o.receivedOrders || 0) / total) * 100)) : 0,
+      dotClass: 'bg-amber-500',
+      barClass: 'bg-gradient-to-r from-amber-500 to-amber-600',
+    },
+    {
+      stage: 'Packed',
+      count: o.packedOrders || 0,
+      percentage: total > 0 ? Math.min(100, Math.round(((o.packedOrders || 0) / total) * 100)) : 0,
+      dotClass: 'bg-blue-500',
+      barClass: 'bg-gradient-to-r from-blue-500 to-blue-600',
+    },
+    {
+      stage: 'Dispatched',
+      count: o.dispatchedOrders || 0,
+      percentage: total > 0 ? Math.min(100, Math.round(((o.dispatchedOrders || 0) / total) * 100)) : 0,
+      dotClass: 'bg-indigo-500',
+      barClass: 'bg-gradient-to-r from-indigo-500 to-indigo-600',
+    },
+    {
+      stage: 'Delivered',
+      count: o.deliveredOrders || 0,
+      percentage: total > 0 ? Math.min(100, Math.round(((o.deliveredOrders || 0) / total) * 100)) : 0,
       dotClass: 'bg-emerald-500',
       barClass: 'bg-gradient-to-r from-emerald-500 to-emerald-600',
     },
@@ -2187,18 +2307,32 @@ const getProductTrendH = (val: number) => {
 
 const leaderboardTotals = computed(() => {
   const list = teamPerformance.value?.telecallers || [];
-  const isMonth = leaderboardRange.value === 'this_month';
-  let totalLeads = 0;
-  let totalBooked = 0;
-  let totalVisited = 0;
+  let patientLeads = 0;
+  let clinicalBooked = 0;
+  let clinicalVisited = 0;
+  let productLeads = 0;
+  let ordersCreated = 0;
+  let ordersDispatched = 0;
   for (const tc of list) {
-    totalLeads += (isMonth ? (tc.daily?.totalLeads || tc.monthly?.totalLeads || 0) : (tc.daily?.totalLeads || 0));
-    totalBooked += (isMonth ? (tc.daily?.appointmentsBooked || tc.monthly?.bookings || 0) : (tc.daily?.appointmentsBooked || 0));
-    totalVisited += (isMonth ? (tc.daily?.patientsVisited || tc.monthly?.visits || 0) : (tc.daily?.patientsVisited || 0));
+    patientLeads += tc.daily?.patientLeads ?? 0;
+    clinicalBooked += tc.daily?.clinicalBooked ?? 0;
+    clinicalVisited += tc.daily?.clinicalVisited ?? 0;
+    productLeads += tc.daily?.productLeads ?? 0;
+    ordersCreated += tc.daily?.ordersCreated ?? 0;
+    ordersDispatched += tc.daily?.ordersDispatched ?? tc.daily?.ordersDelivered ?? 0;
   }
-  const bookingRate = totalLeads > 0 ? Number(((totalBooked / totalLeads) * 100).toFixed(1)) : 0;
-  const visitRate = totalLeads > 0 ? Number(((totalVisited / totalLeads) * 100).toFixed(1)) : 0;
-  return { totalLeads, totalBooked, totalVisited, bookingRate, visitRate };
+  const patientConvRate = patientLeads > 0 ? Math.min(100, Number(((clinicalVisited / patientLeads) * 100).toFixed(1))) : 0;
+  const orderConvRate = productLeads > 0 ? Math.min(100, Number(((ordersCreated / productLeads) * 100).toFixed(1))) : 0;
+  return {
+    patientLeads,
+    clinicalBooked,
+    clinicalVisited,
+    patientConvRate,
+    productLeads,
+    ordersCreated,
+    ordersDispatched,
+    orderConvRate,
+  };
 });
 
 const leaderboardRange = ref<'today' | 'this_week' | 'this_month'>('this_month');

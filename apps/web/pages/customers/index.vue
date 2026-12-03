@@ -24,7 +24,7 @@
     </div>
 
     <!-- Segment Metrics Cards Banner -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <!-- Total Customers -->
       <div
         @click="switchTab('all')"
@@ -50,8 +50,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-          <span>🛍️ Buyers</span>
+        <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-shopping-bag" class="w-4 h-4" />
+          <span>Buyers</span>
         </div>
         <div class="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{{ metrics.totalBuyers || 0 }}</div>
         <div class="text-[11px] text-emerald-600/80 mt-0.5">Purchased at least once</div>
@@ -67,28 +68,12 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-          <span>💬 Inquiries Only</span>
+        <div class="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-4 h-4" />
+          <span>Inquiries Only</span>
         </div>
         <div class="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{{ metrics.totalInquiries || 0 }}</div>
         <div class="text-[11px] text-amber-600/80 mt-0.5">Contacted, no purchase yet</div>
-      </div>
-
-      <!-- Refill Due Soon -->
-      <div
-        @click="switchTab('refill_due')"
-        :class="[
-          'p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs',
-          activeTab === 'refill_due'
-            ? 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20'
-            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
-        ]"
-      >
-        <div class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
-          <span>🔄 Refill Due Soon</span>
-        </div>
-        <div class="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{{ metrics.refillsDueSoon || 0 }}</div>
-        <div class="text-[11px] text-blue-600/80 mt-0.5">Due within 7 days</div>
       </div>
     </div>
 
@@ -132,9 +117,25 @@
         <span class="text-xs text-slate-500">Loading customers...</span>
       </div>
 
+      <!-- Error State -->
+      <div v-else-if="fetchError" class="py-16 text-center space-y-2 px-4">
+        <UIcon name="i-heroicons-exclamation-triangle" class="w-10 h-10 text-rose-500 mx-auto" />
+        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">Unable to load customers</h3>
+        <p class="text-xs text-rose-600 dark:text-rose-400">{{ fetchError }}</p>
+        <button
+          type="button"
+          @click="fetchCustomers"
+          class="mt-2 px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+        >
+          Retry
+        </button>
+      </div>
+
       <!-- Empty State -->
       <div v-else-if="customers.length === 0" class="py-16 text-center space-y-2">
-        <div class="text-4xl">👥</div>
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-400">
+          <UIcon name="i-heroicons-user-group" class="w-8 h-8" />
+        </div>
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">No customers found</h3>
         <p class="text-xs text-slate-400">
           No records match the current tab filter or search query.
@@ -146,17 +147,16 @@
         <table class="w-full text-left border-collapse text-sm">
           <thead>
             <tr class="bg-slate-50/80 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider font-semibold border-b border-slate-100 dark:border-slate-700">
-              <th class="py-3 px-4">Customer Name & Segment</th>
+              <th class="py-3 px-4">Customer Name</th>
               <th class="py-3 px-4">Contact & Location</th>
               <th class="py-3 px-4 text-center">Orders & Spend</th>
               <th class="py-3 px-4">Last Activity</th>
-              <th class="py-3 px-4">Next Refill Due</th>
               <th class="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
             <tr v-for="c in customers" :key="c.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30 transition-colors">
-              <!-- Name & Segment -->
+              <!-- Name -->
               <td class="py-3.5 px-4 align-top">
                 <NuxtLink
                   :to="`/customers/${c.id}`"
@@ -164,36 +164,29 @@
                 >
                   {{ c.name }}
                 </NuxtLink>
-                <div class="mt-1">
-                  <span
-                    :class="[
-                      'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase',
-                      c.segment === 'buyer'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                    ]"
-                  >
-                    <span>{{ c.segment === 'buyer' ? '🛍️ Buyer' : '💬 Inquiry Only' }}</span>
-                  </span>
-                </div>
               </td>
 
               <!-- Contact & Location -->
               <td class="py-3.5 px-4 align-top">
                 <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <span>📞 {{ c.mobile }}</span>
+                  <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-slate-400" />
+                  <span>{{ c.phone || c.mobile || '—' }}</span>
                   <a
-                    :href="`https://wa.me/${c.mobile.replace(/\D/g, '')}`"
+                    v-if="c.phone || c.mobile"
+                    :href="`https://wa.me/${(c.phone || c.mobile || '').replace(/\D/g, '')}`"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="text-emerald-600 hover:text-emerald-700 text-[11px]"
+                    class="text-emerald-600 hover:text-emerald-700 inline-flex items-center"
                     title="Open WhatsApp chat"
                   >
-                    💬
+                    <UIcon name="i-heroicons-chat-bubble-oval-left-ellipsis" class="w-4 h-4" />
                   </a>
                 </div>
-                <div v-if="c.city || c.state" class="text-[11px] text-slate-400 mt-0.5">
-                  📍 {{ c.city }}{{ c.city && c.state ? ', ' : '' }}{{ c.state }}
+                <div v-if="c.city || c.state || c.address" class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                  <UIcon name="i-heroicons-map-pin" class="w-3 h-3 shrink-0" />
+                  <span class="truncate max-w-[200px]">
+                    {{ c.city || c.state ? `${c.city || ''}${c.city && c.state ? ', ' : ''}${c.state || ''}` : c.address }}
+                  </span>
                 </div>
               </td>
 
@@ -217,26 +210,6 @@
                 </div>
               </td>
 
-              <!-- Next Refill Due -->
-              <td class="py-3.5 px-4 align-top">
-                <div v-if="c.nextRefillDueAt" class="space-y-0.5">
-                  <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    {{ formatDateOnly(c.nextRefillDueAt) }}
-                  </div>
-                  <span
-                    :class="[
-                      'inline-block text-[10px] font-bold px-2 py-0.5 rounded',
-                      isRefillDueNow(c.nextRefillDueAt)
-                        ? 'bg-rose-100 text-rose-800 border border-rose-200 animate-pulse'
-                        : 'bg-blue-50 text-blue-700 border border-blue-200'
-                    ]"
-                  >
-                    {{ getRefillDueLabel(c.nextRefillDueAt) }}
-                  </span>
-                </div>
-                <span v-else class="text-xs text-slate-400 italic">—</span>
-              </td>
-
               <!-- Actions -->
               <td class="py-3.5 px-4 align-top text-right">
                 <div class="flex items-center justify-end gap-2">
@@ -244,15 +217,8 @@
                     :to="`/customers/${c.id}`"
                     class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
                   >
-                    View Dossier
+                    View Details
                   </NuxtLink>
-                  <button
-                    v-if="c.segment === 'buyer'"
-                    @click="openReorderModal(c)"
-                    class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors shadow-2xs"
-                  >
-                    1-Click Re-order
-                  </button>
                 </div>
               </td>
             </tr>
@@ -371,9 +337,11 @@ import { useAuthStore } from '../../stores/auth';
 const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
-const apiBase = config.public.apiBase;
+const rawApiBase = config.public.apiBase || 'http://localhost:4000/api/v1';
+const apiBase = rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase.replace(/\/+$/, '')}/api/v1`;
 
 const loading = ref(false);
+const fetchError = ref('');
 const actionLoading = ref(false);
 const customers = ref<any[]>([]);
 const catalogProducts = ref<any[]>([]);
@@ -404,6 +372,7 @@ const getAuthHeaders = (): Record<string, string> => {
 
 const fetchCustomers = async () => {
   loading.value = true;
+  fetchError.value = '';
   try {
     const params = new URLSearchParams();
     if (activeTab.value && activeTab.value !== 'all') {
@@ -422,10 +391,11 @@ const fetchCustomers = async () => {
 
     customers.value = res.customers || [];
     totalCustomers.value = res.pagination?.total || 0;
-    totalPages.value = res.pagination?.pages || 1;
+    totalPages.value = res.pagination?.totalPages || res.pagination?.pages || 1;
     metrics.value = res.metrics || {};
   } catch (err: any) {
     console.error('Failed to load customers:', err);
+    fetchError.value = err?.data?.error?.message || err?.message || 'Failed to load customers';
   } finally {
     loading.value = false;
   }
@@ -521,21 +491,10 @@ const formatDateOnly = (val: any) => {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
-const isRefillDueNow = (val: any) => {
-  if (!val) return false;
-  const diffDays = Math.ceil((new Date(val).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
-  return diffDays <= 3;
-};
-
-const getRefillDueLabel = (val: any) => {
-  if (!val) return '';
-  const diffDays = Math.ceil((new Date(val).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
-  if (diffDays < 0) return `${Math.abs(diffDays)}d overdue`;
-  if (diffDays === 0) return 'Due today!';
-  return `Due in ${diffDays}d`;
-};
-
-onMounted(() => {
+onMounted(async () => {
+  if (!authStore.token && !authStore.user) {
+    await authStore.fetchMe().catch(() => null);
+  }
   fetchCustomers();
   fetchProducts();
 });

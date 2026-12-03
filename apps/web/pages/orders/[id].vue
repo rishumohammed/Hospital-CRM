@@ -13,6 +13,15 @@
       <!-- Action Buttons -->
       <div v-if="order" class="flex items-center gap-2">
         <button
+          type="button"
+          @click="printAddressSticker"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
+        >
+          <UIcon name="i-heroicons-printer" class="w-4 h-4 text-teal-600" />
+          <span>Print Address Sticker</span>
+        </button>
+
+        <button
           v-if="order.status === 'order_received'"
           @click="showPackModal = true"
           class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs"
@@ -108,6 +117,9 @@
             <div class="p-2.5 rounded-xl border bg-amber-50/70 border-amber-300 dark:bg-amber-950/40">
               <div class="font-bold text-amber-800 dark:text-amber-200">1. Order Received</div>
               <div class="text-[10px] text-slate-400 mt-0.5">{{ formatDateOnly(order.createdAt) }}</div>
+              <div v-if="order.createdBy" class="text-[10px] text-amber-700/80 dark:text-amber-300/80 font-medium mt-0.5 truncate">
+                by {{ order.createdBy.name }}
+              </div>
             </div>
 
             <!-- Step 2: Packed -->
@@ -120,7 +132,10 @@
               ]"
             >
               <div>2. Packed</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">{{ order.packedAt ? formatDateOnly(order.packedAt) : 'Pending' }}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 font-normal">{{ order.packedAt ? formatDateOnly(order.packedAt) : 'Pending' }}</div>
+              <div v-if="order.packedBy" class="text-[10px] text-blue-700/80 dark:text-blue-300/80 font-medium mt-0.5 truncate">
+                by {{ order.packedBy.name }}
+              </div>
             </div>
 
             <!-- Step 3: Dispatched -->
@@ -133,7 +148,10 @@
               ]"
             >
               <div>3. Dispatched</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">{{ order.dispatchedAt ? formatDateOnly(order.dispatchedAt) : 'Pending' }}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 font-normal">{{ order.dispatchedAt ? formatDateOnly(order.dispatchedAt) : 'Pending' }}</div>
+              <div v-if="order.dispatchedBy" class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 font-medium mt-0.5 truncate">
+                by {{ order.dispatchedBy.name }}
+              </div>
             </div>
 
             <!-- Step 4: Delivered -->
@@ -146,7 +164,10 @@
               ]"
             >
               <div>4. Delivered</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">{{ order.deliveredAt ? formatDateOnly(order.deliveredAt) : 'Pending' }}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 font-normal">{{ order.deliveredAt ? formatDateOnly(order.deliveredAt) : 'Pending' }}</div>
+              <div v-if="order.deliveredBy" class="text-[10px] text-emerald-700/80 dark:text-emerald-300/80 font-medium mt-0.5 truncate">
+                by {{ order.deliveredBy.name }}
+              </div>
             </div>
           </div>
         </div>
@@ -185,7 +206,6 @@
                 <thead>
                   <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-500 text-xs font-semibold uppercase">
                     <th class="py-3 px-4">Product Name & SKU</th>
-                    <th class="py-3 px-4 text-center">Refill Interval</th>
                     <th class="py-3 px-4 text-right">Price</th>
                     <th class="py-3 px-4 text-center">Qty</th>
                     <th class="py-3 px-4 text-right">Total</th>
@@ -197,14 +217,11 @@
                       <div class="font-semibold text-slate-900 dark:text-slate-100">{{ item.product.name }}</div>
                       <div class="text-[11px] font-mono text-slate-400">{{ item.product.sku }}</div>
                     </td>
-                    <td class="py-3.5 px-4 text-center text-slate-600 dark:text-slate-400">
-                      {{ item.refillDays || item.product.refillDays || 30 }} days
-                    </td>
                     <td class="py-3.5 px-4 text-right font-mono">
                       ₹{{ formatCurrency(item.unitPrice) }}
                     </td>
                     <td class="py-3.5 px-4 text-center font-bold">
-                      x{{ item.quantity }}
+                      x{{ item.quantity }} {{ item.unit || item.product?.unit || 'pcs' }}
                     </td>
                     <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                       ₹{{ formatCurrency(item.totalPrice) }}
@@ -234,42 +251,24 @@
               </div>
             </div>
           </div>
-
-          <!-- Automated Replenishment & Refill Schedule Card -->
-          <div
-            v-if="order.status === 'delivered' && order.nextRefillDate"
-            class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 shadow-2xs space-y-3"
-          >
-            <div class="flex items-center gap-2">
-              <span class="text-xl">🔄</span>
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Automated Refill Engine Active</h3>
-                <p class="text-xs text-slate-500">Scheduled replenishment reminder for telecallers</p>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-700">
-              <div>
-                <span class="text-slate-400">Delivered Date:</span>
-                <div class="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                  {{ formatDateOnly(order.deliveredAt) }}
-                </div>
-              </div>
-              <div>
-                <span class="text-slate-400">Next Refill Expected:</span>
-                <div class="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                  {{ formatDateOnly(order.nextRefillDate) }}
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- Column 3: Customer & Shipping & Courier Info -->
         <div class="space-y-6">
           <!-- Customer & Delivery Address Card -->
           <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Customer & Shipping</h3>
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Customer & Shipping</h3>
+              <button
+                type="button"
+                @click="printAddressSticker"
+                class="text-[11px] font-semibold text-teal-600 hover:text-teal-700 dark:text-teal-400 flex items-center gap-1 cursor-pointer"
+                title="Print standard address sticker"
+              >
+                <UIcon name="i-heroicons-printer" class="w-3.5 h-3.5" />
+                <span>Print Sticker</span>
+              </button>
+            </div>
             
             <div>
               <div class="font-bold text-slate-900 dark:text-slate-100 text-sm">
@@ -389,7 +388,7 @@
     <div v-if="showDeliverModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
       <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 border border-slate-200 dark:border-slate-700">
         <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">✅ Confirm Delivery</h3>
-        <p class="text-xs text-slate-600">Confirm delivery to customer and schedule automatic 30-day refill reminder timer.</p>
+        <p class="text-xs text-slate-600">Confirm delivery to customer.</p>
         <div class="flex justify-end gap-2 pt-2">
           <button @click="showDeliverModal = false" class="px-4 py-2 rounded-xl text-xs">Cancel</button>
           <button @click="executeDeliver" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Confirm Delivered</button>
@@ -447,7 +446,7 @@ const showDeliverModal = ref(false);
 
 const showOutOfStockModal = ref(false);
 const oosNote = ref('');
-const oosDate = ref('');
+const oosDate = ref(new Date().toLocaleDateString('en-CA'));
 
 const getAuthHeaders = (): Record<string, string> => {
   const token = authStore.token || authStore.accessToken || (typeof window !== 'undefined' ? localStorage.getItem('hospital_crm_token') : null);
@@ -606,6 +605,162 @@ const getStatusDotClass = (st: string) => {
     case 'delivered': return 'bg-emerald-500';
     case 'out_of_stock': return 'bg-rose-500';
     default: return 'bg-slate-400';
+  }
+};
+
+const escapeHtml = (val: any) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const printAddressSticker = () => {
+  if (!order.value) return;
+  const o = order.value;
+  const cityState = [o.city, o.state].filter(Boolean).join(', ');
+  const pin = o.pincode ? String(o.pincode).trim() : '';
+  const phones = [o.phoneNumber, o.secondaryPhone].filter(Boolean).join(' / ');
+  const paymentLine =
+    o.paymentMethod === 'cod' && o.paymentStatus !== 'paid'
+      ? `COD: ₹${formatCurrency(o.totalAmount)}`
+      : 'PREPAID';
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Address Sticker - ${escapeHtml(o.orderNumber)}</title>
+  <style>
+    @page {
+      size: 100mm 75mm;
+      margin: 3mm;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #000;
+      background: #fff;
+      width: 94mm;
+      min-height: 69mm;
+      padding: 2mm;
+    }
+    .sticker {
+      border: 1.5px solid #000;
+      border-radius: 4px;
+      padding: 3.5mm 4mm;
+      width: 100%;
+      min-height: 65mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px dashed #444;
+      padding-bottom: 2mm;
+      margin-bottom: 2.5mm;
+      font-size: 9pt;
+    }
+    .to-badge {
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 9pt;
+      background: #000;
+      color: #fff;
+      padding: 0.6mm 2mm;
+      border-radius: 2px;
+    }
+    .order-meta {
+      font-family: monospace;
+      font-weight: 700;
+      font-size: 8.5pt;
+    }
+    .name {
+      font-size: 13pt;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 1.5mm;
+    }
+    .address {
+      font-size: 10pt;
+      line-height: 1.35;
+      margin-bottom: 2mm;
+      word-break: break-word;
+    }
+    .pin-phone {
+      border-top: 1px solid #000;
+      padding-top: 2mm;
+      margin-top: 1.5mm;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2mm;
+      font-size: 10.5pt;
+      font-weight: 800;
+    }
+    .pin-box {
+      border: 1.5px solid #000;
+      padding: 0.8mm 2mm;
+      border-radius: 3px;
+      font-family: monospace;
+      letter-spacing: 0.05em;
+    }
+    .footer {
+      margin-top: 2mm;
+      padding-top: 1.5mm;
+      border-top: 1px dashed #666;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.5pt;
+      font-weight: 600;
+      color: #222;
+    }
+    @media print {
+      body { width: auto; min-height: auto; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sticker">
+    <div>
+      <div class="top-bar">
+        <span class="to-badge">DELIVER TO</span>
+        <span class="order-meta">${escapeHtml(o.orderNumber)} &bull; ${escapeHtml(paymentLine)}</span>
+      </div>
+      <div class="name">${escapeHtml(o.recipientName)}</div>
+      <div class="address">
+        ${escapeHtml(o.shippingAddress)}${cityState ? '<br />' + escapeHtml(cityState) : ''}
+      </div>
+    </div>
+    <div>
+      <div class="pin-phone">
+        <span>Ph: ${escapeHtml(phones || 'N/A')}</span>
+        ${pin ? `<span class="pin-box">PIN: ${escapeHtml(pin)}</span>` : ''}
+      </div>
+      <div class="footer">
+        <span>Samad Elements</span>
+        <span>${escapeHtml(formatDateOnly(o.createdAt))}</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    window.onload = function() {
+      window.focus();
+      window.print();
+    };
+  <\/script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=460,height=380');
+  if (win) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   }
 };
 

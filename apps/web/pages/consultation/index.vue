@@ -9,13 +9,6 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <NuxtLink
-          to="/patients"
-          class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-xs font-semibold text-slate-700 dark:text-slate-200 min-h-[44px] flex items-center gap-1.5"
-        >
-          <UIcon name="i-heroicons-user-circle" class="w-4 h-4 text-teal-600" />
-          <span>Patients</span>
-        </NuxtLink>
         <UButton
           @click="fetchCases"
           color="gray"
@@ -51,7 +44,7 @@
 
     <!-- Empty -->
     <div v-else-if="cases.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
-      <UIcon name="i-heroicons-clipboard-document-check" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
+      <UIcon name="i-heroicons-heart" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
       <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">
         No patients waiting for consultation
       </h3>
@@ -192,7 +185,10 @@
                 ]"
               >
                 <div>
-                  <div class="text-xs font-bold">🩺 Consultation Only</div>
+                  <div class="text-xs font-bold flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-heart" class="w-4 h-4 text-blue-600" />
+                    <span>Consultation Only</span>
+                  </div>
                   <div class="text-[11px] opacity-75">Moves directly to Patients &amp; Consultation History</div>
                 </div>
               </button>
@@ -208,7 +204,10 @@
                 ]"
               >
                 <div>
-                  <div class="text-xs font-bold">🏥 Advised IPD Admission</div>
+                  <div class="text-xs font-bold flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-building-office-2" class="w-4 h-4 text-amber-600" />
+                    <span>Advised IPD Admission</span>
+                  </div>
                   <div class="text-[11px] opacity-75">Moves to Cases Kanban (Treatment Advised) for admission pipeline</div>
                 </div>
               </button>
@@ -224,7 +223,10 @@
                 ]"
               >
                 <div>
-                  <div class="text-xs font-bold">🌿 Advised Periodic Treatment</div>
+                  <div class="text-xs font-bold flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-teal-600" />
+                    <span>Advised Periodic Treatment</span>
+                  </div>
                   <div class="text-[11px] opacity-75">Moves to Cases Kanban (Treatment Advised) for therapy scheduling</div>
                 </div>
               </button>

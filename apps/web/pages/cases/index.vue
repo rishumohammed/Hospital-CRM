@@ -185,13 +185,13 @@
                   v-if="c.careType === 'in_patient' || c.advisedAdmission"
                   class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 shrink-0"
                 >
-                  🏥 IPD
+                  IPD
                 </span>
                 <span
                   v-else-if="c.careType === 'opd_course'"
                   class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 dark:bg-teal-950/70 dark:text-teal-300 shrink-0"
                 >
-                  🌿 Periodic
+                  Periodic
                 </span>
               </div>
 
@@ -284,19 +284,19 @@
                 v-if="c.careType === 'in_patient' || c.advisedAdmission"
                 class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300/60 dark:border-amber-800"
               >
-                🏥 IPD Inpatient
+                IPD Inpatient
               </span>
               <span
                 v-else-if="c.careType === 'opd_course'"
                 class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-900 dark:bg-teal-950/70 dark:text-teal-300 border border-teal-300/60 dark:border-teal-800"
               >
-                🌿 Periodic Treatment
+                Periodic Treatment
               </span>
               <span
                 v-else
                 class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-300/60 dark:border-blue-800"
               >
-                🩺 OP Consult
+                OP Consult
               </span>
 
               <!-- Stage Badge -->
@@ -462,7 +462,7 @@
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                   ]"
                 >
-                  <span class="text-lg">🏥</span>
+                  <UIcon name="i-heroicons-building-office-2" class="w-5 h-5 text-teal-600 shrink-0" />
                   <div>
                     <div class="text-xs font-bold">IPD</div>
                     <div class="text-[10px] opacity-75">Admitted Inpatient</div>
@@ -478,7 +478,7 @@
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                   ]"
                 >
-                  <span class="text-lg">🌿</span>
+                  <UIcon name="i-heroicons-calendar-days" class="w-5 h-5 text-teal-600 shrink-0" />
                   <div>
                     <div class="text-xs font-bold">Periodic Treatment</div>
                     <div class="text-[10px] opacity-75">Day Care / Sessions</div>

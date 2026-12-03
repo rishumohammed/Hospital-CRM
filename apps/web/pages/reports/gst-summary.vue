@@ -10,7 +10,7 @@
           <span class="text-xs text-slate-400">• Tax &amp; Compliance</span>
         </div>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-          <span>🧾</span>
+          <UIcon name="i-heroicons-document-text" class="w-6 h-6 text-teal-600" />
           <span>GST Tax &amp; GSTR-1 Summary Report</span>
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">

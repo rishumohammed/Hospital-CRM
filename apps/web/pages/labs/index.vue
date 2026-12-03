@@ -3,12 +3,6 @@
     <!-- Top Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2 mb-1">
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">
-            Diagnostics &amp; Labs
-          </span>
-          <span class="text-xs text-slate-400">• Hospital-wide Register</span>
-        </div>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
           <span>{{ t('nav.labs') }}</span>
           <span class="text-xs px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 font-semibold font-mono">
@@ -65,8 +59,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-          <span>📋 Ordered</span>
+        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-clipboard-document-list" class="w-3.5 h-3.5" />
+          <span>Ordered</span>
         </div>
         <div class="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{{ counters.ordered || 0 }}</div>
         <div class="text-[10px] text-amber-600/70 mt-0.5">Sample Pending</div>
@@ -81,8 +76,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1">
-          <span>🩸 Sample Collected</span>
+        <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-beaker" class="w-3.5 h-3.5" />
+          <span>Sample Collected</span>
         </div>
         <div class="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{{ counters.sample_collected || 0 }}</div>
         <div class="text-[10px] text-blue-600/70 mt-0.5">In Processing</div>
@@ -97,8 +93,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1">
-          <span>📄 Report Uploaded</span>
+        <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-document-text" class="w-3.5 h-3.5" />
+          <span>Report Uploaded</span>
         </div>
         <div class="text-2xl font-bold text-purple-700 dark:text-purple-300 mt-1">{{ counters.report_uploaded || 0 }}</div>
         <div class="text-[10px] text-purple-600/70 mt-0.5">Awaiting Doctor Review</div>
@@ -113,8 +110,9 @@
             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
         ]"
       >
-        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-          <span>✅ Doctor Reviewed</span>
+        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
+          <span>Doctor Reviewed</span>
         </div>
         <div class="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{{ counters.reviewed || 0 }}</div>
         <div class="text-[10px] text-emerald-600/70 mt-0.5">Completed</div>
@@ -138,20 +136,6 @@
 
         <!-- Dropdown Filters -->
         <div class="flex items-center flex-wrap gap-2.5">
-          <!-- Category Filter -->
-          <select
-            v-model="selectedCategory"
-            @change="fetchLabs"
-            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
-          >
-            <option value="all">All Categories</option>
-            <option value="blood_test">🩸 Blood Tests</option>
-            <option value="scan">🔬 Scans &amp; MRI/CT</option>
-            <option value="x_ray">🩻 X-Ray</option>
-            <option value="urine">🧪 Urine Analysis</option>
-            <option value="other">📌 Other Investigations</option>
-          </select>
-
           <!-- Branch Filter -->
           <select
             v-model="selectedBranchId"
@@ -171,17 +155,6 @@
             <option value="all">Payment (All)</option>
             <option value="paid">Paid</option>
             <option value="pending">Payment Pending</option>
-          </select>
-
-          <!-- Provider Filter -->
-          <select
-            v-model="selectedProvider"
-            @change="fetchLabs"
-            class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[38px] cursor-pointer"
-          >
-            <option value="all">Provider (All)</option>
-            <option value="in_house">In-House Lab</option>
-            <option value="referral_partner">Referral Partner</option>
           </select>
 
           <!-- Refresh Button -->
@@ -268,20 +241,13 @@
             <tr v-else-if="items.length === 0">
               <td colspan="7" class="py-16 text-center">
                 <div class="max-w-sm mx-auto text-center space-y-2">
-                  <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 flex items-center justify-center text-xl">
-                    🧪
+                  <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center">
+                    <UIcon name="i-heroicons-beaker" class="w-8 h-8" />
                   </div>
                   <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">No Investigations Found</h3>
                   <p class="text-xs text-slate-400">
                     No lab orders match your active filter criteria. Try clearing search filters or create a new order.
                   </p>
-                  <button
-                    type="button"
-                    @click="resetFilters"
-                    class="mt-2 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-100"
-                  >
-                    Reset Filters
-                  </button>
                 </div>
               </td>
             </tr>
@@ -294,16 +260,13 @@
               class="hover:bg-slate-50/70 dark:hover:bg-slate-750/50 transition-colors"
             >
               <!-- Test Name & Category -->
-              <td class="py-3.5 px-3.5">
-                <div class="font-bold text-slate-900 dark:text-slate-100 text-sm">
+              <td class="py-3.5 px-3.5 max-w-[220px]">
+                <div class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug">
                   {{ lab.testName }}
                 </div>
                 <div class="flex items-center gap-1.5 mt-1">
-                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 capitalize">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 capitalize whitespace-nowrap">
                     {{ (lab.category || 'other').replace('_', ' ') }}
-                  </span>
-                  <span :class="['px-2 py-0.5 rounded-md text-[10px] font-semibold', lab.provider === 'in_house' ? 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300']">
-                    {{ lab.provider === 'in_house' ? 'In-House' : 'Referral' }}
                   </span>
                 </div>
                 <div v-if="lab.clinicalNotes" class="text-[11px] text-slate-500 italic mt-1 line-clamp-1" :title="lab.clinicalNotes">
@@ -312,7 +275,7 @@
               </td>
 
               <!-- Patient / Case -->
-              <td class="py-3.5 px-3.5">
+              <td class="py-3.5 px-3.5 whitespace-nowrap">
                 <NuxtLink
                   :to="`/cases/${lab.caseId}?from=labs`"
                   class="font-semibold text-teal-700 dark:text-teal-400 hover:underline block truncate max-w-[180px]"
@@ -320,12 +283,14 @@
                   {{ lab.case?.patient?.name || 'Unknown Patient' }}
                 </NuxtLink>
                 <div class="text-[11px] text-slate-500 mt-0.5 font-mono">
-                  <span>{{ lab.case?.patient?.patientCode || `Case #${lab.caseId}` }}</span>
-                  <span v-if="lab.case?.patient?.mobileNorm"> • {{ lab.case?.patient?.mobileNorm }}</span>
+                  {{ lab.case?.patient?.patientCode || `Case #${lab.caseId}` }}
+                </div>
+                <div v-if="lab.case?.patient?.mobileNorm" class="text-[11px] text-slate-500 font-mono">
+                  {{ lab.case?.patient?.mobileNorm }}
                 </div>
                 <NuxtLink
                   :to="`/cases/${lab.caseId}?from=labs`"
-                  class="text-[10px] text-slate-400 hover:text-teal-600 flex items-center gap-0.5 mt-0.5"
+                  class="text-[10px] text-slate-400 hover:text-teal-600 inline-flex items-center gap-0.5 mt-0.5"
                 >
                   <span>Open Case #{{ lab.caseId }}</span>
                   <UIcon name="i-heroicons-arrow-top-right-on-square" class="w-3 h-3" />
@@ -333,8 +298,8 @@
               </td>
 
               <!-- Branch & Treating Doctor -->
-              <td class="py-3.5 px-3.5">
-                <div class="font-medium text-slate-800 dark:text-slate-200 truncate">
+              <td class="py-3.5 px-3.5 max-w-[210px]">
+                <div class="font-medium text-slate-800 dark:text-slate-200 truncate" :title="lab.case?.branch?.name || 'Branch'">
                   {{ lab.case?.branch?.name || 'Branch' }}
                 </div>
                 <div class="text-[11px] text-slate-500 mt-0.5">
@@ -346,15 +311,15 @@
               </td>
 
               <!-- Billing Amount & Payment -->
-              <td class="py-3.5 px-3.5 font-mono">
-                <div class="font-bold text-slate-900 dark:text-slate-100 text-sm">
-                  ₹{{ Number(lab.billingAmount || 0).toLocaleString('en-IN') }}
-                </div>
-                <div class="flex items-center gap-1 mt-1">
-                  <span :class="['px-1.5 py-0.5 rounded text-[10px] font-bold uppercase', lab.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300']">
+              <td class="py-3.5 px-3.5 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
+                    ₹{{ Number(lab.billingAmount || 0).toLocaleString('en-IN') }}
+                  </span>
+                  <span :class="['px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide', lab.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300']">
                     {{ lab.paymentStatus }}
                   </span>
-                  <span v-if="lab.paymentMethod" class="text-[10px] text-slate-400 uppercase">
+                  <span v-if="lab.paymentMethod" class="text-[10px] font-mono text-slate-400 uppercase">
                     ({{ lab.paymentMethod }})
                   </span>
                 </div>
@@ -362,64 +327,93 @@
                   v-if="lab.paymentStatus !== 'paid'"
                   type="button"
                   @click="quickMarkPaid(lab)"
-                  class="mt-1 text-[10px] font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                  class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  + Mark Paid
+                  <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
+                  <span>Mark Paid</span>
                 </button>
               </td>
 
               <!-- Status Badge & Step Progression -->
-              <td class="py-3.5 px-3.5 text-center">
-                <span :class="[
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize',
-                  lab.status === 'reviewed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
-                  lab.status === 'report_uploaded' ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' :
-                  lab.status === 'sample_collected' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
-                  'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                ]">
-                  ● {{ (lab.status || 'ordered').replace('_', ' ') }}
-                </span>
+              <td class="py-3.5 px-3.5 text-center whitespace-nowrap">
+                <div class="inline-flex flex-col items-center gap-1.5">
+                  <span :class="[
+                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize whitespace-nowrap',
+                    lab.status === 'reviewed' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
+                    lab.status === 'report_uploaded' ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300' :
+                    lab.status === 'sample_collected' ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' :
+                    'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  ]">
+                    <span :class="[
+                      'w-1.5 h-1.5 rounded-full flex-shrink-0',
+                      lab.status === 'reviewed' ? 'bg-emerald-500' :
+                      lab.status === 'report_uploaded' ? 'bg-purple-500' :
+                      lab.status === 'sample_collected' ? 'bg-blue-500' :
+                      'bg-amber-500'
+                    ]"></span>
+                    <span>{{ (lab.status || 'ordered').replace('_', ' ') }}</span>
+                  </span>
 
-                <!-- Quick Next Step Action -->
-                <div class="mt-1.5">
+                  <!-- Quick Next Step Action -->
                   <button
                     v-if="lab.status === 'ordered'"
                     type="button"
                     @click="advanceStatus(lab, 'sample_collected')"
-                    class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-semibold cursor-pointer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Mark Collected →
+                    <span>Mark Collected</span>
+                    <UIcon name="i-heroicons-arrow-right" class="w-3 h-3" />
                   </button>
                   <button
                     v-else-if="lab.status === 'sample_collected'"
                     type="button"
                     @click="openUpdateModal(lab, 'report_uploaded')"
-                    class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 hover:bg-purple-100 text-[10px] font-semibold cursor-pointer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Upload Report →
+                    <UIcon name="i-heroicons-arrow-up-tray" class="w-3 h-3" />
+                    <span>Upload Report</span>
                   </button>
                   <button
                     v-else-if="lab.status === 'report_uploaded'"
                     type="button"
                     @click="openUpdateModal(lab, 'reviewed')"
-                    class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-semibold cursor-pointer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    Doctor Review →
+                    <UIcon name="i-heroicons-check-badge" class="w-3 h-3" />
+                    <span>Doctor Review</span>
                   </button>
                 </div>
               </td>
 
               <!-- Report & Doctor Review -->
-              <td class="py-3.5 px-3.5 max-w-[240px]">
-                <!-- Document file download link -->
-                <div v-if="lab.reportUrl" class="flex items-center gap-1.5 text-teal-600 dark:text-teal-400 font-semibold hover:underline">
-                  <UIcon name="i-heroicons-document-text" class="w-4 h-4 flex-shrink-0" />
-                  <a :href="lab.reportUrl" target="_blank" class="truncate">
-                    {{ lab.reportFileName || 'Download Report' }}
-                  </a>
-                </div>
-                <div v-else class="text-slate-400 text-[11px] flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+              <td class="py-3.5 px-3.5 max-w-[220px]">
+                <!-- Document file preview button -->
+                <button
+                  v-if="lab.reportUrl"
+                  type="button"
+                  @click="openReportPreview(lab)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/60 dark:hover:bg-slate-700/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs max-w-full cursor-pointer transition-colors"
+                  :title="lab.reportFileName || 'Preview Report'"
+                >
+                  <UIcon
+                    v-if="isImageReport(lab.reportUrl, lab.reportFileName)"
+                    name="i-heroicons-photo"
+                    class="w-4 h-4 text-sky-600 dark:text-sky-400 flex-shrink-0"
+                  />
+                  <UIcon
+                    v-else-if="isPdfReport(lab.reportUrl, lab.reportFileName)"
+                    name="i-heroicons-document-text"
+                    class="w-4 h-4 text-rose-600 dark:text-rose-400 flex-shrink-0"
+                  />
+                  <UIcon
+                    v-else
+                    name="i-heroicons-document"
+                    class="w-4 h-4 text-teal-600 dark:text-teal-400 flex-shrink-0"
+                  />
+                  <span class="truncate">{{ lab.reportFileName || (isImageReport(lab.reportUrl, lab.reportFileName) ? 'Image Report' : isPdfReport(lab.reportUrl, lab.reportFileName) ? 'PDF Report' : 'View Report') }}</span>
+                </button>
+                <div v-else class="text-slate-400 text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 flex-shrink-0"></span>
                   <span>Awaiting report file</span>
                 </div>
 
@@ -430,15 +424,15 @@
               </td>
 
               <!-- Actions -->
-              <td class="py-3.5 px-3.5 text-right">
+              <td class="py-3.5 px-3.5 text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1.5">
                   <button
                     type="button"
                     @click="openUpdateModal(lab)"
-                    class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <UIcon name="i-heroicons-pencil-square" class="w-3.5 h-3.5 text-teal-600" />
-                    <span>Manage</span>
+                    <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5 text-teal-600" />
+                    <span>Details</span>
                   </button>
                 </div>
               </td>
@@ -521,7 +515,27 @@
             <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Report Document URL / File Upload
             </label>
+            <div
+              v-if="updateForm.reportUrl && updateForm.reportUrl.startsWith('data:')"
+              class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <UIcon
+                  :name="isImageReport(updateForm.reportUrl, updateForm.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
+                  class="w-4 h-4 text-teal-600 flex-shrink-0"
+                />
+                <span class="font-medium truncate">{{ updateForm.reportFileName || 'Uploaded Report File' }}</span>
+              </div>
+              <button
+                type="button"
+                @click="updateForm.reportUrl = ''; updateForm.reportFileName = ''"
+                class="text-rose-500 hover:text-rose-700 font-semibold text-[11px] flex-shrink-0 cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
             <input
+              v-else
               v-model="updateForm.reportUrl"
               type="text"
               placeholder="e.g. https://storage.hospital.test/reports/report.pdf or Drive link"
@@ -722,71 +736,16 @@
             <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Test / Scan Name *
             </label>
-            <input
+            <select
               v-model="orderForm.testName"
-              type="text"
-              placeholder="e.g. Complete Blood Count (CBC), MRI Lumbar Spine, LFT"
+              @change="onLabTestSelected"
               class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
-            />
-          </div>
-
-          <!-- Category & Provider -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Investigation Category
-              </label>
-              <select
-                v-model="orderForm.category"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
-              >
-                <option value="blood_test">Blood Test</option>
-                <option value="scan">Scan / MRI / CT</option>
-                <option value="x_ray">X-Ray</option>
-                <option value="urine">Urine Analysis</option>
-                <option value="other">Other Investigation</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Provider
-              </label>
-              <select
-                v-model="orderForm.provider"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
-              >
-                <option value="in_house">In-House Lab</option>
-                <option value="referral_partner">Referral Partner</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Billing & Payment Status -->
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Billing Amount (₹)
-              </label>
-              <input
-                v-model="orderForm.billingAmount"
-                type="number"
-                min="0"
-                placeholder="500"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-slate-800 dark:text-slate-200"
-              />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Payment Status
-              </label>
-              <select
-                v-model="orderForm.paymentStatus"
-                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold"
-              >
-                <option value="pending">Pending</option>
-                <option value="paid">Paid</option>
-              </select>
-            </div>
+            >
+              <option value="" disabled>-- Select Test / Scan --</option>
+              <option v-for="lt in labTestsCatalog" :key="lt.id" :value="lt.name">
+                {{ lt.name }}
+              </option>
+            </select>
           </div>
 
           <!-- Clinical Indications / Notes -->
@@ -819,6 +778,67 @@
           >
             {{ savingOrder ? 'Placing Order...' : 'Confirm Lab Order' }}
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 3: Report Preview Modal (PDF & Image) -->
+    <div
+      v-if="isReportPreviewOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-4xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+              {{ reportPreview.fileName || 'Lab Report Preview' }}
+            </h3>
+            <p class="text-xs text-slate-500 truncate">{{ reportPreview.testName }}</p>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <a
+              v-if="reportPreview.rawUrl"
+              :href="reportPreview.rawUrl"
+              :download="reportPreview.fileName || 'lab-report'"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 text-xs font-semibold transition-colors"
+            >
+              <UIcon name="i-heroicons-arrow-down-tray" class="w-4 h-4" />
+              <span>Download</span>
+            </a>
+            <button
+              type="button"
+              @click="closeReportPreview"
+              class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 flex items-center justify-center min-h-[320px]">
+          <img
+            v-if="reportPreview.type === 'image'"
+            :src="reportPreview.displayUrl"
+            :alt="reportPreview.fileName || 'Lab report image'"
+            class="max-h-[72vh] w-auto rounded-lg object-contain"
+          />
+          <iframe
+            v-else-if="reportPreview.type === 'pdf'"
+            :src="reportPreview.displayUrl"
+            class="w-full h-[72vh] rounded-lg border border-slate-200 dark:border-slate-700 bg-white"
+          ></iframe>
+          <div v-else class="text-center py-10 space-y-3">
+            <UIcon name="i-heroicons-document-text" class="w-10 h-10 text-slate-400 mx-auto" />
+            <p class="text-xs text-slate-500">Preview not available for this file format.</p>
+            <a
+              v-if="reportPreview.rawUrl"
+              :href="reportPreview.rawUrl"
+              target="_blank"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold"
+            >
+              Open Document
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -878,6 +898,89 @@ const updateForm = ref({
   paymentMethod: 'cash',
 });
 
+const isReportPreviewOpen = ref(false);
+const reportPreview = ref({
+  testName: '',
+  fileName: '',
+  rawUrl: '',
+  displayUrl: '',
+  type: 'other' as 'image' | 'pdf' | 'other',
+  isBlob: false,
+});
+
+function isImageReport(url?: string, fileName?: string): boolean {
+  const u = (url || '').toLowerCase();
+  const f = (fileName || '').toLowerCase();
+  return (
+    u.startsWith('data:image/') ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/.test(u) ||
+    /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(f)
+  );
+}
+
+function isPdfReport(url?: string, fileName?: string): boolean {
+  const u = (url || '').toLowerCase();
+  const f = (fileName || '').toLowerCase();
+  return u.startsWith('data:application/pdf') || /\.pdf(\?|$)/.test(u) || /\.pdf$/.test(f);
+}
+
+async function openReportPreview(lab: any) {
+  if (reportPreview.value.isBlob && reportPreview.value.displayUrl) {
+    URL.revokeObjectURL(reportPreview.value.displayUrl);
+  }
+  const rawUrl = lab.reportUrl || '';
+  const fileName = lab.reportFileName || (rawUrl.startsWith('data:') ? 'Lab_Report' : rawUrl.split('/').pop() || 'Lab_Report');
+
+  if (isImageReport(rawUrl, fileName)) {
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl: rawUrl,
+      type: 'image',
+      isBlob: false,
+    };
+  } else if (isPdfReport(rawUrl, fileName)) {
+    let displayUrl = rawUrl;
+    let isBlob = false;
+    if (rawUrl.startsWith('data:')) {
+      try {
+        const res = await fetch(rawUrl);
+        const blob = await res.blob();
+        displayUrl = URL.createObjectURL(blob);
+        isBlob = true;
+      } catch {
+        displayUrl = rawUrl;
+      }
+    }
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl,
+      type: 'pdf',
+      isBlob,
+    };
+  } else {
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName,
+      rawUrl,
+      displayUrl: rawUrl,
+      type: 'other',
+      isBlob: false,
+    };
+  }
+  isReportPreviewOpen.value = true;
+}
+
+function closeReportPreview() {
+  if (reportPreview.value.isBlob && reportPreview.value.displayUrl) {
+    URL.revokeObjectURL(reportPreview.value.displayUrl);
+  }
+  isReportPreviewOpen.value = false;
+}
+
 // Modal 2: Order Lab State
 const isOrderModalOpen = ref(false);
 const savingOrder = ref(false);
@@ -886,12 +989,16 @@ const caseSearchResults = ref<any[]>([]);
 const selectedCaseInfo = ref<any>(null);
 let caseSearchTimer: any = null;
 
+const labTestsCatalog = ref<any[]>([]);
+
 const orderForm = ref({
   caseId: '',
   testName: '',
   category: 'blood_test',
   provider: 'in_house',
-  billingAmount: 500,
+  billingAmount: 0,
+  sacCode: '999312',
+  gstRate: 0,
   paymentStatus: 'pending',
   clinicalNotes: '',
 });
@@ -1174,7 +1281,30 @@ async function submitLabUpdate() {
   }
 }
 
+async function fetchLabTestsCatalog() {
+  if (labTestsCatalog.value.length > 0) return;
+  try {
+    const res: any = await $fetch(`${apiBase}/lab-tests`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+    });
+    labTestsCatalog.value = res?.data || [];
+  } catch {
+    labTestsCatalog.value = [];
+  }
+}
+
+function onLabTestSelected() {
+  const found = labTestsCatalog.value.find((lt) => lt.name === orderForm.value.testName);
+  if (found) {
+    orderForm.value.category = found.category || 'blood_test';
+    orderForm.value.billingAmount = Number(found.price || 0);
+    orderForm.value.sacCode = found.sacCode || '999312';
+    orderForm.value.gstRate = Number(found.gstRate || 0);
+  }
+}
+
 function openOrderLabModal() {
+  fetchLabTestsCatalog();
   selectedCaseInfo.value = null;
   caseSearchQuery.value = '';
   caseSearchResults.value = [];
@@ -1183,7 +1313,9 @@ function openOrderLabModal() {
     testName: '',
     category: 'blood_test',
     provider: 'in_house',
-    billingAmount: 500,
+    billingAmount: 0,
+    sacCode: '999312',
+    gstRate: 0,
     paymentStatus: 'pending',
     clinicalNotes: '',
   };

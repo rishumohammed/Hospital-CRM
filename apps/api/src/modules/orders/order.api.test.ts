@@ -48,7 +48,6 @@ describe('Product Fulfillment & Customer Orders Acceptance Tests', () => {
           usageDescription: 'Herbal health booster',
           categoryId: category?.id || 1,
           packSize: '500ml',
-          refillDays: 30,
           status: 'active',
           stockStatus: 'in_stock',
           createdById: adminUser.id,
@@ -137,7 +136,6 @@ describe('Product Fulfillment & Customer Orders Acceptance Tests', () => {
           productId: testProductId,
           quantity: 2,
           unitPrice: 499.00,
-          refillDays: 30,
         },
       ],
     };
@@ -165,7 +163,7 @@ describe('Product Fulfillment & Customer Orders Acceptance Tests', () => {
     }
   });
 
-  it('3. Order Fulfillment Lifecycle: Pack -> Dispatch -> Deliver with Refill Scheduling', async () => {
+  it('3. Order Fulfillment Lifecycle: Pack -> Dispatch -> Deliver', async () => {
     const orderId = createdOrderIds[0];
 
     // Step A: Pack Order
@@ -211,20 +209,8 @@ describe('Product Fulfillment & Customer Orders Acceptance Tests', () => {
     const delivered = JSON.parse(deliverRes.payload).order;
     expect(delivered.status).toBe('delivered');
     expect(delivered.deliveredAt).toBeDefined();
-    expect(delivered.nextRefillDate).toBeDefined(); // Calculated 30 days ahead
 
-    // Step D: Verify Refill task was scheduled in Task table
-    const refillTask = await prisma.task.findFirst({
-      where: {
-        type: 'refill_reminder',
-        title: { contains: 'Deepak Varma' },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    expect(refillTask).toBeDefined();
-    expect(refillTask?.title).toContain('Refill Reminder');
-
-    // Step E: Verify ProductCustomer metrics updated
+    // Step D: Verify ProductCustomer metrics updated
     const customer = await prisma.productCustomer.findUnique({
       where: { id: delivered.customerId },
     });

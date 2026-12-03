@@ -158,7 +158,13 @@ export async function logCallInteraction(input: LogCallInput, user: UserContext)
   let isAppointmentConfirmed = false;
   if (input.outcomeId) {
     const outcome = await prisma.callOutcome.findUnique({ where: { id: input.outcomeId } });
-    if (outcome && (outcome.code === 'APPOINTMENT_CONFIRMED' || outcome.labelEn.toLowerCase().includes('confirmed'))) {
+    const labelLower = (outcome?.labelEn || '').toLowerCase();
+    if (
+      outcome &&
+      outcome.code !== 'ORDER_CONFIRMED' &&
+      !labelLower.includes('order') &&
+      (outcome.code === 'APPOINTMENT_CONFIRMED' || (labelLower.includes('appointment') && labelLower.includes('confirmed')))
+    ) {
       isAppointmentConfirmed = true;
     }
   }

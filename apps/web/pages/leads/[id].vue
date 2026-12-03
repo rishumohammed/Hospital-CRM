@@ -160,6 +160,17 @@
               <span>{{ lead.owner ? 'Reassign' : 'Assign Lead' }}</span>
             </button>
 
+            <!-- Confirm Order (Product Leads) -->
+            <button
+              v-if="lead.status !== 'converted' && lead.leadType === 'product'"
+              type="button"
+              @click="productPanelRef?.openConfirmSaleModal()"
+              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-colors cursor-pointer"
+            >
+              <UIcon name="i-heroicons-check-badge" class="w-4 h-4" />
+              <span>Confirm Order</span>
+            </button>
+
             <!-- Convert Lead -->
             <button
               v-if="lead.status !== 'converted' && lead.leadType !== 'product'"
@@ -186,9 +197,9 @@
         </div>
       </div>
 
-      <!-- Converted Notification Banner -->
+      <!-- Converted Notification Banner (Treatment Leads Only) -->
       <div
-        v-if="lead.status === 'converted'"
+        v-if="lead.status === 'converted' && lead.leadType !== 'product'"
         class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
       >
         <div class="flex items-center space-x-3">
@@ -237,6 +248,7 @@
           <!-- Render Product Lead Panel when leadType is product -->
           <ProductLeadPanel
             v-if="lead.leadType === 'product'"
+            ref="productPanelRef"
             :lead="lead"
             @updated="fetchLead"
           />
@@ -924,6 +936,7 @@ const rawApiBase = config.public.apiBase || 'http://localhost:4000/api/v1';
 const apiBase = rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase}/api/v1`;
 
 const lead = ref<any | null>(null);
+const productPanelRef = ref<any | null>(null);
 const isLoading = ref(true);
 const errorMessage = ref('');
 
@@ -1043,6 +1056,9 @@ const openTasks = computed(() => {
 });
 
 const formatStatus = (status: string) => {
+  if (status === 'converted' && lead.value?.leadType === 'product') {
+    return 'Order Confirmed';
+  }
   const map: Record<string, string> = {
     new: 'New Inquiry',
     contacted: 'Contacted',

@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from 'fastify';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { Permissions } from '@hospital-crm/shared';
 import { z } from 'zod';
+import { prisma } from '../../database/client';
 import {
   listCaseLabs,
   listHospitalLabs,
@@ -189,6 +190,106 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           req.headers['user-agent']
         );
         return reply.send(updated);
+      }
+    );
+
+    // ==================== LAB TESTS CATALOG (SETTINGS) ====================
+
+    const upsertLabTestSchema = z.object({
+      name: z.string().trim().min(2, 'Test name is required').max(150),
+      category: z.enum(['blood_test', 'scan', 'x_ray', 'urine', 'other']).optional().default('blood_test'),
+      sacCode: z.string().trim().max(20).optional().default('999312'),
+      gstRate: z.coerce.number().min(0).max(100).optional().default(0),
+      price: z.coerce.number().min(0).optional().default(0),
+      isActive: z.boolean().optional().default(true),
+    });
+
+    authGroup.get('/lab-tests', async (req, reply) => {
+      const query = req.query as { includeInactive?: string };
+      let tests = await prisma.labTest.findMany({
+        where: query.includeInactive === 'true' ? {} : { isActive: true },
+        orderBy: [{ name: 'asc' }],
+      });
+      if (tests.length === 0) {
+        const total = await prisma.labTest.count();
+        if (total === 0) {
+          await prisma.labTest.createMany({
+            data: [
+              { name: 'Complete Blood Count (CBC)', category: 'blood_test', price: 350 },
+              { name: 'Liver Function Test (LFT)', category: 'blood_test', price: 650 },
+              { name: 'Kidney Function Test (KFT)', category: 'blood_test', price: 650 },
+              { name: 'HbA1c & Fasting Glucose', category: 'blood_test', price: 500 },
+              { name: 'Lipid Profile', category: 'blood_test', price: 600 },
+              { name: 'X-Ray Lumbar Spine AP/LAT', category: 'x_ray', price: 800 },
+              { name: 'Ultrasound Whole Abdomen', category: 'scan', price: 1200 },
+              { name: 'MRI Cervical Spine', category: 'scan', price: 4500 },
+            ],
+            skipDuplicates: true,
+          });
+          tests = await prisma.labTest.findMany({
+            where: query.includeInactive === 'true' ? {} : { isActive: true },
+            orderBy: [{ name: 'asc' }],
+          });
+        }
+      }
+      return reply.send({ data: tests });
+    });
+
+    authGroup.post(
+      '/lab-tests',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const parsed = upsertLabTestSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid lab test payload',
+            },
+          });
+        }
+        const created = await prisma.labTest.create({ data: parsed.data });
+        return reply.status(201).send(created);
+      }
+    );
+
+    authGroup.patch(
+      '/lab-tests/:id',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const testId = parseInt(id, 10);
+        if (isNaN(testId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid lab test ID' } });
+        }
+        const parsed = upsertLabTestSchema.partial().safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parsed.error.errors[0]?.message || 'Invalid lab test update payload',
+            },
+          });
+        }
+        const updated = await prisma.labTest.update({
+          where: { id: testId },
+          data: parsed.data,
+        });
+        return reply.send(updated);
+      }
+    );
+
+    authGroup.delete(
+      '/lab-tests/:id',
+      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const testId = parseInt(id, 10);
+        if (isNaN(testId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid lab test ID' } });
+        }
+        await prisma.labTest.delete({ where: { id: testId } });
+        return reply.send({ success: true });
       }
     );
   });

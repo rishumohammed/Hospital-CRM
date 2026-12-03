@@ -121,6 +121,7 @@
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
       <div v-if="isLoading" class="p-10 text-center text-sm text-slate-500">Loading ledger...</div>
       <div v-else-if="ledger.length === 0" class="p-12 text-center space-y-2">
+        <UIcon name="i-heroicons-banknotes" class="w-10 h-10 text-slate-300 mx-auto" />
         <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No ledger transactions found</p>
         <p class="text-xs text-slate-500">Invoice payments and recorded expenses will appear here automatically.</p>
       </div>

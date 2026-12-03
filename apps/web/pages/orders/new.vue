@@ -12,7 +12,8 @@
         </NuxtLink>
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <span>📦 Create Product Order</span>
+            <UIcon name="i-heroicons-shopping-bag" class="w-6 h-6 text-teal-600" />
+            <span>Create Product Order</span>
           </h1>
           <p class="text-xs text-slate-500">Create a courier / online product order with multiple items and shipping details.</p>
         </div>
@@ -30,23 +31,37 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Phone Number <span class="text-rose-500">*</span>
+          </label>
+          <div class="relative">
+            <input
+              v-model="createOrderForm.phoneNumber"
+              type="tel"
+              placeholder="10-digit mobile number"
+              class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+            />
+            <span
+              v-if="customerLookupLoading"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400"
+            >
+              Checking...
+            </span>
+          </div>
+          <p v-if="matchedCustomer" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
+            ✓ Existing customer: {{ matchedCustomer.name }} — details auto-filled
+          </p>
+          <p v-else-if="customerLookupDone" class="text-[11px] text-slate-400 mt-1">
+            New customer — profile will be created automatically when order is confirmed.
+          </p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
             Recipient Name <span class="text-rose-500">*</span>
           </label>
           <input
             v-model="createOrderForm.recipientName"
             type="text"
             placeholder="Full Name"
-            class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
-          />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-            Phone Number <span class="text-rose-500">*</span>
-          </label>
-          <input
-            v-model="createOrderForm.phoneNumber"
-            type="tel"
-            placeholder="10-digit mobile number"
             class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
           />
         </div>
@@ -129,7 +144,8 @@
               <th class="px-5 py-2.5 w-10">#</th>
               <th class="px-3 py-2.5">Product *</th>
               <th class="px-3 py-2.5 w-32 text-right">Unit Price (₹)</th>
-              <th class="px-3 py-2.5 w-28 text-center">Qty</th>
+              <th class="px-3 py-2.5 w-24 text-center">Qty</th>
+              <th class="px-3 py-2.5 w-24 text-center">Unit</th>
               <th class="px-3 py-2.5 w-32 text-right">Line Total (₹)</th>
               <th class="px-3 py-2.5 w-12"></th>
             </tr>
@@ -166,6 +182,23 @@
                   placeholder="Qty"
                   class="w-20 min-h-[38px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-center font-bold"
                 />
+              </td>
+              <td class="px-3 py-2.5 text-center">
+                <select
+                  v-model="row.unit"
+                  class="w-22 min-h-[38px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                >
+                  <option value="pcs">pcs</option>
+                  <option value="ml">ml</option>
+                  <option value="strip">strip</option>
+                  <option value="tab">tab</option>
+                  <option value="bottle">bottle</option>
+                  <option value="pack">pack</option>
+                  <option value="box">box</option>
+                  <option value="g">g</option>
+                  <option value="kg">kg</option>
+                  <option value="sachet">sachet</option>
+                </select>
               </td>
               <td class="px-3 py-2.5 text-right font-mono font-semibold text-slate-800 dark:text-slate-100">
                 ₹{{ ((row.unitPrice || 0) * (row.quantity || 1)).toFixed(2) }}
@@ -250,19 +283,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 
 const authStore = useAuthStore();
 const router = useRouter();
+const route = useRoute();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
 
 const actionLoading = ref(false);
 const catalogProducts = ref<any[]>([]);
 const createOrderError = ref('');
+const customerLookupLoading = ref(false);
+const customerLookupDone = ref(false);
+const matchedCustomer = ref<any>(null);
+let lookupTimer: ReturnType<typeof setTimeout> | null = null;
 
 const createOrderForm = ref({
+  customerId: undefined as number | undefined,
   recipientName: '',
   phoneNumber: '',
   shippingAddress: '',
@@ -273,7 +312,7 @@ const createOrderForm = ref({
   shippingCharge: 0,
   customerNotes: '',
   items: [
-    { productId: null as number | null, quantity: 1, unitPrice: 0, refillDays: 30 },
+    { productId: null as number | null, quantity: 1, unit: 'pcs', unitPrice: 0 },
   ],
 });
 
@@ -291,6 +330,67 @@ const computedOrderTotal = computed(() => {
   return subtotal + (Number(createOrderForm.value.shippingCharge) || 0);
 });
 
+const lookupCustomerByPhone = async (rawPhone: string) => {
+  const digits = rawPhone.replace(/\D/g, '');
+  if (digits.length < 10) {
+    matchedCustomer.value = null;
+    customerLookupDone.value = false;
+    createOrderForm.value.customerId = undefined;
+    return;
+  }
+
+  const last10 = digits.slice(-10);
+  customerLookupLoading.value = true;
+  customerLookupDone.value = false;
+  try {
+    const res = await $fetch<any>(`${apiBase}/product-customers?search=${encodeURIComponent(last10)}&limit=5`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    const list: any[] = res?.customers || [];
+    const found = list.find((c) => {
+      const cDigits = String(c.phoneNorm || c.phone || '').replace(/\D/g, '');
+      const sDigits = String(c.secondaryPhoneNorm || c.secondaryPhone || '').replace(/\D/g, '');
+      return cDigits.endsWith(last10) || sDigits.endsWith(last10);
+    });
+
+    if (found) {
+      matchedCustomer.value = found;
+      createOrderForm.value.customerId = found.id;
+      if (found.name) createOrderForm.value.recipientName = found.name;
+      if (found.address) createOrderForm.value.shippingAddress = found.address;
+      if (found.city) createOrderForm.value.city = found.city;
+      if (found.state) createOrderForm.value.state = found.state;
+      if (found.pincode) createOrderForm.value.pincode = found.pincode;
+    } else {
+      matchedCustomer.value = null;
+      createOrderForm.value.customerId = undefined;
+    }
+    customerLookupDone.value = true;
+  } catch (err) {
+    console.error('Customer lookup failed:', err);
+  } finally {
+    customerLookupLoading.value = false;
+  }
+};
+
+watch(
+  () => createOrderForm.value.phoneNumber,
+  (val) => {
+    if (lookupTimer) clearTimeout(lookupTimer);
+    const digits = String(val || '').replace(/\D/g, '');
+    if (digits.length < 10) {
+      matchedCustomer.value = null;
+      customerLookupDone.value = false;
+      createOrderForm.value.customerId = undefined;
+      return;
+    }
+    lookupTimer = setTimeout(() => {
+      lookupCustomerByPhone(val);
+    }, 300);
+  }
+);
+
 const fetchProducts = async () => {
   try {
     const productRes = await $fetch<any>(`${apiBase}/products?limit=100`, {
@@ -300,8 +400,8 @@ const fetchProducts = async () => {
     catalogProducts.value = productRes.products || [];
     if (catalogProducts.value.length > 0 && createOrderForm.value.items[0]?.productId === null) {
       createOrderForm.value.items[0].productId = catalogProducts.value[0].id;
+      createOrderForm.value.items[0].unit = catalogProducts.value[0].unit || 'pcs';
       createOrderForm.value.items[0].unitPrice = Number(catalogProducts.value[0].price) || 0;
-      createOrderForm.value.items[0].refillDays = catalogProducts.value[0].refillDays || 30;
     }
   } catch (err) {
     console.error('Failed to load products:', err);
@@ -312,8 +412,8 @@ const addOrderItemRow = () => {
   createOrderForm.value.items.push({
     productId: catalogProducts.value[0]?.id || null,
     quantity: 1,
+    unit: catalogProducts.value[0]?.unit || 'pcs',
     unitPrice: Number(catalogProducts.value[0]?.price) || 0,
-    refillDays: catalogProducts.value[0]?.refillDays || 30,
   });
 };
 
@@ -332,8 +432,8 @@ const removeOrderItemRow = (idx: number) => {
 const onProductSelect = (row: any) => {
   const prod = catalogProducts.value.find((p) => p.id === row.productId);
   if (prod) {
+    row.unit = prod.unit || 'pcs';
     row.unitPrice = Number(prod.price) || 0;
-    row.refillDays = prod.refillDays || 30;
   }
 };
 
@@ -365,6 +465,7 @@ const submitCreateOrder = async () => {
       headers: getAuthHeaders(),
       credentials: 'include',
       body: {
+        customerId: createOrderForm.value.customerId,
         recipientName: createOrderForm.value.recipientName.trim(),
         phoneNumber: createOrderForm.value.phoneNumber.trim(),
         shippingAddress: createOrderForm.value.shippingAddress.trim(),
@@ -376,8 +477,8 @@ const submitCreateOrder = async () => {
         items: validItems.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
+          unit: i.unit || 'pcs',
           unitPrice: Number(i.unitPrice),
-          refillDays: i.refillDays,
         })),
       },
     });
@@ -390,6 +491,30 @@ const submitCreateOrder = async () => {
   }
 };
 
-onMounted(fetchProducts);
+onMounted(() => {
+  if (route.query.customerId) {
+    const cid = Number(route.query.customerId);
+    if (!isNaN(cid) && cid > 0) createOrderForm.value.customerId = cid;
+  }
+  if (typeof route.query.name === 'string' && route.query.name) {
+    createOrderForm.value.recipientName = route.query.name;
+  }
+  if (typeof route.query.phone === 'string' && route.query.phone) {
+    createOrderForm.value.phoneNumber = route.query.phone;
+  }
+  if (typeof route.query.address === 'string' && route.query.address) {
+    createOrderForm.value.shippingAddress = route.query.address;
+  }
+  if (typeof route.query.city === 'string' && route.query.city) {
+    createOrderForm.value.city = route.query.city;
+  }
+  if (typeof route.query.state === 'string' && route.query.state) {
+    createOrderForm.value.state = route.query.state;
+  }
+  if (typeof route.query.pincode === 'string' && route.query.pincode) {
+    createOrderForm.value.pincode = route.query.pincode;
+  }
+  fetchProducts();
+});
 </script>
 

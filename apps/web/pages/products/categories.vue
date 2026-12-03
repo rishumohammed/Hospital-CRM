@@ -60,7 +60,7 @@
           <div class="flex items-center justify-between gap-4">
             <div class="flex items-center gap-3">
               <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-base flex items-center justify-center shrink-0">
-                📁
+                <UIcon name="i-heroicons-folder" class="w-5 h-5 text-teal-600" />
               </div>
               <div>
                 <div class="flex items-center gap-2">
