@@ -18,20 +18,72 @@ export interface FinanceUserContext {
 
 async function generateInvoiceNumber(tx: any): Promise<string> {
   const now = new Date();
-  const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const prefix = `INV-${ym}-`;
-  const last = await tx.invoice.findFirst({
-    where: { invoiceNumber: { startsWith: prefix } },
-    orderBy: { id: 'desc' },
-    select: { invoiceNumber: true },
-  });
-  let nextSeq = 1;
-  if (last?.invoiceNumber) {
-    const parts = last.invoiceNumber.split('-');
-    const parsed = parseInt(parts[parts.length - 1] || '0', 10);
-    if (!isNaN(parsed)) nextSeq = parsed + 1;
+  const yyyy = String(now.getFullYear());
+  const yy = yyyy.slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+
+  let formatPattern = 'INV-{YYYY}{MM}-{SEQ}';
+  let configuredNext = 1;
+  let padLength = 4;
+
+  const settingRow = await tx.setting.findUnique({ where: { key: 'invoice_numbering' } });
+  if (settingRow?.valueJson && typeof settingRow.valueJson === 'object') {
+    const cfg = settingRow.valueJson as any;
+    if (typeof cfg.format === 'string' && cfg.format.trim()) formatPattern = cfg.format.trim();
+    if (Number(cfg.nextNumber) >= 1) configuredNext = Math.floor(Number(cfg.nextNumber));
+    if (Number(cfg.padLength) >= 1 && Number(cfg.padLength) <= 10) padLength = Math.floor(Number(cfg.padLength));
   }
-  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
+
+  const withDate = formatPattern
+    .replace(/\{YYYY\}/gi, yyyy)
+    .replace(/\{YY\}/gi, yy)
+    .replace(/\{MM\}/gi, mm)
+    .replace(/\{DD\}/gi, dd);
+
+  const hasSeqToken = /\{SEQ\}/i.test(withDate);
+  const prefixBeforeSeq = hasSeqToken ? withDate.split(/\{SEQ\}/i)[0] : withDate;
+
+  let maxExistingSeq = 0;
+  if (prefixBeforeSeq) {
+    const last = await tx.invoice.findFirst({
+      where: { invoiceNumber: { startsWith: prefixBeforeSeq } },
+      orderBy: { id: 'desc' },
+      select: { invoiceNumber: true },
+    });
+    if (last?.invoiceNumber) {
+      const m = last.invoiceNumber.match(/(\d+)(?!.*\d)/);
+      if (m) {
+        const parsed = parseInt(m[1], 10);
+        if (!isNaN(parsed)) maxExistingSeq = parsed;
+      }
+    }
+  }
+
+  const nextSeq = Math.max(configuredNext, maxExistingSeq + 1);
+  const seqStr = String(nextSeq).padStart(padLength, '0');
+  const generated = hasSeqToken ? withDate.replace(/\{SEQ\}/gi, seqStr) : `${withDate}-${seqStr}`;
+
+  await tx.setting.upsert({
+    where: { key: 'invoice_numbering' },
+    update: {
+      valueJson: {
+        format: formatPattern,
+        nextNumber: nextSeq + 1,
+        padLength,
+      },
+    },
+    create: {
+      key: 'invoice_numbering',
+      valueJson: {
+        format: formatPattern,
+        nextNumber: nextSeq + 1,
+        padLength,
+      },
+    },
+  });
+
+  return generated;
 }
 
 export async function generateReceiptNumber(tx: any): Promise<string> {

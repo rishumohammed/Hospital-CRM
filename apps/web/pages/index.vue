@@ -1493,13 +1493,13 @@
               <tr>
                 <th class="py-3 px-4">Employee</th>
                 <th class="py-3 px-3 text-center text-teal-700 dark:text-teal-300">Patient Leads</th>
+                <th class="py-3 px-3 text-center text-blue-600 dark:text-blue-400">Follow-ups</th>
                 <th class="py-3 px-3 text-center text-teal-700 dark:text-teal-300">Booked</th>
                 <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Visited</th>
-                <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Patient Conv %</th>
                 <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300 border-l border-slate-200 dark:border-slate-700">Product Leads</th>
+                <th class="py-3 px-3 text-center text-blue-600 dark:text-blue-400">Follow-ups</th>
                 <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300">Orders</th>
                 <th class="py-3 px-3 text-center text-emerald-700 dark:text-emerald-300">Dispatched</th>
-                <th class="py-3 px-3 text-center text-violet-700 dark:text-violet-300">Order Conv %</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-slate-700 dark:text-slate-200">
@@ -1514,30 +1514,26 @@
                 <td class="py-3 px-3 text-center font-bold text-teal-700 dark:text-teal-300">
                   {{ tc.daily?.patientLeads ?? 0 }}
                 </td>
+                <td class="py-3 px-3 text-center font-bold text-blue-600 dark:text-blue-400">
+                  {{ tc.daily?.clinicFollowUpLogs ?? 0 }}
+                </td>
                 <td class="py-3 px-3 text-center font-bold text-teal-600 dark:text-teal-400">
                   {{ tc.daily?.clinicalBooked ?? 0 }}
                 </td>
                 <td class="py-3 px-3 text-center font-bold text-emerald-700 dark:text-emerald-300">
                   {{ tc.daily?.clinicalVisited ?? 0 }}
                 </td>
-                <td class="py-3 px-3 text-center">
-                  <span class="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {{ tc.daily?.patientConvRatio ?? 0 }}%
-                  </span>
-                </td>
                 <td class="py-3 px-3 text-center font-bold text-violet-700 dark:text-violet-300 border-l border-slate-100 dark:border-slate-700/60">
                   {{ tc.daily?.productLeads ?? 0 }}
+                </td>
+                <td class="py-3 px-3 text-center font-bold text-blue-600 dark:text-blue-400">
+                  {{ tc.daily?.productFollowUpLogs ?? 0 }}
                 </td>
                 <td class="py-3 px-3 text-center font-bold text-violet-600 dark:text-violet-400">
                   {{ tc.daily?.ordersCreated ?? 0 }}
                 </td>
                 <td class="py-3 px-3 text-center font-bold text-emerald-700 dark:text-emerald-300">
                   {{ tc.daily?.ordersDispatched ?? tc.daily?.ordersDelivered ?? 0 }}
-                </td>
-                <td class="py-3 px-3 text-center">
-                  <span class="font-semibold text-violet-600 dark:text-violet-400">
-                    {{ (tc.daily?.productLeads ?? 0) > 0 ? Math.min(100, Number((((tc.daily?.ordersCreated ?? 0) / tc.daily.productLeads) * 100).toFixed(1))) : 0 }}%
-                  </span>
                 </td>
               </tr>
               <tr v-if="!teamPerformance?.telecallers?.length">
@@ -1558,30 +1554,26 @@
                 <td class="py-3.5 px-3 text-center font-extrabold text-teal-700 dark:text-teal-300 text-sm">
                   {{ leaderboardTotals.patientLeads }}
                 </td>
+                <td class="py-3.5 px-3 text-center font-extrabold text-blue-600 dark:text-blue-400 text-sm">
+                  {{ leaderboardTotals.clinicFollowUpLogs }}
+                </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-teal-600 dark:text-teal-400 text-sm">
                   {{ leaderboardTotals.clinicalBooked }}
                 </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-emerald-700 dark:text-emerald-300 text-sm">
                   {{ leaderboardTotals.clinicalVisited }}
                 </td>
-                <td class="py-3.5 px-3 text-center">
-                  <span class="font-extrabold text-emerald-600 dark:text-emerald-400 text-xs">
-                    {{ leaderboardTotals.patientConvRate }}%
-                  </span>
-                </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-violet-700 dark:text-violet-300 text-sm border-l border-slate-200 dark:border-slate-700">
                   {{ leaderboardTotals.productLeads }}
+                </td>
+                <td class="py-3.5 px-3 text-center font-extrabold text-blue-600 dark:text-blue-400 text-sm">
+                  {{ leaderboardTotals.productFollowUpLogs }}
                 </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-violet-600 dark:text-violet-400 text-sm">
                   {{ leaderboardTotals.ordersCreated }}
                 </td>
                 <td class="py-3.5 px-3 text-center font-extrabold text-emerald-700 dark:text-emerald-300 text-sm">
                   {{ leaderboardTotals.ordersDispatched }}
-                </td>
-                <td class="py-3.5 px-3 text-center">
-                  <span class="font-extrabold text-violet-600 dark:text-violet-400 text-xs">
-                    {{ leaderboardTotals.orderConvRate }}%
-                  </span>
                 </td>
               </tr>
             </tfoot>
@@ -2308,30 +2300,32 @@ const getProductTrendH = (val: number) => {
 const leaderboardTotals = computed(() => {
   const list = teamPerformance.value?.telecallers || [];
   let patientLeads = 0;
+  let clinicFollowUpLogs = 0;
   let clinicalBooked = 0;
   let clinicalVisited = 0;
   let productLeads = 0;
+  let productFollowUpLogs = 0;
   let ordersCreated = 0;
   let ordersDispatched = 0;
   for (const tc of list) {
     patientLeads += tc.daily?.patientLeads ?? 0;
+    clinicFollowUpLogs += tc.daily?.clinicFollowUpLogs ?? 0;
     clinicalBooked += tc.daily?.clinicalBooked ?? 0;
     clinicalVisited += tc.daily?.clinicalVisited ?? 0;
     productLeads += tc.daily?.productLeads ?? 0;
+    productFollowUpLogs += tc.daily?.productFollowUpLogs ?? 0;
     ordersCreated += tc.daily?.ordersCreated ?? 0;
     ordersDispatched += tc.daily?.ordersDispatched ?? tc.daily?.ordersDelivered ?? 0;
   }
-  const patientConvRate = patientLeads > 0 ? Math.min(100, Number(((clinicalVisited / patientLeads) * 100).toFixed(1))) : 0;
-  const orderConvRate = productLeads > 0 ? Math.min(100, Number(((ordersCreated / productLeads) * 100).toFixed(1))) : 0;
   return {
     patientLeads,
+    clinicFollowUpLogs,
     clinicalBooked,
     clinicalVisited,
-    patientConvRate,
     productLeads,
+    productFollowUpLogs,
     ordersCreated,
     ordersDispatched,
-    orderConvRate,
   };
 });
 

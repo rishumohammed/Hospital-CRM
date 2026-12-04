@@ -2,6 +2,7 @@ import { prisma } from '../../database/client';
 import { UserContext, scopeWhere, hasPermission } from '../rbac/scope';
 import { Permissions, Roles, Teams, VisitStatuses, ScheduleStatuses, CareTypes, CaseStages } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
+import { assertNoTimeOverlap } from '../therapy/schedule-conflict.service';
 import { applyCadence } from '../cadences/cadence.service';
 import { assignAftercareRoundRobin } from '../cases/case.service';
 import { addDays, addHours, parseISO } from 'date-fns';
@@ -219,9 +220,23 @@ export async function createCaseSchedule(
   });
 
   const doctorId = input.doctorId || patientCase.treatingDoctorId || null;
+  const therapistId = input.therapistId ? Number(input.therapistId) : null;
+  const roomId = input.roomId ? Number(input.roomId) : null;
   const setting = input.setting || (patientCase.careType === CareTypes.IN_PATIENT ? 'inpatient' : 'opd');
 
   const result = await prisma.$transaction(async (tx: any) => {
+    for (const g of generated) {
+      await assertNoTimeOverlap(tx, {
+        patientId: patientCase.patientId,
+        therapistId,
+        roomId,
+        scheduledDate: parseLocalDate(g.scheduledDate),
+        windowStart: g.windowStart,
+        windowEnd: g.windowEnd,
+        durationMinutes: input.durationMinutes || 60,
+      });
+    }
+
     // 1. Create schedule
     const schedule = await tx.visitSchedule.create({
       data: {
@@ -239,6 +254,8 @@ export async function createCaseSchedule(
         windowEnd: input.windowEnd || '10:00',
         durationMinutes: input.durationMinutes || 60,
         doctorId,
+        therapistId,
+        roomId,
         notes: input.notes || null,
         status: ScheduleStatuses.ACTIVE,
         createdBy: user.id,
@@ -258,6 +275,8 @@ export async function createCaseSchedule(
           scheduledDate: parseLocalDate(g.scheduledDate),
           windowStart: g.windowStart,
           windowEnd: g.windowEnd,
+          therapistId,
+          roomId,
           status: g.status,
           movedFromDate: g.movedFromDate ? parseLocalDate(g.movedFromDate) : null,
           movedReason: g.movedReason || null,
@@ -982,15 +1001,28 @@ export async function rescheduleVisit(
   }
 
   const targetDate = parseLocalDate(input.newDate);
+  const newWindowStart = input.windowStart || visit.windowStart;
+  const newWindowEnd = input.windowEnd || visit.windowEnd;
   const now = new Date();
 
   const updated = await prisma.$transaction(async (tx: any) => {
+    await assertNoTimeOverlap(tx, {
+      patientId: visit.case.patientId,
+      therapistId: visit.therapistId,
+      roomId: visit.roomId,
+      scheduledDate: targetDate,
+      windowStart: newWindowStart,
+      windowEnd: newWindowEnd,
+      durationMinutes: visit.schedule.durationMinutes,
+      excludeVisitId: visitId,
+    });
+
     const res = await tx.scheduledVisit.update({
       where: { id: visitId },
       data: {
         scheduledDate: targetDate,
-        windowStart: input.windowStart || visit.windowStart,
-        windowEnd: input.windowEnd || visit.windowEnd,
+        windowStart: newWindowStart,
+        windowEnd: newWindowEnd,
         movedFromDate: visit.scheduledDate,
         movedReason: input.reason || 'Rescheduled by user',
         rescheduledTo: targetDate,
@@ -1018,6 +1050,149 @@ export async function rescheduleVisit(
   });
 
   return updated;
+}
+
+/**
+ * Switches the therapy/physiotherapy type for a single visit or all remaining future planned visits in the schedule,
+ * preserving past completed sessions.
+ */
+export async function switchVisitTherapy(
+  visitId: number,
+  input: { therapyId: number; applyTo: 'single' | 'future'; reason: string },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const visit = await prisma.scheduledVisit.findUnique({
+    where: { id: visitId },
+    include: { schedule: true },
+  });
+  if (!visit) {
+    const err: any = new Error('Visit not found');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const therapy = await prisma.therapy.findUnique({ where: { id: input.therapyId } });
+  if (!therapy) {
+    const err: any = new Error('Therapy not found');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const now = new Date();
+  const result = await prisma.$transaction(async (tx: any) => {
+    if (input.applyTo === 'future') {
+      const updated = await tx.scheduledVisit.updateMany({
+        where: {
+          scheduleId: visit.scheduleId,
+          sessionNo: { gte: visit.sessionNo },
+          status: { in: [VisitStatuses.PLANNED, VisitStatuses.REMINDED] },
+        },
+        data: {
+          therapyId: input.therapyId,
+          therapyChangedReason: input.reason,
+          updatedAt: now,
+        },
+      });
+      return { updatedCount: updated.count, therapy };
+    }
+
+    await tx.scheduledVisit.update({
+      where: { id: visitId },
+      data: {
+        therapyId: input.therapyId,
+        therapyChangedReason: input.reason,
+        updatedAt: now,
+      },
+    });
+    return { updatedCount: 1, therapy };
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'VISIT_THERAPY_SWITCHED',
+    entity: 'visit',
+    entityId: visitId,
+    after: { therapyId: input.therapyId, applyTo: input.applyTo, reason: input.reason, updatedCount: result.updatedCount },
+    ip,
+    userAgent,
+  });
+
+  return result;
+}
+
+/**
+ * Allocates a therapist (and optional room) to a single visit or all future planned visits in the schedule,
+ * enforcing strict non-overlap checks for each affected date.
+ */
+export async function assignVisitTherapist(
+  visitId: number,
+  input: { therapistId: number | null; roomId?: number | null; applyTo: 'single' | 'future' },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const visit = await prisma.scheduledVisit.findUnique({
+    where: { id: visitId },
+    include: { schedule: true, case: true },
+  });
+  if (!visit) {
+    const err: any = new Error('Visit not found');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const targetVisits =
+    input.applyTo === 'future'
+      ? await prisma.scheduledVisit.findMany({
+          where: {
+            scheduleId: visit.scheduleId,
+            sessionNo: { gte: visit.sessionNo },
+            status: { in: [VisitStatuses.PLANNED, VisitStatuses.REMINDED] },
+          },
+        })
+      : [visit];
+
+  const now = new Date();
+  await prisma.$transaction(async (tx: any) => {
+    for (const tv of targetVisits) {
+      await assertNoTimeOverlap(tx, {
+        patientId: visit.case.patientId,
+        therapistId: input.therapistId,
+        roomId: input.roomId !== undefined ? input.roomId : tv.roomId,
+        scheduledDate: tv.scheduledDate,
+        windowStart: tv.windowStart,
+        windowEnd: tv.windowEnd,
+        durationMinutes: visit.schedule.durationMinutes,
+        excludeVisitId: tv.id,
+      });
+    }
+
+    await tx.scheduledVisit.updateMany({
+      where: { id: { in: targetVisits.map((t) => t.id) } },
+      data: {
+        therapistId: input.therapistId,
+        ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
+        updatedAt: now,
+      },
+    });
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'VISIT_THERAPIST_ASSIGNED',
+    entity: 'visit',
+    entityId: visitId,
+    after: { therapistId: input.therapistId, roomId: input.roomId, applyTo: input.applyTo, updatedCount: targetVisits.length },
+    ip,
+    userAgent,
+  });
+
+  return { updatedCount: targetVisits.length };
 }
 
 /**

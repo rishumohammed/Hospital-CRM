@@ -1456,6 +1456,7 @@ export const recordTherapyPaymentSchema = z.object({
 
 export const upsertTherapyCatalogSchema = z.object({
   code: z.string().trim().min(2).max(50).optional(),
+  category: z.enum(['therapy', 'physiotherapy']).optional().default('therapy'),
   labelEn: z.string().trim().min(2, 'Therapy name is required').max(100),
   labelMl: z.string().trim().max(100).optional(),
   price: z.coerce.number().min(0).default(0),
@@ -1496,6 +1497,21 @@ export const upsertTreatmentPackageSchema = z.object({
 
 export type TreatmentPackageItemInput = z.infer<typeof treatmentPackageItemSchema>;
 export type UpsertTreatmentPackageInput = z.infer<typeof upsertTreatmentPackageSchema>;
+
+export const switchVisitTherapySchema = z.object({
+  therapyId: z.coerce.number().int().positive(),
+  applyTo: z.enum(['single', 'future']).default('future'),
+  reason: z.string().trim().min(2, 'Reason is required').max(255),
+});
+
+export const assignVisitTherapistSchema = z.object({
+  therapistId: z.coerce.number().int().positive().nullable(),
+  roomId: z.coerce.number().int().positive().optional().nullable(),
+  applyTo: z.enum(['single', 'future']).default('single'),
+});
+
+export type SwitchVisitTherapyInput = z.infer<typeof switchVisitTherapySchema>;
+export type AssignVisitTherapistInput = z.infer<typeof assignVisitTherapistSchema>;
 
 
 

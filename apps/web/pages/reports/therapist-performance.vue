@@ -84,6 +84,19 @@
         </div>
 
         <div class="flex items-center space-x-2">
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Department:</label>
+          <select
+            v-model="selectedCategory"
+            @change="loadData"
+            class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 min-h-[36px] cursor-pointer"
+          >
+            <option value="all">All (Therapy &amp; Physio)</option>
+            <option value="therapy">Therapy</option>
+            <option value="physiotherapy">Physiotherapy</option>
+          </select>
+        </div>
+
+        <div class="flex items-center space-x-2">
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Branch:</label>
           <select
             v-model="selectedBranchId"
@@ -260,6 +273,15 @@ const presetButtons = [
   { key: 'custom', label: 'Custom Range' },
 ];
 
+const route = useRoute();
+const selectedCategory = ref<'all' | 'therapy' | 'physiotherapy'>(
+  route.query.category === 'physiotherapy'
+    ? 'physiotherapy'
+    : route.query.category === 'therapy'
+    ? 'therapy'
+    : 'all'
+);
+
 const summary = ref({
   totalTherapists: 0,
   totalSessionsDelivered: 0,
@@ -308,6 +330,9 @@ async function loadData() {
 
     if (selectedBranchId.value) {
       query.branchId = selectedBranchId.value;
+    }
+    if (selectedCategory.value !== 'all') {
+      query.category = selectedCategory.value;
     }
 
     const res: any = await api.get('/reports/business/therapist-performance', query);

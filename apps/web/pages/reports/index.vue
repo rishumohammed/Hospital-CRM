@@ -4,7 +4,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-          Reports &amp; Business Intelligence Hub
+          Reports
         </h1>
       </div>
 
@@ -137,7 +137,10 @@ const stats = ref({
     totalCalls: 0,
     uniqueLeads: 0,
     callbackCompliance: 0,
+    freshLeads: 0,
+    followUpLogs: 0,
     appointmentsBooked: 0,
+    visited: 0,
     leadsToVisitRate: 0,
   },
   therapy: {
@@ -157,6 +160,12 @@ const stats = ref({
     bookingRate: 0,
     visitRate: 0,
     totalRevenue: 0,
+  },
+  gst: {
+    invoiceCount: 0,
+    taxableAmount: 0,
+    totalTax: 0,
+    totalAmount: 0,
   },
 });
 
@@ -220,6 +229,16 @@ const reportsList = [
     route: '/reports/therapist-performance',
   },
   {
+    id: 'physiotherapy-performance',
+    title: 'Physiotherapy Sessions & Productivity',
+    category: 'therapy',
+    categoryLabel: 'Physiotherapy',
+    icon: 'i-heroicons-bolt',
+    iconBg: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600',
+    badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300',
+    route: '/reports/therapist-performance?category=physiotherapy',
+  },
+  {
     id: 'product-sales',
     title: 'Product & Pharmacy Sales Ledger',
     category: 'pharmacy',
@@ -257,7 +276,7 @@ const visibleReports = computed(() => {
   const hasFollowupReport = authStore.hasPermission('followup.report');
 
   return reportsList.filter((r) => {
-    if (isTelecaller.value && !['telecaller', 'clinical'].includes(r.category)) {
+    if (isTelecaller.value && r.category !== 'telecaller') {
       return false;
     }
     if (isProductStaff.value && !['pharmacy', 'telecaller'].includes(r.category)) {
@@ -316,25 +335,25 @@ function getReportCells(id: string) {
 
   if (id === 'telecaller-audit') {
     return [
-      { label: 'Calls Logged', value: stats.value.telecaller.totalCalls, subtext: 'Total dials' },
-      { label: 'Unique Leads', value: stats.value.telecaller.uniqueLeads, subtext: 'Contacted reach' },
-      { label: 'Follow-up Done', value: `${stats.value.telecaller.callbackCompliance}%`, subtext: 'Follow-up rate', colorClass: 'text-teal-600 dark:text-teal-400' },
-      { label: 'Leads to Visited', value: `${stats.value.telecaller.leadsToVisitRate}%`, subtext: 'Walk-in show-up', colorClass: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'Fresh Leads', value: stats.value.telecaller.freshLeads ?? 0, subtext: `New ${p}` },
+      { label: 'Follow-ups', value: stats.value.telecaller.followUpLogs ?? 0, subtext: 'Log entries', colorClass: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'Booked', value: stats.value.telecaller.appointmentsBooked ?? 0, subtext: 'Confirmed', colorClass: 'text-emerald-600 dark:text-emerald-400' },
+      { label: 'Visited', value: stats.value.telecaller.visited ?? 0, subtext: 'Consulted', colorClass: 'text-teal-600 dark:text-teal-400' },
     ];
   }
 
   if (id === 'therapy-adherence') {
     return [
-      { label: 'Active Courses', value: stats.value.therapy.totalCourses, subtext: 'De-addiction/IPD' },
+      { label: 'Active Courses', value: stats.value.therapy.totalCourses, subtext: 'Therapy, Physio & IPD' },
       { label: 'Avg Attendance', value: `${stats.value.therapy.avgAttendanceRate}%`, subtext: 'Course progress', colorClass: 'text-emerald-600 dark:text-emerald-400' },
-      { label: 'Dropout Risk', value: stats.value.therapy.highRiskCount, subtext: '2+ missed visits', colorClass: stats.value.therapy.highRiskCount > 0 ? 'text-rose-600 dark:text-rose-400 font-black' : 'text-slate-500' },
       { label: 'On-Track', value: stats.value.therapy.onTrackCount, subtext: 'Compliant cases' },
     ];
   }
 
-  if (id === 'therapist-performance') {
+  if (id === 'therapist-performance' || id === 'physiotherapy-performance') {
+    const isPhysio = id === 'physiotherapy-performance';
     return [
-      { label: 'Active Staff', value: stats.value.therapy.totalCourses || 'All', subtext: 'Therapists' },
+      { label: isPhysio ? 'Physio Staff' : 'Active Staff', value: stats.value.therapy.totalCourses || 'All', subtext: isPhysio ? 'Physiotherapists' : 'Therapists' },
       { label: 'Attendance', value: `${stats.value.therapy.avgAttendanceRate}%`, subtext: 'Delivered', colorClass: 'text-emerald-600 dark:text-emerald-400' },
       { label: 'Avg Rating', value: '4.8 ★', subtext: 'Patient comfort', colorClass: 'text-amber-500' },
       { label: 'Adherence', value: `${stats.value.therapy.onTrackCount} Compliant`, subtext: 'On-track cases', colorClass: 'text-teal-600 dark:text-teal-400' },
@@ -356,6 +375,16 @@ function getReportCells(id: string) {
       { label: 'Booking Rate', value: `${stats.value.marketing.bookingRate}%`, subtext: 'Scheduled OPD', colorClass: 'text-blue-600 dark:text-blue-400' },
       { label: 'Footfall Rate', value: `${stats.value.marketing.visitRate}%`, subtext: 'Showed up', colorClass: 'text-emerald-600 dark:text-emerald-400' },
       { label: 'Est. Collections', value: '₹' + stats.value.marketing.totalRevenue.toLocaleString('en-IN'), subtext: 'Total revenue', colorClass: 'text-slate-900 dark:text-slate-100' },
+    ];
+  }
+
+  if (id === 'gst-summary') {
+    const g = stats.value.gst || { invoiceCount: 0, taxableAmount: 0, totalTax: 0, totalAmount: 0 };
+    return [
+      { label: 'Taxable Invoices', value: g.invoiceCount, subtext: `Recorded ${p}` },
+      { label: 'Taxable Value', value: '₹' + Number(g.taxableAmount || 0).toLocaleString('en-IN'), subtext: 'Base value' },
+      { label: 'Total GST', value: '₹' + Number(g.totalTax || 0).toLocaleString('en-IN'), subtext: 'CGST + SGST + IGST', colorClass: 'text-teal-600 dark:text-teal-400' },
+      { label: 'Invoice Total', value: '₹' + Number(g.totalAmount || 0).toLocaleString('en-IN'), subtext: 'Gross billed', colorClass: 'text-emerald-600 dark:text-emerald-400' },
     ];
   }
 

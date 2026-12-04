@@ -89,7 +89,7 @@
               <span v-if="c.department">•</span>
               <span v-if="c.department">{{ c.department.labelEn }}</span>
               <span v-if="c.treatingDoctor">•</span>
-              <span v-if="c.treatingDoctor">Dr. {{ c.treatingDoctor.name }}</span>
+              <span v-if="c.treatingDoctor">Dr. {{ c.treatingDoctor.name.replace(/^Dr\.?\s*/i, '') }}</span>
               <span>•</span>
               <span>
                 Checked-in: {{ new Date(c.consultationCompletedAt || c.createdAt).toLocaleString() }}
@@ -155,22 +155,23 @@
 
     <!-- Record Consultation Outcome Modal -->
     <UModal v-model="showOutcomeModal">
-      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
-        <div class="flex items-center justify-between">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-6 pt-5 pb-3 border-b border-slate-100 dark:border-slate-700 shrink-0">
           <div>
-            <h3 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Consultation Outcome: {{ activeCase?.patient?.name }}
             </h3>
             <p class="text-xs text-slate-500 mt-0.5">
               Select next clinical path for this patient.
             </p>
           </div>
-          <button @click="showOutcomeModal = false" class="text-slate-400 hover:text-slate-600">
+          <button type="button" @click="showOutcomeModal = false" class="text-slate-400 hover:text-slate-600">
             <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
           </button>
         </div>
 
-        <form @submit.prevent="submitOutcome" class="space-y-4">
+        <form @submit.prevent="submitOutcome" class="flex flex-col flex-1 min-h-0">
+          <div class="overflow-y-auto px-6 py-4 space-y-4 flex-1">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Outcome Decision *</label>
             <div class="grid grid-cols-1 gap-2">
@@ -241,7 +242,7 @@
                 class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
               >
                 <option :value="null">Unassigned</option>
-                <option v-for="doc in doctors" :key="doc.id" :value="doc.id">Dr. {{ doc.name }}</option>
+                <option v-for="doc in doctors" :key="doc.id" :value="doc.id">Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}</option>
               </select>
             </div>
             <div v-if="outcomeForm.careType !== 'consultation_only'">
@@ -339,9 +340,10 @@
             ></textarea>
           </div>
 
-          <div v-if="outcomeError" class="text-xs text-rose-600 font-medium">{{ outcomeError }}</div>
+            <div v-if="outcomeError" class="text-xs text-rose-600 font-medium">{{ outcomeError }}</div>
+          </div>
 
-          <div class="flex justify-end gap-2 pt-2">
+          <div class="flex justify-end gap-2 px-6 py-3.5 border-t border-slate-100 dark:border-slate-700 shrink-0 bg-slate-50/50 dark:bg-slate-900/30">
             <UButton type="button" @click="showOutcomeModal = false" color="gray" variant="ghost">Cancel</UButton>
             <UButton type="submit" color="primary" :loading="submittingOutcome" class="min-h-[42px]">
               Save Outcome
@@ -462,15 +464,16 @@ async function fetchDoctors() {
 
 function openOutcomeModal(c: any) {
   activeCase.value = c;
+  const latestVital = c.vitals?.[0] || c.latestVital || null;
   outcomeForm.value = {
     careType: 'consultation_only',
     treatingDoctorId: c.treatingDoctorId || null,
     estimatedAmount: c.estimatedAmount ? Number(c.estimatedAmount) : undefined,
     diagnosis: c.diagnosis || '',
     diagnosisType: 'provisional',
-    systolic: undefined,
-    diastolic: undefined,
-    pulse: undefined,
+    systolic: latestVital?.systolic ?? undefined,
+    diastolic: latestVital?.diastolic ?? undefined,
+    pulse: latestVital?.pulse ?? undefined,
     planNote: '',
   };
   outcomeError.value = '';

@@ -83,6 +83,36 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
         { caseId: { not: null } },
       ],
     });
+
+    // Exclude open lead-only follow-up tasks once the lead is checked into consultation / visited / converted / closed
+    // and hide Post-Appointment (+5h) tasks until their dueAt (+5h after appointment) has elapsed
+    if (status === 'open') {
+      where.AND.push({
+        OR: [
+          { leadId: null },
+          { caseId: { not: null } },
+          {
+            lead: {
+              status: { notIn: ['visited', 'converted', 'closed', 'lost'] },
+              appointments: { none: { status: 'visited' } },
+            },
+          },
+        ],
+      });
+      where.AND.push({
+        OR: [
+          {
+            NOT: {
+              OR: [
+                { cadenceKey: { startsWith: 'appointment.post_visit' } },
+                { title: { contains: 'Post-Appointment' } },
+              ],
+            },
+          },
+          { dueAt: { lte: now } },
+        ],
+      });
+    }
   }
 
   // Exclude initial first-touch inquiry call tasks from follow-ups (only actual follow-ups and scheduled callbacks)
@@ -307,6 +337,33 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
       OR: [
         { leadId: { not: null } },
         { caseId: { not: null } },
+      ],
+      AND: [
+        {
+          OR: [
+            { leadId: null },
+            { caseId: { not: null } },
+            {
+              lead: {
+                status: { notIn: ['visited', 'converted', 'closed', 'lost'] },
+                appointments: { none: { status: 'visited' } },
+              },
+            },
+          ],
+        },
+        {
+          OR: [
+            {
+              NOT: {
+                OR: [
+                  { cadenceKey: { startsWith: 'appointment.post_visit' } },
+                  { title: { contains: 'Post-Appointment' } },
+                ],
+              },
+            },
+            { dueAt: { lte: now } },
+          ],
+        },
       ],
     };
     if (filter.priority) {

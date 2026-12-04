@@ -20,11 +20,34 @@ import {
   createTreatmentPackage,
   updateTreatmentPackage,
   deleteTreatmentPackage,
+  getDailyTimetable,
 } from './therapy.service';
 
 export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.register(async (authGroup) => {
     authGroup.addHook('preHandler', authenticate);
+
+    // ==================== DAILY TIMETABLE ====================
+
+    authGroup.get(
+      '/therapy/timetable',
+      { preHandler: [requirePermission([Permissions.THERAPY_VIEW, Permissions.SCHEDULE_VIEW])] },
+      async (req, reply) => {
+        const query = req.query as {
+          date?: string;
+          branchId?: string;
+          category?: 'therapy' | 'physiotherapy';
+          therapistId?: string;
+        };
+        const result = await getDailyTimetable({
+          date: query.date,
+          branchId: query.branchId ? Number(query.branchId) : undefined,
+          category: query.category === 'physiotherapy' || query.category === 'therapy' ? query.category : undefined,
+          therapistId: query.therapistId ? Number(query.therapistId) : undefined,
+        });
+        return reply.send(result);
+      }
+    );
 
     // ==================== THERAPY SESSIONS ====================
 
@@ -40,6 +63,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
           therapyId: query.therapyId ? Number(query.therapyId) : undefined,
           therapistId: query.therapistId ? Number(query.therapistId) : undefined,
           branchId: query.branchId ? Number(query.branchId) : undefined,
+          category: query.category === 'physiotherapy' ? 'physiotherapy' : query.category === 'therapy' ? 'therapy' : undefined,
           search: query.search,
         });
         return reply.send(result);
@@ -113,8 +137,9 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
     // ==================== THERAPY CATALOG (SETTINGS) ====================
 
     authGroup.get('/therapy/catalog', async (req, reply) => {
-      const query = req.query as { includeInactive?: string };
-      const items = await listTherapyCatalog(query.includeInactive === 'true');
+      const query = req.query as { includeInactive?: string; category?: 'therapy' | 'physiotherapy' };
+      const category = query.category === 'physiotherapy' || query.category === 'therapy' ? query.category : undefined;
+      const items = await listTherapyCatalog(query.includeInactive === 'true', category);
       return reply.send({ data: items });
     });
 

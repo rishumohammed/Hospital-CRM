@@ -19,7 +19,7 @@
           <span>IPD &amp; Therapy Course Adherence Report</span>
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Treatment course completion tracking for De-addiction, Reflexology, and Inpatient admissions.
+          Treatment course completion tracking for De-addiction, Reflexology, Physiotherapy, and Inpatient admissions.
         </p>
       </div>
 
@@ -46,24 +46,7 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
-        <button
-          v-for="r in riskFilters"
-          :key="r.key"
-          type="button"
-          @click="selectedRisk = r.key; loadData()"
-          :class="[
-            'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all min-h-[36px] cursor-pointer whitespace-nowrap',
-            selectedRisk === r.key
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
-          ]"
-        >
-          {{ r.label }}
-        </button>
-      </div>
-
+    <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-wrap items-center justify-end gap-4">
       <div class="flex items-center gap-3">
         <div class="flex items-center space-x-2">
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Branch:</label>
@@ -84,25 +67,25 @@
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active Treatment Courses</div>
         <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ totals.totalCourses }}</div>
-        <div class="text-[11px] text-slate-500">De-addiction &amp; Inpatient cases</div>
+        <div class="text-[11px] text-slate-500">Therapy, Physio &amp; Inpatient cases</div>
       </div>
 
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">High Risk of Dropout</div>
-        <div class="text-3xl font-bold text-rose-600 dark:text-rose-400">{{ totals.highRiskCount }}</div>
-        <div class="text-[11px] text-slate-500">2+ consecutive missed visits</div>
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Sessions Attended</div>
+        <div class="text-3xl font-bold text-teal-600 dark:text-teal-400">{{ totals.totalCompletedSessions }}</div>
+        <div class="text-[11px] text-slate-500">Completed therapy &amp; physio sessions</div>
       </div>
 
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Medium Risk Cases</div>
-        <div class="text-3xl font-bold text-amber-600 dark:text-amber-400">{{ totals.mediumRiskCount }}</div>
-        <div class="text-[11px] text-slate-500">Intermittent attendance</div>
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Missed Sessions</div>
+        <div class="text-3xl font-bold text-rose-600 dark:text-rose-400">{{ totals.totalMissedSessions }}</div>
+        <div class="text-[11px] text-slate-500">Unattended scheduled visits</div>
       </div>
 
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs space-y-1">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Average Attendance Rate</div>
         <div class="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{{ totals.avgAttendanceRate }}%</div>
-        <div class="text-[11px] text-slate-500">{{ totals.lowRiskCount }} fully compliant patients</div>
+        <div class="text-[11px] text-slate-500">Across active courses</div>
       </div>
     </div>
 
@@ -122,12 +105,12 @@
               <th class="py-3 px-3.5">Patient Name</th>
               <th class="py-3 px-3.5">Mobile</th>
               <th class="py-3 px-3.5">Branch</th>
+              <th class="py-3 px-3.5">Department</th>
               <th class="py-3 px-3.5">Therapy Course</th>
               <th class="py-3 px-3.5">Doctor</th>
               <th class="py-3 px-3.5 text-center">Sessions Attended</th>
               <th class="py-3 px-3.5 text-center">Missed</th>
               <th class="py-3 px-3.5 text-center">Attendance %</th>
-              <th class="py-3 px-3.5 text-center">Risk Level</th>
               <th class="py-3 px-3.5">Next Visit Due</th>
             </tr>
           </thead>
@@ -154,6 +137,7 @@
               </td>
               <td class="py-3 px-3.5 font-mono text-slate-500 whitespace-nowrap">{{ r.mobile || '-' }}</td>
               <td class="py-3 px-3.5 whitespace-nowrap">{{ r.branchName }}</td>
+              <td class="py-3 px-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">{{ r.departmentName || 'General' }}</td>
               <td class="py-3 px-3.5 font-semibold text-slate-700 dark:text-slate-200">{{ r.therapies }}</td>
               <td class="py-3 px-3.5 text-blue-600 font-medium">{{ r.doctorName }}</td>
               <td class="py-3 px-3.5 text-center font-bold text-emerald-600">
@@ -163,18 +147,6 @@
               <td class="py-3 px-3.5 text-center font-bold">
                 <span :class="r.attendanceRate >= 80 ? 'text-emerald-600' : r.attendanceRate >= 50 ? 'text-amber-600' : 'text-rose-500'">
                   {{ r.attendanceRate }}%
-                </span>
-              </td>
-              <td class="py-3 px-3.5 text-center">
-                <span
-                  :class="[
-                    'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider',
-                    r.adherenceRisk === 'high' ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300' :
-                    r.adherenceRisk === 'medium' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300' :
-                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'
-                  ]"
-                >
-                  {{ r.adherenceRisk }} Risk
                 </span>
               </td>
               <td class="py-3 px-3.5 font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -196,23 +168,14 @@ import { exportToCsv, printCurrentReport } from '~/utils/export-helpers';
 const api = useApi();
 
 const loading = ref(false);
-const selectedRisk = ref('all');
 const selectedBranchId = ref<number | null>(null);
 const branches = ref<any[]>([]);
-
-const riskFilters = [
-  { key: 'all', label: 'All Adherence Levels' },
-  { key: 'high', label: '🚨 High Risk (2+ Missed)' },
-  { key: 'medium', label: '⚠️ Medium Risk' },
-  { key: 'low', label: '✅ Low Risk (On-Track)' },
-];
 
 const rows = ref<any[]>([]);
 const totals = ref({
   totalCourses: 0,
-  highRiskCount: 0,
-  mediumRiskCount: 0,
-  lowRiskCount: 0,
+  totalCompletedSessions: 0,
+  totalMissedSessions: 0,
   avgAttendanceRate: 100,
 });
 
@@ -229,7 +192,6 @@ async function loadData() {
   loading.value = true;
   try {
     const query: any = {};
-    if (selectedRisk.value !== 'all') query.risk = selectedRisk.value;
     if (selectedBranchId.value) query.branchId = selectedBranchId.value;
 
     const res = await api.get('/reports/business/therapy-adherence', { params: query });
@@ -248,13 +210,13 @@ function downloadCsv() {
     'MRN',
     'Mobile',
     'Branch',
+    'Department',
     'Therapy Course',
     'Doctor',
     'Sessions Attended',
     'Total Sessions',
     'Missed Sessions',
     'Attendance %',
-    'Adherence Risk',
     'Next Visit Due',
   ];
 
@@ -263,17 +225,17 @@ function downloadCsv() {
     r.patientCode,
     r.mobile,
     r.branchName,
+    r.departmentName || 'General',
     r.therapies,
     r.doctorName,
     r.completedSessions,
     r.totalSessions,
     r.missedSessions,
     `${r.attendanceRate}%`,
-    r.adherenceRisk,
     r.nextVisitAt || 'Completed',
   ]);
 
-  exportToCsv(`Samads_Elements_Therapy_Adherence_${selectedRisk.value}.csv`, headers, exportRows);
+  exportToCsv('Samads_Elements_Therapy_Adherence.csv', headers, exportRows);
 }
 
 onMounted(() => {

@@ -1941,21 +1941,23 @@ export async function getTeamPerformance(
 
   const telecallerMetrics = await Promise.all(
     telecallers.map(async (tc) => {
-      const callsPeriod = await prisma.interaction.findMany({
+      const logsPeriod = await prisma.interaction.findMany({
         where: {
           userId: tc.id,
-          type: 'call',
           occurredAt: { gte: startOfPeriod, lte: endOfPeriod },
+          archivedAt: null,
         },
         select: {
           id: true,
+          type: true,
           leadId: true,
           occurredAt: true,
-          lead: { select: { id: true, createdAt: true } },
+          lead: { select: { id: true, createdAt: true, leadType: true } },
         },
         orderBy: { occurredAt: 'asc' },
       });
 
+      const callsPeriod = logsPeriod.filter((l) => l.type === 'call');
       const newLeadIds = new Set<number>();
       let followUpCallsCount = 0;
 
@@ -1980,6 +1982,24 @@ export async function getTeamPerformance(
         } else {
           followUpCallsCount++;
         }
+      }
+
+      let clinicFollowUpLogs = 0;
+      let productFollowUpLogs = 0;
+      const seenFreshLogLeadIds = new Set<number>();
+      for (const lg of logsPeriod) {
+        const lId = lg.lead?.id || lg.leadId;
+        const isProd = lg.lead?.leadType === 'product';
+        const isCreatedInPeriod = lg.lead?.createdAt && (() => {
+          const lDate = new Date(lg.lead.createdAt);
+          return lDate >= startOfPeriod && lDate <= endOfPeriod;
+        })();
+        if (isCreatedInPeriod && lId && !seenFreshLogLeadIds.has(lId)) {
+          seenFreshLogLeadIds.add(lId);
+          continue;
+        }
+        if (isProd) productFollowUpLogs++;
+        else clinicFollowUpLogs++;
       }
 
       const newLeadsCalled = newLeadIds.size;
@@ -2068,16 +2088,22 @@ export async function getTeamPerformance(
         }),
         prisma.order.count({
           where: {
-            createdById: tc.id,
             createdAt: { gte: startOfPeriod, lte: endOfPeriod },
             status: { not: 'cancelled' },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdById: tc.id }] },
+            ],
           },
         }),
         prisma.order.count({
           where: {
-            createdById: tc.id,
-            createdAt: { gte: startOfPeriod, lte: endOfPeriod },
+            dispatchedAt: { gte: startOfPeriod, lte: endOfPeriod },
             status: { in: ['dispatched', 'delivered'] },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdById: tc.id }] },
+            ],
           },
         }),
       ]);
@@ -2155,16 +2181,22 @@ export async function getTeamPerformance(
         }),
         prisma.order.count({
           where: {
-            createdById: tc.id,
             createdAt: { gte: startOfMonth, lte: endOfMonth },
             status: { not: 'cancelled' },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdById: tc.id }] },
+            ],
           },
         }),
         prisma.order.count({
           where: {
-            createdById: tc.id,
-            createdAt: { gte: startOfMonth, lte: endOfMonth },
+            dispatchedAt: { gte: startOfMonth, lte: endOfMonth },
             status: { in: ['dispatched', 'delivered'] },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdById: tc.id }] },
+            ],
           },
         }),
       ]);
@@ -2275,10 +2307,12 @@ export async function getTeamPerformance(
           bookingRatio: periodBookingRatio,
           visitRatio: periodVisitRatio,
           patientLeads: patientLeadsPeriod,
+          clinicFollowUpLogs,
           clinicalBooked: clinicalBookedPeriod,
           clinicalVisited: clinicalVisitedPeriod,
           patientConvRatio: patientConvRatioPeriod,
           productLeads: productLeadsPeriod,
+          productFollowUpLogs,
           ordersCreated: ordersCreatedPeriod,
           ordersDispatched: ordersDeliveredPeriod,
           ordersDelivered: ordersDeliveredPeriod,
@@ -2346,10 +2380,12 @@ export async function getTeamPerformance(
         bookingRatio: unassignedLeadsPeriod > 0 ? Number(((unassignedBookingsPeriod / unassignedLeadsPeriod) * 100).toFixed(1)) : 0,
         visitRatio: unassignedLeadsPeriod > 0 ? Number(((unassignedVisitsPeriod / unassignedLeadsPeriod) * 100).toFixed(1)) : 0,
         patientLeads: unassignedPatientLeadsPeriod,
+        clinicFollowUpLogs: 0,
         clinicalBooked: unassignedBookedPeriod + unassignedConvertedPeriod,
         clinicalVisited: unassignedVisitsPeriod,
         patientConvRatio: unassignedPatientLeadsPeriod > 0 ? Math.min(100, Number(((unassignedVisitsPeriod / unassignedPatientLeadsPeriod) * 100).toFixed(1))) : 0,
         productLeads: unassignedProductLeadsPeriod,
+        productFollowUpLogs: 0,
         ordersCreated: 0,
         ordersDispatched: 0,
         ordersDelivered: 0,

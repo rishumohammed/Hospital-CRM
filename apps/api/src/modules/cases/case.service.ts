@@ -119,15 +119,7 @@ export async function listCases(
   if (params.careType) {
     where.careType = params.careType;
   } else if (params.excludeConsultationOnly) {
-    where.AND = [
-      ...(where.AND || []),
-      {
-        OR: [
-          { careType: { not: CareTypes.CONSULTATION_ONLY } },
-          { careType: null },
-        ],
-      },
-    ];
+    where.careType = { not: CareTypes.CONSULTATION_ONLY };
   }
 
   if (params.branchId) {

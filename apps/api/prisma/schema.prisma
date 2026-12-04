@@ -81,6 +81,7 @@ model User {
   testimonialVoids LeadTestimonialSend[] @relation("TestimonialVoider")
   createdSchedules VisitSchedule[] @relation("ScheduleCreator")
   doctorSchedules VisitSchedule[] @relation("ScheduleDoctor")
+  therapistSchedules VisitSchedule[] @relation("ScheduleTherapist")
   requestedExtensions ScheduleExtensionRequest[] @relation("ExtensionRequester")
   decidedExtensions ScheduleExtensionRequest[] @relation("ExtensionDecider")
   markedVisits ScheduledVisit[] @relation("VisitMarker")
@@ -818,6 +819,7 @@ model LeadTestimonialSendItem {
 model Therapy {
   id              Int              @id @default(autoincrement()) @db.UnsignedInt
   code            String           @unique @db.VarChar(50)
+  category        String           @default("therapy") @db.VarChar(30)
   labelEn         String           @map("label_en") @db.VarChar(100)
   labelMl         String           @map("label_ml") @db.VarChar(100)
   price           Decimal          @default(0) @db.Decimal(10, 2)
@@ -831,6 +833,7 @@ model Therapy {
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
   schedules       VisitSchedule[]
+  visitOverrides  ScheduledVisit[] @relation("VisitTherapyOverride")
   sessions        TherapySession[]
 
   @@map("therapies")
@@ -867,6 +870,8 @@ model VisitSchedule {
   windowEnd       String    @default("11:00") @map("window_end") @db.VarChar(10)
   durationMinutes Int       @default(60) @map("duration_minutes")
   doctorId        Int?      @map("doctor_id") @db.UnsignedInt
+  therapistId     Int?      @map("therapist_id") @db.UnsignedInt
+  roomId          Int?      @map("room_id") @db.UnsignedInt
   notes           String?   @db.Text
   status          String    @default("active") @db.VarChar(20) // active | paused | completed | cancelled
   pausedUntil     DateTime? @map("paused_until")
@@ -878,6 +883,8 @@ model VisitSchedule {
   case            Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
   therapy         Therapy   @relation(fields: [therapyId], references: [id])
   doctor          User?     @relation("ScheduleDoctor", fields: [doctorId], references: [id])
+  therapist       User?     @relation("ScheduleTherapist", fields: [therapistId], references: [id])
+  room            Room?     @relation(fields: [roomId], references: [id])
   creator         User      @relation("ScheduleCreator", fields: [createdBy], references: [id])
   visits          ScheduledVisit[]
   extensionRequests ScheduleExtensionRequest[]
@@ -925,8 +932,11 @@ model ScheduledVisit {
   movedReason   String?      @map("moved_reason") @db.VarChar(255)
   markedBy      Int?         @map("marked_by") @db.UnsignedInt
   markedAt      DateTime?    @map("marked_at")
+  therapyId     Int?         @map("therapy_id") @db.UnsignedInt
   therapistId   Int?         @map("therapist_id") @db.UnsignedInt
+  roomId        Int?         @map("room_id") @db.UnsignedInt
   therapistRating Int?       @map("therapist_rating")
+  therapyChangedReason String? @map("therapy_changed_reason") @db.VarChar(255)
   missedReasonId Int?        @map("missed_reason_id") @db.UnsignedInt
   rescheduledTo DateTime?    @map("rescheduled_to")
   note          String?      @db.Text
@@ -935,8 +945,10 @@ model ScheduledVisit {
 
   schedule      VisitSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
   case          Case          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  therapy       Therapy?      @relation("VisitTherapyOverride", fields: [therapyId], references: [id])
   marker        User?         @relation("VisitMarker", fields: [markedBy], references: [id])
   therapist     User?         @relation("VisitTherapist", fields: [therapistId], references: [id])
+  room          Room?         @relation(fields: [roomId], references: [id])
   missedReason  MissedReason? @relation(fields: [missedReasonId], references: [id])
   vitals        PatientVital[]
 
@@ -1481,6 +1493,8 @@ model Room {
   roomType   RoomType @relation(fields: [roomTypeId], references: [id])
   beds       Bed[]
   therapySessions TherapySession[]
+  visitSchedules  VisitSchedule[]
+  scheduledVisits ScheduledVisit[]
 
   @@unique([branchId, roomNumber])
   @@index([branchId])

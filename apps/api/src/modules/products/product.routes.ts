@@ -33,11 +33,19 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.register(async (authGroup) => {
     authGroup.addHook('preHandler', authenticate);
 
-    // 1. Import Preview (must come before /:id)
+    const isManagingDirector = (user: any) =>
+      ['owner', 'admin', 'super_admin', 'managing_director'].includes((user?.roleCode || '').toLowerCase());
+
+    // 1. Import Preview (must come before /:id) — Managing Director only
     authGroup.post(
       '/products/import/preview',
       { preHandler: [requirePermission(Permissions.PRODUCT_IMPORT, 'product')] },
       async (req, reply) => {
+        if (!isManagingDirector(req.user)) {
+          return reply.status(403).send({
+            error: { code: 'FORBIDDEN', message: 'Bulk product import is restricted to Managing Director accounts.' },
+          });
+        }
         const body = req.body as any;
         const csvData = body.csv || body.rows || body;
         const result = await previewProductImport(csvData);
@@ -45,11 +53,16 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
       }
     );
 
-    // 2. Import Commit (must come before /:id)
+    // 2. Import Commit (must come before /:id) — Managing Director only
     authGroup.post(
       '/products/import/commit',
       { preHandler: [requirePermission(Permissions.PRODUCT_IMPORT, 'product')] },
       async (req, reply) => {
+        if (!isManagingDirector(req.user)) {
+          return reply.status(403).send({
+            error: { code: 'FORBIDDEN', message: 'Bulk product import is restricted to Managing Director accounts.' },
+          });
+        }
         const body = req.body as any;
         const rows = body.rows || body.previewRows || body;
         const result = await commitProductImport(

@@ -38,6 +38,17 @@
           <span>Bulk Stock ({{ selectedProductIds.length }})</span>
         </button>
 
+        <!-- Bulk Import Products (MD Only) -->
+        <button
+          v-if="isManagingDirector"
+          type="button"
+          @click="openImportModal"
+          class="min-h-[40px] px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-up-tray" class="w-4 h-4" />
+          <span>Bulk Import CSV</span>
+        </button>
+
         <!-- Add Product Button -->
         <NuxtLink
           v-if="canCreateProduct"
@@ -826,6 +837,111 @@
         </div>
       </div>
     </div>
+
+    <!-- Bulk Import Products Modal (MD Only) -->
+    <div
+      v-if="showImportModal && isManagingDirector"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+    >
+      <div class="w-full max-w-3xl bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Bulk Import Pharmacy Products (CSV)</h3>
+            <p class="text-xs text-slate-500">Upload or paste CSV rows to preview and import products in bulk.</p>
+          </div>
+          <button type="button" @click="showImportModal = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+
+        <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              @change="onImportFileSelected"
+              class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+            />
+            <button
+              type="button"
+              @click="downloadSampleProductCsv"
+              class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+            >
+              Download Sample CSV
+            </button>
+          </div>
+
+          <textarea
+            v-model="importCsvText"
+            rows="6"
+            placeholder="sku,name,price,category_name,pack_size,short_description&#10;ASHW-100,Ashwagandha Choornam,240,Ayurveda,100g,Immunity & stress support"
+            class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs"
+          ></textarea>
+
+          <div v-if="importError" class="p-3 rounded-xl bg-rose-50 text-rose-700 font-semibold">
+            {{ importError }}
+          </div>
+
+          <div v-if="importPreview" class="space-y-2">
+            <div class="flex items-center gap-4 font-semibold">
+              <span class="text-emerald-600">Valid: {{ importPreview.validCount || 0 }}</span>
+              <span class="text-rose-600">Errors: {{ importPreview.errorCount || 0 }}</span>
+              <span class="text-slate-500">Total: {{ importPreview.totalRows || 0 }}</span>
+            </div>
+            <div class="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 dark:bg-slate-900 text-slate-500 uppercase">
+                  <tr>
+                    <th class="px-3 py-2">Row</th>
+                    <th class="px-3 py-2">SKU</th>
+                    <th class="px-3 py-2">Name</th>
+                    <th class="px-3 py-2">Price</th>
+                    <th class="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                  <tr v-for="r in importPreview.rows || []" :key="r.rowNumber">
+                    <td class="px-3 py-1.5">{{ r.rowNumber }}</td>
+                    <td class="px-3 py-1.5 font-mono">{{ r.sku }}</td>
+                    <td class="px-3 py-1.5 font-semibold">{{ r.name }}</td>
+                    <td class="px-3 py-1.5">₹{{ r.price }}</td>
+                    <td class="px-3 py-1.5">
+                      <span v-if="r.isValid" class="text-emerald-600 font-semibold">Ready</span>
+                      <span v-else class="text-rose-600 font-semibold">{{ (r.errors || []).join(', ') }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-2">
+          <button
+            type="button"
+            @click="showImportModal = false"
+            class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="isImporting || !importCsvText.trim()"
+            @click="previewBulkImport"
+            class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            {{ isImporting ? 'Checking...' : 'Preview CSV' }}
+          </button>
+          <button
+            v-if="importPreview && (importPreview.validCount || 0) > 0"
+            type="button"
+            :disabled="isImporting"
+            @click="commitBulkImport"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            {{ isImporting ? 'Importing...' : `Import ${importPreview.validCount} Products` }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -843,6 +959,99 @@ const canCreateProduct = computed(() => authStore.hasPermission('product.create'
 const canEditProduct = computed(() => authStore.hasPermission('product.edit'));
 const canUpdateStock = computed(() => authStore.hasPermission('product.stock_update'));
 const canApprove = computed(() => authStore.hasPermission('product.approve'));
+const isManagingDirector = computed(() => {
+  const u = authStore.user as any;
+  const code = String((typeof u?.role === 'object' && u?.role?.code) ? u.role.code : (u?.roleCode || u?.role || '')).toLowerCase();
+  return ['owner', 'admin', 'super_admin', 'managing_director'].includes(code);
+});
+
+const showImportModal = ref(false);
+const importCsvText = ref('');
+const importPreview = ref<any>(null);
+const importError = ref('');
+const isImporting = ref(false);
+
+function openImportModal() {
+  importCsvText.value = '';
+  importPreview.value = null;
+  importError.value = '';
+  showImportModal.value = true;
+}
+
+function onImportFileSelected(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    importCsvText.value = String(reader.result || '');
+    importPreview.value = null;
+    importError.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function downloadSampleProductCsv() {
+  const sample = [
+    'sku,name,price,category_name,pack_size,short_description,usage_description,how_to_use,ingredients,precautions,prescription_required',
+    'ASHW-100,Ashwagandha Choornam,240,Ayurveda,100g,Immunity and stress support,Supports vitality and sleep,1 tsp twice daily with warm milk,Withania somnifera,Consult doctor in pregnancy,false',
+  ].join('\n');
+  const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pharmacy_products_template.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function previewBulkImport() {
+  importError.value = '';
+  isImporting.value = true;
+  try {
+    const res = await fetch(`${config.public.apiBase}/products/import/preview`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authStore.token}`,
+      },
+      body: JSON.stringify({ csv: importCsvText.value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      importError.value = data?.error?.message || 'Failed to preview CSV';
+      return;
+    }
+    importPreview.value = data;
+  } finally {
+    isImporting.value = false;
+  }
+}
+
+async function commitBulkImport() {
+  if (!importPreview.value?.rows) return;
+  importError.value = '';
+  isImporting.value = true;
+  try {
+    const res = await fetch(`${config.public.apiBase}/products/import/commit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authStore.token}`,
+      },
+      body: JSON.stringify({ rows: importPreview.value.rows }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      importError.value = data?.error?.message || 'Failed to import products';
+      return;
+    }
+    showImportModal.value = false;
+    fetchProducts();
+    alert(`Imported ${data.createdCount || 0} new and updated ${data.updatedCount || 0} products.`);
+  } finally {
+    isImporting.value = false;
+  }
+}
 
 // State
 const products = ref<any[]>([]);

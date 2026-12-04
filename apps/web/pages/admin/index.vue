@@ -1099,10 +1099,17 @@
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingTherapyId ? 'Edit Therapy' : 'New Therapy Service' }}</h3>
           <button @click="showTherapyForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Therapy Name *</label>
-            <input v-model="therapyForm.labelEn" type="text" placeholder="e.g. Abhyanga" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Service Name *</label>
+            <input v-model="therapyForm.labelEn" type="text" placeholder="e.g. Abhyanga / Ultrasound" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Department</label>
+            <select v-model="therapyForm.category" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="therapy">Therapy</option>
+              <option value="physiotherapy">Physiotherapy</option>
+            </select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Duration (mins)</label>
@@ -1138,7 +1145,8 @@
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th class="px-4 py-3">Therapy</th>
+              <th class="px-4 py-3">Service</th>
+              <th class="px-4 py-3">Department</th>
               <th class="px-4 py-3">Duration</th>
               <th class="px-4 py-3 text-right">Fee</th>
               <th class="px-4 py-3 text-right">GST</th>
@@ -1149,6 +1157,11 @@
           <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
             <tr v-for="th in therapyCatalog" :key="th.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
               <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ th.labelEn }}</td>
+              <td class="px-4 py-3">
+                <span :class="th.category === 'physiotherapy' ? 'bg-indigo-100 text-indigo-700' : 'bg-teal-100 text-teal-700'" class="px-2 py-0.5 rounded-full text-[11px] font-semibold">
+                  {{ th.category === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }}
+                </span>
+              </td>
               <td class="px-4 py-3 text-xs text-slate-500">{{ th.durationMinutes || 60 }} mins</td>
               <td class="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">₹{{ Number(th.price || 0).toFixed(2) }}</td>
               <td class="px-4 py-3 text-right text-xs text-slate-500">{{ Number(th.gstRate || 0) }}%</td>
@@ -1505,6 +1518,54 @@
             </div>
           </div>
           <p class="text-xs text-slate-400">Default: 5 years for customer records, 7 years for compliance audit logs</p>
+        </div>
+
+        <!-- Invoice Numbering Card -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+          <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+            <UIcon name="i-heroicons-document-text" class="w-5 h-5 text-slate-500" />
+            <div>
+              <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Invoice Numbering</h2>
+              <p class="text-xs text-slate-500">Configure invoice number format and starting/next sequence number</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-1">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Invoice Number Format</label>
+              <input
+                v-model="settingsForm.invoice_numbering.format"
+                type="text"
+                placeholder="INV-{YYYY}{MM}-{SEQ}"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Next Invoice Number</label>
+              <input
+                v-model.number="settingsForm.invoice_numbering.nextNumber"
+                type="number"
+                min="1"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Number Padding (Digits)</label>
+              <select
+                v-model.number="settingsForm.invoice_numbering.padLength"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              >
+                <option :value="3">3 digits (001)</option>
+                <option :value="4">4 digits (0001)</option>
+                <option :value="5">5 digits (00001)</option>
+                <option :value="6">6 digits (000001)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Tokens: <code>{YYYY}</code>, <code>{YY}</code>, <code>{MM}</code>, <code>{DD}</code>, <code>{SEQ}</code></span>
+            <span class="font-mono font-semibold text-teal-600 dark:text-teal-400">Preview: {{ invoiceNumberPreview }}</span>
+          </div>
         </div>
 
         <!-- Danger Zone: Reset & Clear Test Data -->
@@ -4537,7 +4598,30 @@ const settingsForm = ref({
     leads_days: 1825,
     audit_days: 2555,
   },
+  invoice_numbering: {
+    format: 'INV-{YYYY}{MM}-{SEQ}',
+    nextNumber: 1,
+    padLength: 4,
+  },
   testimonial_followup_hours: 24,
+});
+
+const invoiceNumberPreview = computed(() => {
+  const now = new Date();
+  const yyyy = String(now.getFullYear());
+  const yy = yyyy.slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const fmt = (settingsForm.value.invoice_numbering.format || 'INV-{YYYY}{MM}-{SEQ}')
+    .replace(/\{YYYY\}/gi, yyyy)
+    .replace(/\{YY\}/gi, yy)
+    .replace(/\{MM\}/gi, mm)
+    .replace(/\{DD\}/gi, dd);
+  const seq = String(Math.max(1, Number(settingsForm.value.invoice_numbering.nextNumber) || 1)).padStart(
+    Number(settingsForm.value.invoice_numbering.padLength) || 4,
+    '0'
+  );
+  return /\{SEQ\}/i.test(fmt) ? fmt.replace(/\{SEQ\}/gi, seq) : `${fmt}-${seq}`;
 });
 
 const showUserModal = ref(false);
@@ -5284,6 +5368,7 @@ async function loadData() {
       if (setRes.sla_minutes) settingsForm.value.sla_minutes = { ...settingsForm.value.sla_minutes, ...setRes.sla_minutes };
       if (setRes.contact_rules) settingsForm.value.contact_rules = { ...settingsForm.value.contact_rules, ...setRes.contact_rules };
       if (setRes.retention_policies) settingsForm.value.retention_policies = { ...settingsForm.value.retention_policies, ...setRes.retention_policies };
+      if (setRes.invoice_numbering) settingsForm.value.invoice_numbering = { ...settingsForm.value.invoice_numbering, ...setRes.invoice_numbering };
       if (setRes.testimonial_followup_hours !== undefined) settingsForm.value.testimonial_followup_hours = Number(setRes.testimonial_followup_hours);
       if (Array.isArray(setRes.pipeline_config) && setRes.pipeline_config.length > 0) {
         pipelineConfig.value = JSON.parse(JSON.stringify(setRes.pipeline_config));
@@ -5327,6 +5412,12 @@ async function saveSettings() {
         headers,
         credentials: 'include',
         body: { value: settingsForm.value.retention_policies },
+      }),
+      $fetch(`${apiBase}/settings/invoice_numbering`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: { value: settingsForm.value.invoice_numbering },
       }),
     ]);
 
@@ -6518,6 +6609,7 @@ const therapyCatalog = ref<any[]>([]);
 const showTherapyForm = ref(false);
 const editingTherapyId = ref<number | null>(null);
 const therapyForm = ref({
+  category: 'therapy' as 'therapy' | 'physiotherapy',
   labelEn: '',
   durationMinutes: 60,
   price: 0,
@@ -6542,13 +6634,14 @@ async function fetchTherapyCatalog() {
 
 function openCreateTherapy() {
   editingTherapyId.value = null;
-  therapyForm.value = { labelEn: '', durationMinutes: 60, price: 0, gstRate: 0, active: true };
+  therapyForm.value = { category: 'therapy', labelEn: '', durationMinutes: 60, price: 0, gstRate: 0, active: true };
   showTherapyForm.value = true;
 }
 
 function openEditTherapy(th: any) {
   editingTherapyId.value = th.id;
   therapyForm.value = {
+    category: th.category === 'physiotherapy' ? 'physiotherapy' : 'therapy',
     labelEn: th.labelEn || '',
     durationMinutes: th.durationMinutes ?? 60,
     price: Number(th.price || 0),

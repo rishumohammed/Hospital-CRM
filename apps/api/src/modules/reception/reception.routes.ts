@@ -257,6 +257,20 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             },
           });
 
+          // Close open pre-visit/post-appointment follow-up tasks on the lead once checked into consultation
+          if (appointment.leadId) {
+            await tx.task.updateMany({
+              where: {
+                leadId: appointment.leadId,
+                status: 'open',
+              },
+              data: {
+                status: 'cancelled',
+                updatedAt: now,
+              },
+            });
+          }
+
           return { appointment: updatedAppt, caseId };
         });
 
@@ -297,6 +311,19 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             updatedAt: new Date(),
           },
         });
+
+        if (parsed.data.status === 'visited' && updated.leadId) {
+          await prisma.task.updateMany({
+            where: {
+              leadId: updated.leadId,
+              status: 'open',
+            },
+            data: {
+              status: 'cancelled',
+              updatedAt: new Date(),
+            },
+          });
+        }
 
         return reply.send(updated);
       }

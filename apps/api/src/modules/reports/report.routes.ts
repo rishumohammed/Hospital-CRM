@@ -19,6 +19,7 @@ import {
   getExecutiveDayBookReport,
   getDoctorConsultationsReport,
   getTelecallerAuditReport,
+  getTelecallerAuditDetails,
   getTherapyAdherenceReport,
   getProductSalesLedger,
   getMarketingRoiReport,
@@ -572,6 +573,45 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       }
     );
 
+    // 3b. Telecaller Audit Paginated Details (Clinic Leads / Product Leads / Order Fulfillment)
+    authGroup.get(
+      '/reports/business/telecaller-audit/details',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.INTERACTION_CREATE, Permissions.LEAD_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+          userId?: string;
+          section?: 'clinic' | 'product' | 'fulfillment';
+          logType?: 'all' | 'new_lead' | 'follow_up';
+          page?: string;
+          pageSize?: string;
+        };
+        const result = await getTelecallerAuditDetails(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            userId: query.userId ? parseInt(query.userId, 10) : undefined,
+            section: query.section,
+            logType: query.logType,
+            page: query.page ? parseInt(query.page, 10) : 1,
+            pageSize: query.pageSize ? parseInt(query.pageSize, 10) : 15,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
     // 4. IPD & Therapy Adherence Report
     authGroup.get(
       '/reports/business/therapy-adherence',
@@ -665,12 +705,14 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
           startDate?: string;
           endDate?: string;
           branchId?: string;
+          category?: 'therapy' | 'physiotherapy';
         };
         const result = await getTherapistPerformanceReport(
           {
             startDate: query.startDate,
             endDate: query.endDate,
             branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            category: query.category === 'physiotherapy' || query.category === 'therapy' ? query.category : undefined,
           },
           req.user!
         );

@@ -423,15 +423,81 @@ export async function getTelecallerAuditReport(
 ) {
   const { start, end } = resolveDateBoundaries(params.startDate, params.endDate);
 
+  const isManager = [
+    'owner',
+    'admin',
+    'super_admin',
+    'center_head',
+    'telecaller_manager',
+    'product_manager',
+    'auditor',
+  ].includes((user.roleCode || '').toLowerCase());
+
+  const effectiveUserId = isManager ? params.userId : user.id;
+
+  let activeActivityUserIds: number[] = [];
+  if (!effectiveUserId) {
+    const [callUsers, leadUsers, orderUsers] = await Promise.all([
+      prisma.interaction.findMany({
+        where: {
+          type: { in: ['call', 'aftercare_call'] },
+          occurredAt: { gte: start, lte: end },
+          archivedAt: null,
+        },
+        select: { userId: true },
+        distinct: ['userId'],
+      }),
+      prisma.lead.findMany({
+        where: {
+          ownerId: { not: null },
+          createdAt: { gte: start, lte: end },
+          archivedAt: null,
+        },
+        select: { ownerId: true },
+        distinct: ['ownerId'],
+      }),
+      prisma.order.findMany({
+        where: {
+          OR: [
+            { createdAt: { gte: start, lte: end } },
+            { packedAt: { gte: start, lte: end } },
+            { dispatchedAt: { gte: start, lte: end } },
+            { deliveredAt: { gte: start, lte: end } },
+          ],
+        },
+        select: { createdById: true, packedById: true, dispatchedById: true, deliveredById: true },
+      }),
+    ]);
+
+    const idSet = new Set<number>();
+    callUsers.forEach((c) => idSet.add(c.userId));
+    leadUsers.forEach((l) => {
+      if (l.ownerId) idSet.add(l.ownerId);
+    });
+    orderUsers.forEach((o) => {
+      idSet.add(o.createdById);
+      if (o.packedById) idSet.add(o.packedById);
+      if (o.dispatchedById) idSet.add(o.dispatchedById);
+      if (o.deliveredById) idSet.add(o.deliveredById);
+    });
+    activeActivityUserIds = Array.from(idSet);
+  }
+
   const staff = await prisma.user.findMany({
     where: {
       status: 'active',
-      role: {
-        code: {
-          in: ['support_telecaller', 'caller', 'counselor', 'product_sales_executive', 'receptionist', 'telecaller_manager'],
+      archivedAt: null,
+      OR: [
+        {
+          role: {
+            code: {
+              in: ['support_telecaller', 'caller', 'counselor', 'product_sales_executive', 'product_caller', 'product_manager', 'receptionist', 'telecaller_manager'],
+            },
+          },
         },
-      },
-      ...(params.userId ? { id: params.userId } : {}),
+        ...(activeActivityUserIds.length > 0 ? [{ id: { in: activeActivityUserIds } }] : []),
+      ],
+      ...(effectiveUserId ? { id: effectiveUserId } : {}),
       ...(params.branchId ? { userBranches: { some: { branchId: params.branchId } } } : {}),
     },
     select: { id: true, name: true, email: true, role: { select: { code: true, name: true } } },
@@ -440,26 +506,154 @@ export async function getTelecallerAuditReport(
 
   const staffRows = await Promise.all(
     staff.map(async (tc) => {
-      const calls = await prisma.interaction.findMany({
+      const logs = await prisma.interaction.findMany({
         where: {
           userId: tc.id,
-          type: { in: ['call', 'aftercare_call'] },
-          createdAt: { gte: start, lte: end },
+          occurredAt: { gte: start, lte: end },
           archivedAt: null,
-          ...(params.branchId ? { lead: { branchId: params.branchId } } : {}),
+          leadId: { not: null },
+          lead: {
+            archivedAt: null,
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
         },
-        select: { id: true, leadId: true },
+        select: {
+          id: true,
+          type: true,
+          leadId: true,
+          lead: { select: { id: true, createdAt: true, leadType: true } },
+        },
+        orderBy: { occurredAt: 'asc' },
       });
 
+      const calls = logs.filter((l) => l.type === 'call' || l.type === 'aftercare_call');
       const totalCalls = calls.length;
       const uniqueLeadsContacted = new Set(calls.map((c) => c.leadId).filter(Boolean)).size;
+      const newCallLeadIds = new Set<number>();
 
-      const [callbacksDue, callbacksDone] = await Promise.all([
+      let clinicTotalCalls = 0;
+      let productTotalCalls = 0;
+      const clinicUniqueLeadIds = new Set<number>();
+      const productUniqueLeadIds = new Set<number>();
+      const clinicNewCallLeadIds = new Set<number>();
+      const productNewCallLeadIds = new Set<number>();
+
+      for (const c of calls) {
+        const lId = c.lead?.id || c.leadId;
+        const isProd = c.lead?.leadType === 'product';
+        const isFresh = Boolean(lId && c.lead?.createdAt && c.lead.createdAt >= start && c.lead.createdAt <= end);
+
+        if (isFresh && lId) newCallLeadIds.add(lId);
+
+        if (isProd) {
+          productTotalCalls++;
+          if (lId) productUniqueLeadIds.add(lId);
+          if (isFresh && lId) productNewCallLeadIds.add(lId);
+        } else {
+          clinicTotalCalls++;
+          if (lId) clinicUniqueLeadIds.add(lId);
+          if (isFresh && lId) clinicNewCallLeadIds.add(lId);
+        }
+      }
+
+      let clinicFollowUpLogs = 0;
+      let productFollowUpLogs = 0;
+      const seenFreshLogLeadIds = new Set<number>();
+      for (const lg of logs) {
+        const lId = lg.lead?.id || lg.leadId;
+        const isProd = lg.lead?.leadType === 'product';
+        const isFresh = Boolean(lId && lg.lead?.createdAt && lg.lead.createdAt >= start && lg.lead.createdAt <= end);
+        if (isFresh && lId && !seenFreshLogLeadIds.has(lId)) {
+          seenFreshLogLeadIds.add(lId);
+          continue;
+        }
+        if (isProd) productFollowUpLogs++;
+        else clinicFollowUpLogs++;
+      }
+
+      const newCalls = newCallLeadIds.size;
+      const followUpCalls = Math.max(0, totalCalls - newCalls);
+      const clinicNewCalls = clinicNewCallLeadIds.size;
+      const clinicFollowUpCalls = Math.max(0, clinicTotalCalls - clinicNewCalls);
+      const clinicUniqueLeadsContacted = clinicUniqueLeadIds.size;
+
+      const productNewCalls = productNewCallLeadIds.size;
+      const productFollowUpCalls = Math.max(0, productTotalCalls - productNewCalls);
+      const productUniqueLeadsContacted = productUniqueLeadIds.size;
+
+      const [patientLeads, productLeads] = await Promise.all([
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: start, lte: end },
+            archivedAt: null,
+            leadType: { not: 'product' },
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: start, lte: end },
+            archivedAt: null,
+            leadType: 'product',
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+      ]);
+      const freshLeads = patientLeads + productLeads;
+
+      const [ordersConfirmed, ordersPacked, dispatchedOrdersList, ordersDelivered] = await Promise.all([
+        prisma.order.count({
+          where: {
+            createdAt: { gte: start, lte: end },
+            status: { not: 'cancelled' },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdById: tc.id }] },
+            ],
+          },
+        }),
+        prisma.order.count({
+          where: {
+            packedById: tc.id,
+            packedAt: { gte: start, lte: end },
+            status: { not: 'cancelled' },
+          },
+        }),
+        prisma.order.findMany({
+          where: {
+            dispatchedById: tc.id,
+            dispatchedAt: { gte: start, lte: end },
+            status: { not: 'cancelled' },
+          },
+          select: { createdAt: true, dispatchedAt: true },
+        }),
+        prisma.order.count({
+          where: {
+            deliveredById: tc.id,
+            deliveredAt: { gte: start, lte: end },
+            status: 'delivered',
+          },
+        }),
+      ]);
+
+      const ordersDispatched = dispatchedOrdersList.length;
+      let dispatchHoursSum = 0;
+      for (const dOrd of dispatchedOrdersList) {
+        if (dOrd.dispatchedAt && dOrd.createdAt) {
+          dispatchHoursSum += Math.max(0, (dOrd.dispatchedAt.getTime() - dOrd.createdAt.getTime()) / 3600000);
+        }
+      }
+      const avgDispatchHours = ordersDispatched > 0 ? Number((dispatchHoursSum / ordersDispatched).toFixed(1)) : null;
+
+      const [clinicCallbacksDue, clinicCallbacksDone, productCallbacksDue, productCallbacksDone] = await Promise.all([
         prisma.task.count({
           where: {
             ownerId: tc.id,
             dueAt: { gte: start, lte: end },
             NOT: { title: { startsWith: 'Inquiry Call:' } },
+            OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }],
           },
         }),
         prisma.task.count({
@@ -468,42 +662,162 @@ export async function getTelecallerAuditReport(
             completedAt: { gte: start, lte: end },
             status: 'done',
             NOT: { title: { startsWith: 'Inquiry Call:' } },
+            OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }],
+          },
+        }),
+        prisma.task.count({
+          where: {
+            ownerId: tc.id,
+            dueAt: { gte: start, lte: end },
+            NOT: { title: { startsWith: 'Inquiry Call:' } },
+            lead: { leadType: 'product' },
+          },
+        }),
+        prisma.task.count({
+          where: {
+            ownerId: tc.id,
+            completedAt: { gte: start, lte: end },
+            status: 'done',
+            NOT: { title: { startsWith: 'Inquiry Call:' } },
+            lead: { leadType: 'product' },
+          },
+        }),
+      ]);
+      const callbacksDue = clinicCallbacksDue + productCallbacksDue;
+      const callbacksDone = clinicCallbacksDone + productCallbacksDone;
+
+      const [visitedCasesPeriod, visitedApptsPeriod, pendingAppointmentsPeriod, bookedLeadsPeriod, convertedClinicalLeadsPeriod] = await Promise.all([
+        prisma.case.count({
+          where: {
+            archivedAt: null,
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { ownerId: tc.id }] },
+            ],
+            AND: [
+              {
+                OR: [
+                  { consultationCompletedAt: { gte: start, lte: end } },
+                  {
+                    consultationCompletedAt: null,
+                    createdAt: { gte: start, lte: end },
+                    stage: { in: ['visited', 'plan_given', 'counseling_estimate', 'plan_accepted', 'in_treatment', 'aftercare_follow_up', 'completed'] },
+                  },
+                ],
+              },
+            ],
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+        prisma.appointment.count({
+          where: {
+            status: 'visited',
+            startsAt: { gte: start, lte: end },
+            caseId: null,
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
+            ],
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+        prisma.appointment.count({
+          where: {
+            createdAt: { gte: start, lte: end },
+            status: { in: ['scheduled', 'confirmed', 'booked', 'pending'] },
+            caseId: null,
+            AND: [
+              {
+                OR: [
+                  { leadId: null },
+                  { lead: { status: { notIn: ['visited', 'converted'] } } },
+                ],
+              },
+              {
+                OR: [
+                  { lead: { ownerId: tc.id } },
+                  { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
+                ],
+              },
+            ],
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: start, lte: end },
+            status: 'appointment_booked',
+            archivedAt: null,
+            leadType: { not: 'product' },
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+          },
+        }),
+        prisma.lead.count({
+          where: {
+            ownerId: tc.id,
+            createdAt: { gte: start, lte: end },
+            status: 'converted',
+            archivedAt: null,
+            leadType: { not: 'product' },
+            ...(params.branchId ? { branchId: params.branchId } : {}),
           },
         }),
       ]);
 
-      const appointmentsBooked = await prisma.appointment.count({
-        where: {
-          createdAt: { gte: start, lte: end },
-          OR: [{ createdBy: tc.id }, { lead: { ownerId: tc.id } }],
-          ...(params.branchId ? { branchId: params.branchId } : {}),
-        },
-      });
+      const patientsVisited = Math.max(convertedClinicalLeadsPeriod, visitedCasesPeriod + visitedApptsPeriod);
+      const appointmentsBooked = Math.max(
+        bookedLeadsPeriod + convertedClinicalLeadsPeriod,
+        patientsVisited + pendingAppointmentsPeriod
+      );
 
-      const patientsVisited = await prisma.appointment.count({
-        where: {
-          startsAt: { gte: start, lte: end },
-          status: 'visited',
-          OR: [{ createdBy: tc.id }, { lead: { ownerId: tc.id } }],
-          ...(params.branchId ? { branchId: params.branchId } : {}),
-        },
-      });
-
-      const callbackCompliance = callbacksDue > 0 ? Number(((callbacksDone / callbacksDue) * 100).toFixed(1)) : 100;
-      const bookingRatio = uniqueLeadsContacted > 0
-        ? Number(((appointmentsBooked / Math.max(uniqueLeadsContacted, appointmentsBooked)) * 100).toFixed(1))
-        : 0;
-      const visitRatio = appointmentsBooked > 0
-        ? Number(((patientsVisited / Math.max(appointmentsBooked, patientsVisited)) * 100).toFixed(1))
-        : 0;
-      const leadsToVisitRatio = uniqueLeadsContacted > 0
-        ? Number(((patientsVisited / Math.max(uniqueLeadsContacted, patientsVisited)) * 100).toFixed(1))
-        : 0;
+      const effectivePatientLeads = patientLeads;
+      const effectiveProductLeads = productLeads;
+      const effectiveLeads = freshLeads;
+      const callbackCompliance: number | null = callbacksDue > 0 ? Math.min(100, Number(((callbacksDone / callbacksDue) * 100).toFixed(1))) : null;
+      const clinicCallbackCompliance: number | null = clinicCallbacksDue > 0 ? Math.min(100, Number(((clinicCallbacksDone / clinicCallbacksDue) * 100).toFixed(1))) : null;
+      const productCallbackCompliance: number | null = productCallbacksDue > 0 ? Math.min(100, Number(((productCallbacksDone / productCallbacksDue) * 100).toFixed(1))) : null;
+      const bookingRatio: number | null = effectivePatientLeads > 0
+        ? Math.min(100, Number(((appointmentsBooked / effectivePatientLeads) * 100).toFixed(1)))
+        : null;
+      const visitRatio: number | null = appointmentsBooked > 0
+        ? Math.min(100, Number(((patientsVisited / appointmentsBooked) * 100).toFixed(1)))
+        : null;
+      const leadsToVisitRatio: number | null = effectivePatientLeads > 0
+        ? Math.min(100, Number(((patientsVisited / effectivePatientLeads) * 100).toFixed(1)))
+        : null;
+      const orderConvRatio: number | null = effectiveProductLeads > 0
+        ? Math.min(100, Number(((ordersConfirmed / effectiveProductLeads) * 100).toFixed(1)))
+        : null;
 
       return {
         user: tc,
         totalCalls,
+        newCalls,
+        followUpCalls,
+        freshLeads,
+        patientLeads,
+        productLeads,
         uniqueLeadsContacted,
+        effectiveLeads,
+        effectivePatientLeads,
+        effectiveProductLeads,
+        clinicTotalCalls,
+        clinicNewCalls,
+        clinicFollowUpCalls,
+        clinicFollowUpLogs,
+        clinicUniqueLeadsContacted,
+        clinicCallbacksDue,
+        clinicCallbacksDone,
+        clinicCallbackCompliance,
+        productTotalCalls,
+        productNewCalls,
+        productFollowUpCalls,
+        productFollowUpLogs,
+        productUniqueLeadsContacted,
+        productCallbacksDue,
+        productCallbacksDone,
+        productCallbackCompliance,
         callbacksDue,
         callbacksDone,
         callbackCompliance,
@@ -512,49 +826,210 @@ export async function getTelecallerAuditReport(
         bookingRatio,
         visitRatio,
         leadsToVisitRatio,
+        ordersConfirmed,
+        orderConvRatio,
+        ordersPacked,
+        ordersDispatched,
+        ordersDelivered,
+        avgDispatchHours,
+        _dispatchHoursSum: dispatchHoursSum,
       };
     })
   );
 
-  staffRows.sort((a, b) => b.totalCalls - a.totalCalls);
+  staffRows.sort(
+    (a, b) =>
+      b.totalCalls + b.ordersConfirmed + b.ordersPacked + b.ordersDispatched + b.ordersDelivered -
+      (a.totalCalls + a.ordersConfirmed + a.ordersPacked + a.ordersDispatched + a.ordersDelivered)
+  );
+
+  let totalDispatchHoursSum = 0;
+  let totalPatientEffectiveLeads = 0;
+  for (const r of staffRows) {
+    totalDispatchHoursSum += r._dispatchHoursSum;
+    totalPatientEffectiveLeads += Math.max(r.uniqueLeadsContacted, r.patientLeads);
+  }
 
   const totals = staffRows.reduce(
     (acc, r) => ({
       totalCalls: acc.totalCalls + r.totalCalls,
+      newCalls: acc.newCalls + r.newCalls,
+      followUpCalls: acc.followUpCalls + r.followUpCalls,
+      freshLeads: acc.freshLeads + r.freshLeads,
+      patientLeads: acc.patientLeads + r.patientLeads,
+      productLeads: acc.productLeads + r.productLeads,
       uniqueLeadsContacted: acc.uniqueLeadsContacted + r.uniqueLeadsContacted,
+      effectiveLeads: acc.effectiveLeads + r.effectiveLeads,
       callbacksDue: acc.callbacksDue + r.callbacksDue,
       callbacksDone: acc.callbacksDone + r.callbacksDone,
       appointmentsBooked: acc.appointmentsBooked + r.appointmentsBooked,
       patientsVisited: acc.patientsVisited + r.patientsVisited,
+      ordersConfirmed: acc.ordersConfirmed + r.ordersConfirmed,
+      ordersPacked: acc.ordersPacked + r.ordersPacked,
+      ordersDispatched: acc.ordersDispatched + r.ordersDispatched,
+      ordersDelivered: acc.ordersDelivered + r.ordersDelivered,
       callbackCompliance: 0,
       bookingRatio: 0,
       visitRatio: 0,
       leadsToVisitRatio: 0,
+      orderConvRatio: 0,
+      avgDispatchHours: null as number | null,
     }),
     {
       totalCalls: 0,
+      newCalls: 0,
+      followUpCalls: 0,
+      freshLeads: 0,
+      patientLeads: 0,
+      productLeads: 0,
       uniqueLeadsContacted: 0,
+      effectiveLeads: 0,
       callbacksDue: 0,
       callbacksDone: 0,
       appointmentsBooked: 0,
       patientsVisited: 0,
+      ordersConfirmed: 0,
+      ordersPacked: 0,
+      ordersDispatched: 0,
+      ordersDelivered: 0,
       callbackCompliance: 0,
       bookingRatio: 0,
       visitRatio: 0,
       leadsToVisitRatio: 0,
+      orderConvRatio: 0,
+      avgDispatchHours: null as number | null,
     }
   );
 
   if (totals.callbacksDue > 0) {
-    totals.callbackCompliance = Number(((totals.callbacksDone / totals.callbacksDue) * 100).toFixed(1));
+    totals.callbackCompliance = Math.min(100, Number(((totals.callbacksDone / totals.callbacksDue) * 100).toFixed(1)));
   }
-  if (totals.uniqueLeadsContacted > 0) {
-    totals.bookingRatio = Number(((totals.appointmentsBooked / totals.uniqueLeadsContacted) * 100).toFixed(1));
-    totals.leadsToVisitRatio = Number(((totals.patientsVisited / totals.uniqueLeadsContacted) * 100).toFixed(1));
+  if (totalPatientEffectiveLeads > 0) {
+    totals.bookingRatio = Math.min(100, Number(((totals.appointmentsBooked / totalPatientEffectiveLeads) * 100).toFixed(1)));
+    totals.leadsToVisitRatio = Math.min(100, Number(((totals.patientsVisited / totalPatientEffectiveLeads) * 100).toFixed(1)));
   }
   if (totals.appointmentsBooked > 0) {
-    totals.visitRatio = Number(((totals.patientsVisited / totals.appointmentsBooked) * 100).toFixed(1));
+    totals.visitRatio = Math.min(100, Number(((totals.patientsVisited / totals.appointmentsBooked) * 100).toFixed(1)));
   }
+  if (totals.productLeads > 0) {
+    totals.orderConvRatio = Math.min(100, Number(((totals.ordersConfirmed / totals.productLeads) * 100).toFixed(1)));
+  }
+  if (totals.ordersDispatched > 0) {
+    totals.avgDispatchHours = Number((totalDispatchHoursSum / totals.ordersDispatched).toFixed(1));
+  }
+
+  const sanitizedRows = staffRows.map(({ _dispatchHoursSum, ...rest }) => rest);
+
+  // Split into 3 clean tables: Clinic Telecallers, Product Telecallers, Order Fulfillment Staff
+  const clinicRoles = new Set(['support_telecaller', 'caller', 'counselor', 'receptionist', 'telecaller_manager']);
+  const productRoles = new Set(['product_sales_executive', 'product_caller', 'product_manager']);
+
+  const clinicTelecallers = sanitizedRows.filter(
+    (r) =>
+      clinicRoles.has(r.user.role?.code || '') ||
+      r.clinicTotalCalls > 0 ||
+      r.patientLeads > 0 ||
+      r.appointmentsBooked > 0 ||
+      r.patientsVisited > 0
+  );
+
+  const productTelecallers = sanitizedRows.filter(
+    (r) =>
+      productRoles.has(r.user.role?.code || '') ||
+      r.productTotalCalls > 0 ||
+      r.productLeads > 0 ||
+      r.ordersConfirmed > 0
+  );
+
+  const fulfillmentStaff = sanitizedRows
+    .filter((r) => r.ordersPacked > 0 || r.ordersDispatched > 0 || r.ordersDelivered > 0)
+    .sort((a, b) => b.ordersDispatched + b.ordersPacked + b.ordersDelivered - (a.ordersDispatched + a.ordersPacked + a.ordersDelivered));
+
+  const clinicTotals = clinicTelecallers.reduce(
+    (acc, r) => ({
+      totalCalls: acc.totalCalls + r.clinicTotalCalls,
+      newCalls: acc.newCalls + r.clinicNewCalls,
+      followUpCalls: acc.followUpCalls + r.clinicFollowUpCalls,
+      followUpLogs: acc.followUpLogs + r.clinicFollowUpLogs,
+      freshLeads: acc.freshLeads + r.patientLeads,
+      uniqueLeadsContacted: acc.uniqueLeadsContacted + r.clinicUniqueLeadsContacted,
+      effectiveLeads: acc.effectiveLeads + r.effectivePatientLeads,
+      callbacksDue: acc.callbacksDue + r.clinicCallbacksDue,
+      callbacksDone: acc.callbacksDone + r.clinicCallbacksDone,
+      appointmentsBooked: acc.appointmentsBooked + r.appointmentsBooked,
+      patientsVisited: acc.patientsVisited + r.patientsVisited,
+      callbackCompliance: null as number | null,
+      bookingRatio: null as number | null,
+      leadsToVisitRatio: null as number | null,
+    }),
+    {
+      totalCalls: 0,
+      newCalls: 0,
+      followUpCalls: 0,
+      followUpLogs: 0,
+      freshLeads: 0,
+      uniqueLeadsContacted: 0,
+      effectiveLeads: 0,
+      callbacksDue: 0,
+      callbacksDone: 0,
+      appointmentsBooked: 0,
+      patientsVisited: 0,
+      callbackCompliance: null as number | null,
+      bookingRatio: null as number | null,
+      leadsToVisitRatio: null as number | null,
+    }
+  );
+  if (clinicTotals.callbacksDue > 0) {
+    clinicTotals.callbackCompliance = Math.min(100, Number(((clinicTotals.callbacksDone / clinicTotals.callbacksDue) * 100).toFixed(1)));
+  }
+  if (clinicTotals.effectiveLeads > 0) {
+    clinicTotals.bookingRatio = Math.min(100, Number(((clinicTotals.appointmentsBooked / clinicTotals.effectiveLeads) * 100).toFixed(1)));
+    clinicTotals.leadsToVisitRatio = Math.min(100, Number(((clinicTotals.patientsVisited / clinicTotals.effectiveLeads) * 100).toFixed(1)));
+  }
+
+  const productTotals = productTelecallers.reduce(
+    (acc, r) => ({
+      totalCalls: acc.totalCalls + r.productTotalCalls,
+      newCalls: acc.newCalls + r.productNewCalls,
+      followUpCalls: acc.followUpCalls + r.productFollowUpCalls,
+      followUpLogs: acc.followUpLogs + r.productFollowUpLogs,
+      freshLeads: acc.freshLeads + r.productLeads,
+      uniqueLeadsContacted: acc.uniqueLeadsContacted + r.productUniqueLeadsContacted,
+      effectiveLeads: acc.effectiveLeads + r.effectiveProductLeads,
+      callbacksDue: acc.callbacksDue + r.productCallbacksDue,
+      callbacksDone: acc.callbacksDone + r.productCallbacksDone,
+      ordersConfirmed: acc.ordersConfirmed + r.ordersConfirmed,
+      callbackCompliance: null as number | null,
+      orderConvRatio: null as number | null,
+    }),
+    {
+      totalCalls: 0,
+      newCalls: 0,
+      followUpCalls: 0,
+      followUpLogs: 0,
+      freshLeads: 0,
+      uniqueLeadsContacted: 0,
+      effectiveLeads: 0,
+      callbacksDue: 0,
+      callbacksDone: 0,
+      ordersConfirmed: 0,
+      callbackCompliance: null as number | null,
+      orderConvRatio: null as number | null,
+    }
+  );
+  if (productTotals.callbacksDue > 0) {
+    productTotals.callbackCompliance = Math.min(100, Number(((productTotals.callbacksDone / productTotals.callbacksDue) * 100).toFixed(1)));
+  }
+  if (productTotals.effectiveLeads > 0) {
+    productTotals.orderConvRatio = Math.min(100, Number(((productTotals.ordersConfirmed / productTotals.effectiveLeads) * 100).toFixed(1)));
+  }
+
+  const fulfillmentTotals = {
+    ordersPacked: totals.ordersPacked,
+    ordersDispatched: totals.ordersDispatched,
+    ordersDelivered: totals.ordersDelivered,
+    avgDispatchHours: totals.avgDispatchHours,
+  };
 
   return {
     period: {
@@ -562,7 +1037,248 @@ export async function getTelecallerAuditReport(
       endDate: format(toZonedTime(end, TIMEZONE), 'yyyy-MM-dd'),
     },
     totals,
-    telecallers: staffRows,
+    telecallers: sanitizedRows,
+    clinicTelecallers,
+    clinicTotals,
+    productTelecallers,
+    productTotals,
+    fulfillmentStaff,
+    fulfillmentTotals,
+  };
+}
+
+export async function getTelecallerAuditDetails(
+  params: BusinessReportDateParams & {
+    section?: 'clinic' | 'product' | 'fulfillment';
+    logType?: 'all' | 'new_lead' | 'follow_up';
+  },
+  user: UserContext
+) {
+  const { start, end } = resolveDateBoundaries(params.startDate, params.endDate);
+  const section = params.section || 'clinic';
+  const page = Math.max(1, Number(params.page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(params.pageSize) || 15));
+  const skip = (page - 1) * pageSize;
+
+  const isManager = [
+    'owner',
+    'admin',
+    'super_admin',
+    'center_head',
+    'telecaller_manager',
+    'product_manager',
+    'auditor',
+  ].includes((user.roleCode || '').toLowerCase());
+
+  if (section === 'fulfillment') {
+    const where: any = {
+      OR: [
+        { packedAt: { gte: start, lte: end } },
+        { dispatchedAt: { gte: start, lte: end } },
+        { deliveredAt: { gte: start, lte: end } },
+        { createdAt: { gte: start, lte: end } },
+      ],
+    };
+    if (!isManager) {
+      where.AND = [
+        {
+          OR: [
+            { packedById: user.id },
+            { dispatchedById: user.id },
+            { deliveredById: user.id },
+            { createdById: user.id },
+          ],
+        },
+      ];
+    }
+
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        skip,
+        take: pageSize,
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          customer: { select: { name: true, phone: true } },
+          createdBy: { select: { name: true } },
+          packedBy: { select: { name: true } },
+          dispatchedBy: { select: { name: true } },
+          deliveredBy: { select: { name: true } },
+        },
+      }),
+      prisma.order.count({ where }),
+    ]);
+
+    const items = orders.map((o) => {
+      const employeeName =
+        o.deliveredBy?.name ||
+        o.dispatchedBy?.name ||
+        o.packedBy?.name ||
+        o.createdBy?.name ||
+        '—';
+      const ts = o.deliveredAt || o.dispatchedAt || o.packedAt || o.createdAt;
+      const summaryParts: string[] = [];
+      if (o.trackingNumber) summaryParts.push(`AWB: ${o.trackingNumber}`);
+      if (o.outOfStockNote) summaryParts.push(o.outOfStockNote);
+      else if (o.customerNotes) summaryParts.push(o.customerNotes);
+
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        name: o.recipientName || o.customer?.name || 'Customer',
+        phone: o.phoneNumber || o.customer?.phone || '—',
+        status: o.status,
+        logOutcome: summaryParts.join(' • ') || `Order ${o.status.replace(/_/g, ' ')}`,
+        employeeName,
+        loggedAt: format(toZonedTime(ts, TIMEZONE), 'dd MMM yyyy, hh:mm a'),
+      };
+    });
+
+    return {
+      section,
+      isManager,
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    };
+  }
+
+  const where: any = {
+    archivedAt: null,
+    occurredAt: { gte: start, lte: end },
+    leadId: { not: null },
+    lead: {
+      archivedAt: null,
+      leadType: section === 'product' ? 'product' : { not: 'product' },
+      ...(params.branchId ? { branchId: params.branchId } : {}),
+    },
+  };
+
+  const scopedUserId = !isManager ? user.id : params.userId;
+  if (scopedUserId) {
+    where.OR = [
+      { userId: scopedUserId },
+      { lead: { ownerId: scopedUserId } },
+    ];
+  }
+
+  // Identify the first interaction on each fresh lead (created in [start, end]) to distinguish New Lead vs Follow-up
+  const firstFreshLogs = await prisma.interaction.findMany({
+    where: {
+      ...where,
+      lead: {
+        ...where.lead,
+        createdAt: { gte: start, lte: end },
+      },
+    },
+    distinct: ['leadId'],
+    orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  const firstFreshInteractionIds = new Set(firstFreshLogs.map((l) => l.id));
+
+  if (params.logType === 'new_lead') {
+    where.id = { in: Array.from(firstFreshInteractionIds) };
+  } else if (params.logType === 'follow_up' && firstFreshInteractionIds.size > 0) {
+    where.id = { notIn: Array.from(firstFreshInteractionIds) };
+  }
+
+  const [logs, interactionTotal, freshLeadsWithoutLogs] = await Promise.all([
+    prisma.interaction.findMany({
+      where,
+      skip,
+      take: pageSize,
+      orderBy: { occurredAt: 'desc' },
+      include: {
+        lead: {
+          select: {
+            id: true,
+            name: true,
+            mobile: true,
+            status: true,
+            owner: { select: { name: true } },
+          },
+        },
+        outcome: { select: { labelEn: true } },
+        user: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.interaction.count({ where }),
+    params.logType !== 'follow_up'
+      ? prisma.lead.findMany({
+          where: {
+            archivedAt: null,
+            leadType: section === 'product' ? 'product' : { not: 'product' },
+            createdAt: { gte: start, lte: end },
+            ...(params.branchId ? { branchId: params.branchId } : {}),
+            ...(scopedUserId ? { ownerId: scopedUserId } : {}),
+            interactions: { none: { occurredAt: { gte: start, lte: end }, archivedAt: null } },
+          },
+          select: {
+            id: true,
+            name: true,
+            mobile: true,
+            status: true,
+            createdAt: true,
+            owner: { select: { name: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const items = logs.map((lg) => {
+    const outcomeLabel = lg.outcome?.labelEn;
+    const noteText = lg.note?.trim();
+    const logParts: string[] = [lg.type.replace(/_/g, ' ')];
+    if (outcomeLabel) logParts.push(outcomeLabel);
+    if (noteText) logParts.push(noteText);
+
+    return {
+      id: lg.id,
+      leadId: lg.lead!.id,
+      entryType: firstFreshInteractionIds.has(lg.id) ? ('new_lead' as const) : ('follow_up' as const),
+      name: lg.lead!.name,
+      phone: lg.lead!.mobile,
+      status: lg.lead!.status,
+      logOutcome: logParts.join(' — '),
+      employeeName: lg.user?.name || lg.lead?.owner?.name || 'Unassigned',
+      loggedAt: format(toZonedTime(lg.occurredAt, TIMEZONE), 'dd MMM yyyy, hh:mm a'),
+    };
+  });
+
+  if (page === 1 && freshLeadsWithoutLogs.length > 0) {
+    for (const fl of freshLeadsWithoutLogs) {
+      items.push({
+        id: -fl.id,
+        leadId: fl.id,
+        entryType: 'new_lead' as const,
+        name: fl.name,
+        phone: fl.mobile,
+        status: fl.status,
+        logOutcome: 'Fresh lead (no log yet)',
+        employeeName: fl.owner?.name || 'Unassigned',
+        loggedAt: format(toZonedTime(fl.createdAt, TIMEZONE), 'dd MMM yyyy, hh:mm a'),
+      });
+    }
+  }
+
+  const total = interactionTotal + freshLeadsWithoutLogs.length;
+
+  return {
+    section,
+    isManager,
+    items,
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
   };
 }
 
@@ -575,8 +1291,23 @@ export async function getTherapyAdherenceReport(
 ) {
   const where: any = {
     archivedAt: null,
-    team: 'treatment_followup',
-    ...scopeWhere(user, 'case', Permissions.FOLLOWUP_REPORT),
+    stage: { not: 'visited' },
+    AND: [
+      scopeWhere(user, 'case', Permissions.FOLLOWUP_REPORT),
+      {
+        OR: [
+          { setting: 'ipd' },
+          { careType: { in: ['in_patient', 'opd_course', 'procedure'] } },
+          { schedules: { some: {} } },
+        ],
+      },
+      {
+        OR: [
+          { careType: null },
+          { careType: { not: 'consultation_only' } },
+        ],
+      },
+    ],
   };
 
   if (params.branchId) where.branchId = params.branchId;
@@ -588,6 +1319,7 @@ export async function getTherapyAdherenceReport(
     include: {
       patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
       branch: { select: { id: true, name: true } },
+      department: { select: { id: true, labelEn: true } },
       treatingDoctor: { select: { id: true, name: true } },
       owner: { select: { id: true, name: true } },
       schedules: {
@@ -625,6 +1357,7 @@ export async function getTherapyAdherenceReport(
       patientCode: c.patient?.patientCode || null,
       mobile: c.patient?.mobileNorm || null,
       branchName: c.branch?.name || 'General',
+      departmentName: c.department?.labelEn || 'General',
       doctorName: c.treatingDoctor?.name || 'Unassigned',
       coordinatorName: c.owner?.name || 'Unassigned',
       therapies: therapyNames.join(', ') || 'General Course',
@@ -644,6 +1377,8 @@ export async function getTherapyAdherenceReport(
   const highRiskCount = caseRows.filter((r) => r.adherenceRisk === 'high').length;
   const mediumRiskCount = caseRows.filter((r) => r.adherenceRisk === 'medium').length;
   const lowRiskCount = caseRows.filter((r) => r.adherenceRisk === 'low').length;
+  const totalCompletedSessions = caseRows.reduce((sum, r) => sum + r.completedSessions, 0);
+  const totalMissedSessions = caseRows.reduce((sum, r) => sum + r.missedSessions, 0);
   const avgAttendance = caseRows.length > 0
     ? Math.round(caseRows.reduce((sum, r) => sum + r.attendanceRate, 0) / caseRows.length)
     : 100;
@@ -651,6 +1386,8 @@ export async function getTherapyAdherenceReport(
   return {
     totals: {
       totalCourses: caseRows.length,
+      totalCompletedSessions,
+      totalMissedSessions,
       highRiskCount,
       mediumRiskCount,
       lowRiskCount,
@@ -1016,6 +1753,59 @@ export async function getReportsLandingStats(
     ? Number(((bookedLeadsCount / newLeads) * 100).toFixed(1))
     : 0;
 
+  const isManager = [
+    'owner',
+    'admin',
+    'super_admin',
+    'center_head',
+    'telecaller_manager',
+    'product_manager',
+    'auditor',
+  ].includes((user.roleCode || '').toLowerCase());
+
+  const gstSummary = await getGstSummaryReport(
+    {
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+      branchId: params.branchId,
+    },
+    user
+  );
+
+  const auditSummary = await getTelecallerAuditReport(
+    {
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+      branchId: params.branchId,
+    },
+    user
+  );
+  const isProdUser = ['product_sales_executive', 'product_caller'].includes((user.roleCode || '').toLowerCase());
+  const auditTotals = isProdUser ? auditSummary.productTotals : auditSummary.clinicTotals;
+  const auditBooked = isProdUser
+    ? (auditSummary.productTotals.ordersConfirmed || 0)
+    : (auditSummary.clinicTotals.appointmentsBooked || 0);
+  const auditVisited = isProdUser ? 0 : (auditSummary.clinicTotals.patientsVisited || 0);
+  const auditFresh = isManager
+    ? (auditSummary.clinicTotals.freshLeads || 0) + (auditSummary.productTotals.freshLeads || 0)
+    : (auditTotals.freshLeads || 0);
+  const auditFollowUps = isManager
+    ? (auditSummary.clinicTotals.followUpLogs || 0) + (auditSummary.productTotals.followUpLogs || 0)
+    : (auditTotals.followUpLogs || 0);
+
+  const telecallerCardStats = {
+    totalCalls: auditTotals.totalCalls || 0,
+    uniqueLeads: auditTotals.uniqueLeadsContacted || 0,
+    callbackCompliance: auditTotals.callbackCompliance ?? 100,
+    freshLeads: auditFresh,
+    followUpLogs: auditFollowUps,
+    appointmentsBooked: isManager
+      ? (auditSummary.clinicTotals.appointmentsBooked || 0) + (auditSummary.productTotals.ordersConfirmed || 0)
+      : auditBooked,
+    visited: isManager ? (auditSummary.clinicTotals.patientsVisited || 0) : auditVisited,
+    leadsToVisitRate: auditFresh > 0 ? Number(((auditVisited / auditFresh) * 100).toFixed(1)) : 0,
+  };
+
   return {
     period: params.period || 'this_month',
     executive: {
@@ -1031,13 +1821,7 @@ export async function getReportsLandingStats(
       treatmentsConverted,
       deposits: depositsTotal,
     },
-    telecaller: {
-      totalCalls: callsCount,
-      uniqueLeads: uniqueLeadsCount,
-      callbackCompliance: callbackDoneRate,
-      appointmentsBooked: bookedConsultations,
-      leadsToVisitRate,
-    },
+    telecaller: telecallerCardStats,
     therapy: {
       totalCourses,
       avgAttendanceRate: avgAttendance,
@@ -1056,6 +1840,12 @@ export async function getReportsLandingStats(
       visitRate: leadsToVisitRate,
       totalRevenue: totalCollections,
     },
+    gst: {
+      invoiceCount: gstSummary.summary.invoiceCount,
+      taxableAmount: gstSummary.summary.taxableAmount,
+      totalTax: gstSummary.summary.totalTax,
+      totalAmount: gstSummary.summary.totalAmount,
+    },
   };
 }
 
@@ -1063,17 +1853,19 @@ export async function getReportsLandingStats(
  * 8. THERAPIST PERFORMANCE & PRODUCTIVITY AUDIT REPORT
  */
 export async function getTherapistPerformanceReport(
-  params: BusinessReportDateParams,
+  params: BusinessReportDateParams & { category?: 'therapy' | 'physiotherapy' },
   user: UserContext
 ) {
   const { start, end } = resolveDateBoundaries(params.startDate, params.endDate);
   const branchFilter = params.branchId ? { case: { branchId: params.branchId } } : {};
+  const categoryFilter = params.category ? { schedule: { therapy: { category: params.category } } } : {};
 
   // Fetch all scheduled visits within date boundaries
   const visits = await prisma.scheduledVisit.findMany({
     where: {
       scheduledDate: { gte: start, lte: end },
       ...branchFilter,
+      ...categoryFilter,
     },
     include: {
       therapist: { select: { id: true, name: true, email: true, status: true } },

@@ -12,6 +12,8 @@ import {
   shiftVisitsSchema,
   addExtraVisitSchema,
   createTreatmentCheckinSchema,
+  switchVisitTherapySchema,
+  assignVisitTherapistSchema,
 } from '@hospital-crm/shared';
 import {
   getCaseSchedules,
@@ -30,6 +32,8 @@ import {
   getVisits,
   markVisitAttendance,
   rescheduleVisit,
+  switchVisitTherapy,
+  assignVisitTherapist,
   createTreatmentCheckin,
   getCaseCheckins,
   getTherapies,
@@ -538,6 +542,46 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
           req.ip,
           req.headers['user-agent']
         );
+        return reply.send(result);
+      }
+    );
+
+    // Switch therapy/physiotherapy mid-course (single visit or all remaining future visits)
+    authGroup.patch(
+      '/visits/:id/switch-therapy',
+      { preHandler: [requirePermission(Permissions.VISIT_MARK, 'visit')] },
+      async (req, reply) => {
+        const visitId = parseInt((req.params as any).id, 10);
+        if (isNaN(visitId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Visit ID must be an integer' } });
+        }
+        const parsed = switchVisitTherapySchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: parsed.error.errors[0]?.message || 'Invalid switch therapy payload' },
+          });
+        }
+        const result = await switchVisitTherapy(visitId, parsed.data, req.user!, req.ip, req.headers['user-agent']);
+        return reply.send(result);
+      }
+    );
+
+    // Allocate therapist/room to a visit (single or all remaining future visits)
+    authGroup.patch(
+      '/visits/:id/assign-therapist',
+      { preHandler: [requirePermission(Permissions.VISIT_MARK, 'visit')] },
+      async (req, reply) => {
+        const visitId = parseInt((req.params as any).id, 10);
+        if (isNaN(visitId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Visit ID must be an integer' } });
+        }
+        const parsed = assignVisitTherapistSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: parsed.error.errors[0]?.message || 'Invalid therapist assignment payload' },
+          });
+        }
+        const result = await assignVisitTherapist(visitId, parsed.data, req.user!, req.ip, req.headers['user-agent']);
         return reply.send(result);
       }
     );

@@ -626,6 +626,8 @@ const labPharmacyNavItems = computed(() => {
 
   if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage') || authStore.hasPermission('visit.view')) {
     items.push({ to: '/therapy', label: 'Therapy', icon: 'i-heroicons-sparkles' });
+    items.push({ to: '/physiotherapy', label: 'Physiotherapy', icon: 'i-heroicons-bolt' });
+    items.push({ to: '/timetable', label: 'Daily Timetable', icon: 'i-heroicons-calendar-days' });
   }
 
   return items;

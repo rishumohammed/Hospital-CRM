@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { assertNoTimeOverlap, resolveTimeWindowMinutes } from './schedule-conflict.service';
 import {
   round2,
   CreateTherapySessionInput,
@@ -34,6 +35,7 @@ export async function listTherapySessions(filters: {
   therapyId?: number;
   therapistId?: number;
   branchId?: number;
+  category?: 'therapy' | 'physiotherapy';
   search?: string;
 }) {
   const where: any = {};
@@ -41,6 +43,7 @@ export async function listTherapySessions(filters: {
   if (filters.branchId) where.branchId = Number(filters.branchId);
   if (filters.therapyId) where.therapyId = Number(filters.therapyId);
   if (filters.therapistId) where.therapistId = Number(filters.therapistId);
+  if (filters.category) where.therapy = { category: filters.category };
   if (filters.paymentStatus && filters.paymentStatus !== 'all') {
     where.paymentStatus = filters.paymentStatus;
   }
@@ -128,6 +131,17 @@ export async function createTherapySession(input: CreateTherapySessionInput, use
     }
 
     const branchId = input.branchId || patient.branchId || user.branchId || user.branchIds?.[0];
+    const scheduledDate = input.scheduledDate ? new Date(input.scheduledDate) : new Date();
+    const durationMinutes = therapy.durationMinutes || 60;
+
+    await assertNoTimeOverlap(tx, {
+      patientId: input.patientId,
+      therapistId: input.therapistId || null,
+      roomId: input.roomId || null,
+      scheduledDate,
+      durationMinutes,
+    });
+
     const sessionNumber = await generateSessionNumber(tx);
     const billingAmount = input.billingAmount !== undefined ? round2(input.billingAmount) : round2(Number(therapy.price || 0));
 
@@ -140,8 +154,8 @@ export async function createTherapySession(input: CreateTherapySessionInput, use
         therapyId: input.therapyId,
         therapistId: input.therapistId || null,
         roomId: input.roomId || null,
-        scheduledDate: input.scheduledDate ? new Date(input.scheduledDate) : new Date(),
-        durationMinutes: therapy.durationMinutes || 60,
+        scheduledDate,
+        durationMinutes,
         executionStatus: 'queued',
         billingAmount,
         gstRate: therapy.gstRate || 0,
@@ -171,6 +185,20 @@ export async function updateTherapySessionStatus(id: number, input: UpdateTherap
   if (input.therapistId !== undefined) data.therapistId = input.therapistId;
   if (input.roomId !== undefined) data.roomId = input.roomId;
   if (input.therapistNotes !== undefined) data.therapistNotes = input.therapistNotes;
+
+  if (
+    (input.therapistId !== undefined || input.roomId !== undefined) &&
+    ['queued', 'in_progress'].includes(existing.executionStatus)
+  ) {
+    await assertNoTimeOverlap(prisma, {
+      patientId: existing.patientId,
+      therapistId: input.therapistId !== undefined ? input.therapistId : existing.therapistId,
+      roomId: input.roomId !== undefined ? input.roomId : existing.roomId,
+      scheduledDate: existing.scheduledDate,
+      durationMinutes: existing.durationMinutes,
+      excludeSessionId: id,
+    });
+  }
 
   if (input.executionStatus) {
     data.executionStatus = input.executionStatus;
@@ -258,9 +286,12 @@ export async function recordTherapyPaymentOrInvoice(
   return updated;
 }
 
-export async function listTherapyCatalog(includeInactive = false) {
+export async function listTherapyCatalog(includeInactive = false, category?: 'therapy' | 'physiotherapy') {
   return prisma.therapy.findMany({
-    where: includeInactive ? {} : { active: true },
+    where: {
+      ...(includeInactive ? {} : { active: true }),
+      ...(category ? { category } : {}),
+    },
     orderBy: [{ sort: 'asc' }, { labelEn: 'asc' }],
     include: { _count: { select: { sessions: true } } },
   });
@@ -279,6 +310,7 @@ export async function createTherapyCatalogItem(input: UpsertTherapyCatalogInput)
   return prisma.therapy.create({
     data: {
       code,
+      category: input.category || 'therapy',
       labelEn,
       labelMl: input.labelMl?.trim() || labelEn,
       price: round2(Number(input.price || 0)),
@@ -303,6 +335,7 @@ export async function updateTherapyCatalogItem(id: number, input: Partial<Upsert
   return prisma.therapy.update({
     where: { id },
     data: {
+      ...(input.category !== undefined ? { category: input.category } : {}),
       ...(input.labelEn !== undefined ? { labelEn: input.labelEn.trim() } : {}),
       ...(input.labelMl !== undefined ? { labelMl: input.labelMl.trim() } : {}),
       ...(input.price !== undefined ? { price: round2(Number(input.price)) } : {}),
@@ -427,5 +460,161 @@ export async function deleteTreatmentPackage(id: number) {
   }
   await prisma.treatmentPackage.delete({ where: { id } });
   return { success: true };
+}
+
+// ==================== UNIFIED DAILY TIMETABLE ====================
+
+export async function getDailyTimetable(filters: {
+  date?: string;
+  branchId?: number;
+  category?: 'therapy' | 'physiotherapy';
+  therapistId?: number;
+}) {
+  const targetDate = filters.date ? new Date(filters.date) : new Date();
+  const dayStart = new Date(targetDate);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(targetDate);
+  dayEnd.setHours(23, 59, 59, 999);
+
+  const sessionWhere: any = {
+    scheduledDate: { gte: dayStart, lte: dayEnd },
+    executionStatus: { not: 'cancelled' },
+  };
+  if (filters.branchId) sessionWhere.branchId = filters.branchId;
+  if (filters.therapistId) sessionWhere.therapistId = filters.therapistId;
+  if (filters.category) sessionWhere.therapy = { category: filters.category };
+
+  const visitWhere: any = {
+    scheduledDate: { gte: dayStart, lte: dayEnd },
+    status: { notIn: ['cancelled', 'excused'] },
+    case: {
+      archivedAt: null,
+      ...(filters.branchId ? { branchId: filters.branchId } : {}),
+    },
+  };
+  if (filters.therapistId) visitWhere.therapistId = filters.therapistId;
+
+  const [sessions, visits, staffUsers] = await Promise.all([
+    prisma.therapySession.findMany({
+      where: sessionWhere,
+      include: {
+        patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+        therapy: { select: { id: true, code: true, labelEn: true, category: true, durationMinutes: true } },
+        therapist: { select: { id: true, name: true } },
+        room: { select: { id: true, roomNumber: true, floor: true } },
+      },
+      orderBy: [{ scheduledDate: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.scheduledVisit.findMany({
+      where: visitWhere,
+      include: {
+        case: {
+          select: {
+            id: true,
+            setting: true,
+            branchId: true,
+            patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+          },
+        },
+        therapy: { select: { id: true, code: true, labelEn: true, category: true, durationMinutes: true } },
+        schedule: {
+          select: {
+            id: true,
+            setting: true,
+            durationMinutes: true,
+            therapy: { select: { id: true, code: true, labelEn: true, category: true, durationMinutes: true } },
+          },
+        },
+        therapist: { select: { id: true, name: true } },
+        room: { select: { id: true, roomNumber: true, floor: true } },
+      },
+      orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.user.findMany({
+      where: {
+        status: 'active',
+        archivedAt: null,
+        ...(filters.branchId ? { userBranches: { some: { branchId: filters.branchId } } } : {}),
+      },
+      select: { id: true, name: true, role: { select: { code: true, name: true } } },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+
+  const entries: any[] = [];
+
+  for (const s of sessions) {
+    const win = resolveTimeWindowMinutes(new Date(s.scheduledDate), s.durationMinutes || s.therapy?.durationMinutes || 60);
+    entries.push({
+      uid: `session-${s.id}`,
+      source: 'on_demand' as const,
+      id: s.id,
+      sessionNumber: s.sessionNumber,
+      caseId: s.caseId,
+      setting: 'opd',
+      patientId: s.patientId,
+      patientName: s.patient?.name || 'Patient',
+      patientCode: s.patient?.patientCode || '',
+      therapyId: s.therapyId,
+      therapyName: s.therapy?.labelEn || 'Therapy',
+      category: s.therapy?.category || 'therapy',
+      isSwitched: false,
+      switchReason: null,
+      therapistId: s.therapistId,
+      therapistName: s.therapist?.name || null,
+      roomId: s.roomId,
+      roomLabel: s.room ? `Room ${s.room.roomNumber}` : null,
+      startTime: win.startLabel,
+      endTime: win.endLabel,
+      startMin: win.startMin,
+      status: s.executionStatus,
+    });
+  }
+
+  for (const v of visits) {
+    const effectiveTherapy = v.therapy || v.schedule?.therapy;
+    const category = effectiveTherapy?.category || 'therapy';
+    if (filters.category && category !== filters.category) continue;
+
+    const win = resolveTimeWindowMinutes(
+      new Date(v.scheduledDate),
+      v.schedule?.durationMinutes || effectiveTherapy?.durationMinutes || 60,
+      v.windowStart,
+      v.windowEnd
+    );
+    entries.push({
+      uid: `visit-${v.id}`,
+      source: 'course' as const,
+      id: v.id,
+      scheduleId: v.scheduleId,
+      sessionNo: v.sessionNo,
+      caseId: v.caseId,
+      setting: v.case?.setting || v.schedule?.setting || 'opd',
+      patientId: v.case?.patient?.id,
+      patientName: v.case?.patient?.name || 'Patient',
+      patientCode: v.case?.patient?.patientCode || '',
+      therapyId: effectiveTherapy?.id || null,
+      therapyName: effectiveTherapy?.labelEn || 'Scheduled Therapy',
+      category,
+      isSwitched: Boolean(v.therapyId && v.therapyId !== v.schedule?.therapy?.id),
+      switchReason: v.therapyChangedReason || null,
+      therapistId: v.therapistId,
+      therapistName: v.therapist?.name || null,
+      roomId: v.roomId,
+      roomLabel: v.room ? `Room ${v.room.roomNumber}` : null,
+      startTime: win.startLabel,
+      endTime: win.endLabel,
+      startMin: win.startMin,
+      status: v.status,
+    });
+  }
+
+  entries.sort((a, b) => a.startMin - b.startMin || a.id - b.id);
+
+  return {
+    date: dayStart.toISOString().slice(0, 10),
+    entries,
+    staff: staffUsers,
+  };
 }
 

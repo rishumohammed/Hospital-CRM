@@ -1309,7 +1309,13 @@ export async function bookAppointmentForLead(
   const branchId = input.branchId || lead.branchId;
 
   const result = await prisma.$transaction(async (tx) => {
-    // 1. Create Appointment record
+    // 1. Supersede any previous open 'booked' appointments on this lead so only 1 active booking exists
+    await tx.appointment.updateMany({
+      where: { leadId: lead.id, status: 'booked' },
+      data: { status: 'cancelled' },
+    });
+
+    // 2. Create Appointment record
     const appointment = await tx.appointment.create({
       data: {
         leadId: lead.id,
@@ -1724,17 +1730,27 @@ export async function convertLead(
       },
     });
 
-    // 5. Update booked appointments to visited and link to case
-    await tx.appointment.updateMany({
-      where: {
-        leadId: lead.id,
-        status: 'booked',
-      },
-      data: {
-        status: 'visited',
-        caseId: patientCase.id,
-      },
+    // 5. Update latest booked appointment to visited and link to case; cancel any stale older booked ones
+    const openBooked = await tx.appointment.findMany({
+      where: { leadId: lead.id, status: 'booked' },
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
     });
+    if (openBooked.length > 0) {
+      await tx.appointment.update({
+        where: { id: openBooked[0].id },
+        data: {
+          status: 'visited',
+          caseId: patientCase.id,
+        },
+      });
+      if (openBooked.length > 1) {
+        await tx.appointment.updateMany({
+          where: { id: { in: openBooked.slice(1).map((a: any) => a.id) } },
+          data: { status: 'cancelled' },
+        });
+      }
+    }
 
     // 6. Record interaction
     const decisionLabels: Record<string, string> = {
