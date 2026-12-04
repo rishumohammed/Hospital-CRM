@@ -32,6 +32,7 @@ ENV NODE_ENV=production
 
 # Build standalone Nuxt output (.output/server and .output/public)
 WORKDIR /app/apps/web
+ENV NODE_OPTIONS=--max-old-space-size=2048
 RUN node scripts/patch-unhead.cjs && npx nuxt build
 
 # Stage 2: Minimal Production Runtime
