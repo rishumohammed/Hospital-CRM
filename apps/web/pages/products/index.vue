@@ -872,7 +872,7 @@
           <textarea
             v-model="importCsvText"
             rows="6"
-            placeholder="sku,name,price,category_name,pack_size,short_description&#10;ASHW-100,Ashwagandha Choornam,240,Ayurveda,100g,Immunity & stress support"
+            placeholder="sku,name,price,category_name,pack_size,unit,stock_quantity,low_stock_threshold,hsn_code,gst_rate,tax_inclusive,short_description,usage_description"
             class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs"
           ></textarea>
 
@@ -886,6 +886,11 @@
               <span class="text-rose-600">Errors: {{ importPreview.errorCount || 0 }}</span>
               <span class="text-slate-500">Total: {{ importPreview.totalRows || 0 }}</span>
             </div>
+            <div v-if="(importPreview.errors || []).length > 0" class="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-[11px] space-y-1 max-h-28 overflow-y-auto">
+              <div v-for="(err, idx) in importPreview.errors" :key="idx">
+                Row {{ err.row }} ({{ err.sku || err.field }}): {{ err.message }}
+              </div>
+            </div>
             <div class="max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-xl">
               <table class="w-full text-left text-[11px]">
                 <thead class="bg-slate-50 dark:bg-slate-900 text-slate-500 uppercase">
@@ -894,18 +899,21 @@
                     <th class="px-3 py-2">SKU</th>
                     <th class="px-3 py-2">Name</th>
                     <th class="px-3 py-2">Price</th>
-                    <th class="px-3 py-2">Status</th>
+                    <th class="px-3 py-2">Stock / Alert</th>
+                    <th class="px-3 py-2">HSN / GST</th>
+                    <th class="px-3 py-2">Action</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-                  <tr v-for="r in importPreview.rows || []" :key="r.rowNumber">
-                    <td class="px-3 py-1.5">{{ r.rowNumber }}</td>
+                  <tr v-for="r in importPreview.previewRows || []" :key="r.row">
+                    <td class="px-3 py-1.5">{{ r.row }}</td>
                     <td class="px-3 py-1.5 font-mono">{{ r.sku }}</td>
                     <td class="px-3 py-1.5 font-semibold">{{ r.name }}</td>
                     <td class="px-3 py-1.5">₹{{ r.price }}</td>
+                    <td class="px-3 py-1.5 font-mono">{{ r.stockQuantity ?? 0 }} {{ r.unit || 'pcs' }} (Alert ≤ {{ r.lowStockThreshold ?? 10 }})</td>
+                    <td class="px-3 py-1.5 font-mono">{{ r.hsnCode || '—' }} ({{ r.gstRate ?? 0 }}%)</td>
                     <td class="px-3 py-1.5">
-                      <span v-if="r.isValid" class="text-emerald-600 font-semibold">Ready</span>
-                      <span v-else class="text-rose-600 font-semibold">{{ (r.errors || []).join(', ') }}</span>
+                      <span class="text-emerald-600 font-semibold uppercase">{{ r.action }}</span>
                     </td>
                   </tr>
                 </tbody>
@@ -992,8 +1000,8 @@ function onImportFileSelected(e: Event) {
 
 function downloadSampleProductCsv() {
   const sample = [
-    'sku,name,price,category_name,pack_size,short_description,usage_description,how_to_use,ingredients,precautions,prescription_required',
-    'ASHW-100,Ashwagandha Choornam,240,Ayurveda,100g,Immunity and stress support,Supports vitality and sleep,1 tsp twice daily with warm milk,Withania somnifera,Consult doctor in pregnancy,false',
+    'sku,name,price,category_name,pack_size,unit,stock_quantity,low_stock_threshold,hsn_code,gst_rate,tax_inclusive,short_description,usage_description,how_to_use,ingredients,precautions,prescription_required',
+    'ASHW-100,Ashwagandha Choornam,240,Ayurveda,100g,pcs,50,10,30049011,12,true,Immunity and stress support,Supports vitality and restful sleep daily,1 tsp twice daily with warm milk,Withania somnifera,Consult doctor in pregnancy,false',
   ].join('\n');
   const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -1028,7 +1036,7 @@ async function previewBulkImport() {
 }
 
 async function commitBulkImport() {
-  if (!importPreview.value?.rows) return;
+  if (!importPreview.value?.previewRows?.length) return;
   importError.value = '';
   isImporting.value = true;
   try {
@@ -1038,7 +1046,7 @@ async function commitBulkImport() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${authStore.token}`,
       },
-      body: JSON.stringify({ rows: importPreview.value.rows }),
+      body: JSON.stringify({ rows: importPreview.value.previewRows }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {

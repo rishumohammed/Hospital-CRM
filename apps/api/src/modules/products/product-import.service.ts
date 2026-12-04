@@ -20,6 +20,17 @@ export interface RawImportRow {
   shortDescription?: string;
   pack_size?: string;
   packSize?: string;
+  unit?: string;
+  hsn_code?: string;
+  hsnCode?: string;
+  gst_rate?: number | string;
+  gstRate?: number | string;
+  tax_inclusive?: boolean | string;
+  taxInclusive?: boolean | string;
+  stock_quantity?: number | string;
+  stockQuantity?: number | string;
+  low_stock_threshold?: number | string;
+  lowStockThreshold?: number | string;
   how_to_use?: string;
   howToUse?: string;
   ingredients?: string;
@@ -212,6 +223,29 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       String(r.prescription_required).toLowerCase() === 'true' ||
       String(r.prescriptionRequired).toLowerCase() === 'true';
 
+    const rawStockQty = r.stock_quantity ?? r.stockQuantity;
+    const stockQuantity = rawStockQty !== undefined && String(rawStockQty).trim() !== ''
+      ? Math.max(0, Math.floor(Number(rawStockQty) || 0))
+      : 0;
+
+    const rawLowThreshold = r.low_stock_threshold ?? r.lowStockThreshold;
+    const lowStockThreshold = rawLowThreshold !== undefined && String(rawLowThreshold).trim() !== ''
+      ? Math.max(0, Math.floor(Number(rawLowThreshold) || 0))
+      : 10;
+
+    const rawGst = r.gst_rate ?? r.gstRate;
+    const gstRate = rawGst !== undefined && String(rawGst).trim() !== ''
+      ? Math.max(0, Math.min(100, Number(rawGst) || 0))
+      : 0;
+
+    const rawTaxIncl = r.tax_inclusive ?? r.taxInclusive;
+    const taxInclusive = rawTaxIncl === undefined || String(rawTaxIncl).trim() === ''
+      ? true
+      : rawTaxIncl === true || String(rawTaxIncl).toLowerCase() === 'true';
+
+    const hsnCode = (r.hsn_code || r.hsnCode || '').trim() || null;
+    const unit = (r.unit || '').trim() || 'pcs';
+
     previewRows.push({
       row: rowNum,
       action: isUpdate ? 'update' : 'create',
@@ -223,6 +257,12 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       categoryName: categories.find((c) => c.id === categoryId)?.name || 'Uncategorized',
       shortDescription: shortDesc,
       packSize: (r.pack_size || r.packSize || '').trim() || null,
+      unit,
+      hsnCode,
+      gstRate,
+      taxInclusive,
+      stockQuantity,
+      lowStockThreshold,
       howToUse: (r.how_to_use || r.howToUse || '').trim() || null,
       ingredients: (r.ingredients || '').trim() || null,
       precautions: (r.precautions || '').trim() || null,
@@ -274,6 +314,8 @@ export async function commitProductImport(
 
       if (existing) {
         const hasPriceChange = Number(existing.price) !== Number(r.price);
+        const qty = Number(r.stockQuantity ?? existing.stockQuantity ?? 0);
+        const nextStockStatus = qty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
 
         await tx.product.update({
           where: { id: existing.id },
@@ -284,6 +326,15 @@ export async function commitProductImport(
             categoryId: r.categoryId,
             shortDescription: r.shortDescription,
             packSize: r.packSize,
+            unit: r.unit || existing.unit || 'pcs',
+            hsnCode: r.hsnCode ?? existing.hsnCode,
+            gstRate: r.gstRate ?? existing.gstRate,
+            taxInclusive: r.taxInclusive ?? existing.taxInclusive,
+            stockQuantity: qty,
+            lowStockThreshold: r.lowStockThreshold ?? existing.lowStockThreshold ?? 10,
+            stockStatus: nextStockStatus,
+            stockUpdatedAt: new Date(),
+            stockUpdatedById: user.id,
             howToUse: r.howToUse,
             ingredients: r.ingredients,
             precautions: r.precautions,
@@ -308,6 +359,9 @@ export async function commitProductImport(
         }
         updatedCount++;
       } else {
+        const qty = Number(r.stockQuantity ?? 0);
+        const initialStockStatus = qty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+
         const created = await tx.product.create({
           data: {
             sku: r.sku,
@@ -317,6 +371,12 @@ export async function commitProductImport(
             categoryId: r.categoryId,
             shortDescription: r.shortDescription,
             packSize: r.packSize,
+            unit: r.unit || 'pcs',
+            hsnCode: r.hsnCode || null,
+            gstRate: r.gstRate ?? 0,
+            taxInclusive: r.taxInclusive ?? true,
+            stockQuantity: qty,
+            lowStockThreshold: r.lowStockThreshold ?? 10,
             howToUse: r.howToUse,
             ingredients: r.ingredients,
             precautions: r.precautions,
@@ -324,7 +384,7 @@ export async function commitProductImport(
             imageUrl: r.imageUrl,
             internalNote: r.internalNote,
             status: ProductStatuses.DRAFT, // imported products arrive as draft
-            stockStatus: StockStatuses.IN_STOCK,
+            stockStatus: initialStockStatus,
             stockUpdatedAt: new Date(),
             stockUpdatedById: user.id,
             createdById: user.id,
@@ -334,9 +394,9 @@ export async function commitProductImport(
         await tx.productStockHistory.create({
           data: {
             productId: created.id,
-            status: StockStatuses.IN_STOCK,
+            status: initialStockStatus,
             changedById: user.id,
-            note: 'CSV import initial stock',
+            note: `CSV import initial stock (qty: ${qty})`,
           },
         });
 
