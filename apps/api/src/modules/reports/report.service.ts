@@ -2830,13 +2830,20 @@ export async function getDashboardTodayStats(
         ],
       },
     }),
-    // Appointments got / booked today by telecallers
-    prisma.appointment.count({
+    // Appointments got / booked today by telecallers (unique clinic leads confirmed to come)
+    prisma.appointment.findMany({
       where: {
         createdAt: { gte: startOfToday, lte: endOfToday },
-        status: { not: 'cancelled' },
+        status: { in: ['booked', 'visited'] },
+        leadId: { not: null },
+        lead: {
+          archivedAt: null,
+          leadType: { not: 'product' },
+        },
         ...branchFilter,
       },
+      select: { leadId: true },
+      distinct: ['leadId'],
     }),
     // Leads marked appointment booked today
     prisma.lead.count({
@@ -2889,7 +2896,7 @@ export async function getDashboardTodayStats(
   const clinicalFollowUpsDue = uniqueClinicalLeads.size + uniqueClinicalCases.size + clinicalStandalone;
   const clinicalFollowUpsTotalTasks = clinicalFollowUpTasks.length;
   const clinicalFollowUpsDone = Math.max(clinicalFollowUpTasksDone, clinicalCallsDoneToday);
-  const clinicalAppointmentsGot = Math.max(clinicalAppointmentsBookedToday, clinicalLeadsBookedToday);
+  const clinicalAppointmentsGot = clinicalAppointmentsBookedToday.length;
   const clinicalVisitingToday = clinicalAppointmentsVisitingToday;
   const clinicalVisitedToday = clinicalAppointmentsVisitedToday;
 
