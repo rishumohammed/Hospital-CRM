@@ -4,6 +4,7 @@ import { prisma } from '../../database/client';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { maskPhoneNumber, Permissions, CaseStages, LeadStatuses } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
+import { notifyTelecallerCheckIn } from '../notifications/celebration.helper';
 
 const appointmentStatusSchema = z.object({
   status: z.enum(['booked', 'visited', 'missed', 'cancelled']),
@@ -271,6 +272,17 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             });
           }
 
+          // Celebrate in the respective telecaller's account
+          if (appointment.status !== 'visited' && appointment.lead?.ownerId) {
+            await notifyTelecallerCheckIn(tx, {
+              telecallerId: appointment.lead.ownerId,
+              patientName: appointment.lead.name,
+              doctorName: appointment.doctorName,
+              caseId,
+              leadId: appointment.leadId,
+            });
+          }
+
           return { appointment: updatedAppt, caseId };
         });
 
@@ -303,6 +315,11 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           });
         }
 
+        const prev = await prisma.appointment.findUnique({
+          where: { id },
+          select: { status: true },
+        });
+
         const updated = await prisma.appointment.update({
           where: { id },
           data: {
@@ -323,6 +340,22 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
               updatedAt: new Date(),
             },
           });
+
+          if (prev?.status !== 'visited') {
+            const lead = await prisma.lead.findUnique({
+              where: { id: updated.leadId },
+              select: { id: true, name: true, ownerId: true },
+            });
+            if (lead?.ownerId) {
+              await notifyTelecallerCheckIn(prisma, {
+                telecallerId: lead.ownerId,
+                patientName: lead.name,
+                doctorName: updated.doctorName,
+                caseId: updated.caseId,
+                leadId: lead.id,
+              });
+            }
+          }
         }
 
         return reply.send(updated);

@@ -23,6 +23,9 @@ import {
   restoreProduct,
   getProductPriceHistory,
   getProductStockHistory,
+  listProductBatches,
+  addProductBatch,
+  updateProductBatch,
   listStorefrontProducts,
   getStorefrontProduct,
 } from './product.service';
@@ -435,6 +438,37 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
           filename,
           url: `/api/v1/products/images/${filename}`,
         });
+      }
+    );
+
+    // Batches (Supplier, Batch No, Mfg/Expiry Dates, Qty)
+    authGroup.get(
+      '/products/:id/batches',
+      { preHandler: [requirePermission(Permissions.PRODUCT_VIEW, 'product')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const batches = await listProductBatches(parseInt(id, 10));
+        return reply.send(batches);
+      }
+    );
+
+    authGroup.post(
+      '/products/:id/batches',
+      { preHandler: [requirePermission(Permissions.PRODUCT_STOCK_UPDATE, 'product')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const batch = await addProductBatch(parseInt(id, 10), req.body as any, req.user!);
+        return reply.status(201).send(batch);
+      }
+    );
+
+    authGroup.patch(
+      '/products/:id/batches/:batchId',
+      { preHandler: [requirePermission(Permissions.PRODUCT_STOCK_UPDATE, 'product')] },
+      async (req, reply) => {
+        const { id, batchId } = req.params as { id: string; batchId: string };
+        const batch = await updateProductBatch(parseInt(id, 10), parseInt(batchId, 10), req.body as any, req.user!);
+        return reply.send(batch);
       }
     );
   });

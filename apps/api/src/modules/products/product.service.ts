@@ -187,6 +187,14 @@ export async function getProductById(id: number, user: UserContext) {
           changedBy: { select: { id: true, name: true } },
         },
       },
+      batches: {
+        where: { archivedAt: null },
+        orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          supplier: { select: { id: true, name: true, phone: true, gstin: true } },
+          createdBy: { select: { id: true, name: true } },
+        },
+      },
       _count: {
         select: {
           leadInterests: true,
@@ -275,6 +283,7 @@ export async function createProduct(
       data: {
         sku,
         name: input.name.trim(),
+        medicineCompany: (input as any).medicineCompany?.trim() || (input as any).medicine_company?.trim() || null,
         price: input.price,
         usageDescription,
         categoryId,
@@ -390,6 +399,10 @@ export async function updateProduct(
   }
 
   if (input.name !== undefined) data.name = input.name.trim();
+  if ((input as any).medicineCompany !== undefined || (input as any).medicine_company !== undefined) {
+    const mc = (input as any).medicineCompany ?? (input as any).medicine_company;
+    data.medicineCompany = mc ? String(mc).trim() : null;
+  }
 
   // 2. Price Change Check: writes to product_price_history
   const hasPriceChange =
@@ -677,9 +690,190 @@ export async function updateProductStock(
   return updated;
 }
 
+export async function syncProductStockFromBatches(
+  tx: any,
+  productId: number,
+  userId?: number,
+  note?: string
+) {
+  const agg = await tx.productBatch.aggregate({
+    where: { productId, archivedAt: null },
+    _sum: { stockQuantity: true },
+  });
+  const totalStock = agg._sum.stockQuantity ?? 0;
+  const nextStatus = totalStock > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+  const prod = await tx.product.findUnique({
+    where: { id: productId },
+    select: { stockStatus: true },
+  });
+
+  await tx.product.update({
+    where: { id: productId },
+    data: {
+      stockQuantity: totalStock,
+      stockStatus: nextStatus,
+      stockUpdatedAt: new Date(),
+      ...(userId ? { stockUpdatedById: userId } : {}),
+      ...(note ? { stockNote: note } : {}),
+    },
+  });
+
+  if (prod && (prod.stockStatus !== nextStatus || note)) {
+    await tx.productStockHistory.create({
+      data: {
+        productId,
+        status: nextStatus,
+        changedById: userId ?? null,
+        note: note || `Batch stock synced (qty: ${totalStock})`,
+      },
+    });
+  }
+
+  return { stockQuantity: totalStock, stockStatus: nextStatus };
+}
+
+export async function listProductBatches(productId: number) {
+  const batches = await prisma.productBatch.findMany({
+    where: { productId, archivedAt: null },
+    orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }],
+    include: {
+      supplier: { select: { id: true, name: true, phone: true, gstin: true } },
+      createdBy: { select: { id: true, name: true } },
+    },
+  });
+  return batches;
+}
+
+export async function addProductBatch(
+  productId: number,
+  input: {
+    supplierId?: number | null;
+    supplierName?: string | null;
+    batchNo?: string | null;
+    manufactureDate?: string | null;
+    expiryDate?: string | null;
+    price?: number;
+    stockQuantity: number;
+    notes?: string | null;
+  },
+  user: UserContext
+) {
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  if (!product || product.archivedAt) {
+    throw { statusCode: 404, code: 'NOT_FOUND', message: 'Product not found' };
+  }
+
+  const qty = Math.max(0, Math.floor(Number(input.stockQuantity) || 0));
+  const mfg = input.manufactureDate ? new Date(input.manufactureDate) : null;
+  const exp = input.expiryDate ? new Date(input.expiryDate) : null;
+
+  const result = await prisma.$transaction(async (tx) => {
+    let resolvedSupplierId: number | null = input.supplierId ? Number(input.supplierId) : null;
+    if (!resolvedSupplierId && input.supplierName && input.supplierName.trim()) {
+      const sName = input.supplierName.trim();
+      const sup = await tx.supplier.upsert({
+        where: { name: sName },
+        update: { archivedAt: null, active: true },
+        create: { name: sName, active: true },
+      });
+      resolvedSupplierId = sup.id;
+    }
+
+    const batch = await tx.productBatch.create({
+      data: {
+        productId,
+        supplierId: resolvedSupplierId,
+        batchNo: input.batchNo?.trim() || null,
+        manufactureDate: mfg && !isNaN(mfg.getTime()) ? mfg : null,
+        expiryDate: exp && !isNaN(exp.getTime()) ? exp : null,
+        price: input.price !== undefined && input.price !== null ? Number(input.price) : Number(product.price),
+        stockQuantity: qty,
+        notes: input.notes?.trim() || null,
+        createdById: user.id,
+      },
+      include: {
+        supplier: { select: { id: true, name: true, phone: true, gstin: true } },
+      },
+    });
+
+    await syncProductStockFromBatches(
+      tx,
+      productId,
+      user.id,
+      `Added batch ${batch.batchNo || '#' + batch.id} (+${qty})`
+    );
+
+    return batch;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'PRODUCT_BATCH_ADD',
+    entity: 'product',
+    entityId: productId,
+    after: { batchId: result.id, batchNo: result.batchNo, stockQuantity: result.stockQuantity },
+  });
+
+  return result;
+}
+
+export async function updateProductBatch(
+  productId: number,
+  batchId: number,
+  input: {
+    supplierId?: number | null;
+    batchNo?: string | null;
+    manufactureDate?: string | null;
+    expiryDate?: string | null;
+    price?: number;
+    stockQuantity?: number;
+    notes?: string | null;
+  },
+  user: UserContext
+) {
+  const existing = await prisma.productBatch.findFirst({
+    where: { id: batchId, productId, archivedAt: null },
+  });
+  if (!existing) {
+    throw { statusCode: 404, code: 'NOT_FOUND', message: 'Product batch not found' };
+  }
+
+  const mfg = input.manufactureDate !== undefined ? (input.manufactureDate ? new Date(input.manufactureDate) : null) : existing.manufactureDate;
+  const exp = input.expiryDate !== undefined ? (input.expiryDate ? new Date(input.expiryDate) : null) : existing.expiryDate;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const batch = await tx.productBatch.update({
+      where: { id: batchId },
+      data: {
+        supplierId: input.supplierId !== undefined ? (input.supplierId ? Number(input.supplierId) : null) : existing.supplierId,
+        batchNo: input.batchNo !== undefined ? input.batchNo?.trim() || null : existing.batchNo,
+        manufactureDate: mfg && !isNaN(mfg.getTime()) ? mfg : null,
+        expiryDate: exp && !isNaN(exp.getTime()) ? exp : null,
+        price: input.price !== undefined ? Number(input.price) : existing.price,
+        stockQuantity: input.stockQuantity !== undefined ? Math.max(0, Math.floor(Number(input.stockQuantity) || 0)) : existing.stockQuantity,
+        notes: input.notes !== undefined ? input.notes?.trim() || null : existing.notes,
+      },
+      include: {
+        supplier: { select: { id: true, name: true, phone: true, gstin: true } },
+      },
+    });
+
+    await syncProductStockFromBatches(
+      tx,
+      productId,
+      user.id,
+      `Updated batch ${batch.batchNo || '#' + batch.id} (qty: ${batch.stockQuantity})`
+    );
+
+    return batch;
+  });
+
+  return updated;
+}
+
 export async function deductProductStock(
   tx: any,
-  items: Array<{ productId: number; quantity: number }>,
+  items: Array<{ productId: number; quantity: number; batchId?: number }>,
   userId: number,
   reason: string
 ) {
@@ -689,8 +883,47 @@ export async function deductProductStock(
       select: { id: true, stockQuantity: true, stockStatus: true },
     });
     if (!prod) continue;
+
+    let remaining = Math.max(0, item.quantity || 0);
+    const activeBatches = await tx.productBatch.findMany({
+      where: { productId: item.productId, archivedAt: null, stockQuantity: { gt: 0 } },
+      orderBy: [{ expiryDate: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    if (activeBatches.length > 0) {
+      // FEFO: earliest non-null expiryDate first, then null expiryDate batches
+      const sorted = [...activeBatches].sort((a: any, b: any) => {
+        if (a.expiryDate && b.expiryDate) return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
+        if (a.expiryDate) return -1;
+        if (b.expiryDate) return 1;
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
+
+      if (item.batchId) {
+        const idx = sorted.findIndex((b: any) => b.id === item.batchId);
+        if (idx > 0) {
+          const [preferred] = sorted.splice(idx, 1);
+          sorted.unshift(preferred);
+        }
+      }
+
+      for (const batch of sorted) {
+        if (remaining <= 0) break;
+        const deduct = Math.min(batch.stockQuantity, remaining);
+        await tx.productBatch.update({
+          where: { id: batch.id },
+          data: { stockQuantity: batch.stockQuantity - deduct },
+        });
+        remaining -= deduct;
+      }
+
+      await syncProductStockFromBatches(tx, item.productId, userId, reason);
+      continue;
+    }
+
+    // Fallback for legacy products without batch records
     const prevQty = prod.stockQuantity ?? 0;
-    const nextQty = Math.max(0, prevQty - (item.quantity || 0));
+    const nextQty = Math.max(0, prevQty - remaining);
     const nextStatus = nextQty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
     await tx.product.update({
       where: { id: item.productId },

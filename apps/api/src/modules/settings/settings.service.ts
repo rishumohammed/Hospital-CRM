@@ -95,6 +95,13 @@ export async function resetAllTestData() {
   });
 
   // 2. Clear transactional tables in foreign-key safe order
+  await prisma.payment.deleteMany();
+  await prisma.invoiceItem.deleteMany();
+  await prisma.invoice.deleteMany();
+  await prisma.accountExpense.deleteMany();
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.productCustomer.deleteMany();
   await prisma.leadProductInterest.deleteMany();
   await prisma.productWaitlist.deleteMany();
   await prisma.leadTestimonialSendItem.deleteMany();
@@ -105,8 +112,12 @@ export async function resetAllTestData() {
   await prisma.treatmentCheckin.deleteMany();
   await prisma.escalation.deleteMany();
   await prisma.scheduleExtensionRequest.deleteMany();
+  await prisma.therapySession.deleteMany();
   await prisma.scheduledVisit.deleteMany();
   await prisma.visitSchedule.deleteMany();
+  await prisma.labInvestigation.deleteMany();
+  await prisma.caseDiagnosis.deleteMany();
+  await prisma.patientVital.deleteMany();
   await prisma.caseHandover.deleteMany();
   await prisma.case.deleteMany();
   await prisma.lead.deleteMany();
@@ -119,8 +130,12 @@ export async function resetAllTestData() {
   await prisma.product.deleteMany();
   await prisma.productCategory.updateMany({ data: { parentId: null } });
   await prisma.productCategory.deleteMany();
+  await prisma.bed.updateMany({ where: { status: 'occupied' }, data: { status: 'available' } });
   await prisma.notification.deleteMany();
+  await prisma.outboxEvent.deleteMany();
+  await prisma.import.deleteMany();
   await prisma.export.deleteMany();
+  await prisma.auditLog.deleteMany();
 
   return {
     success: true,
@@ -156,6 +171,13 @@ export async function clearOperationalData() {
   });
 
   // 2. Clear transactional tables in foreign-key safe order
+  await prisma.payment.deleteMany();
+  await prisma.invoiceItem.deleteMany();
+  await prisma.invoice.deleteMany();
+  await prisma.accountExpense.deleteMany();
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.productCustomer.deleteMany();
   const productInterests = await prisma.leadProductInterest.deleteMany();
   const waitlist = await prisma.productWaitlist.deleteMany();
   const testimonialSendItems = await prisma.leadTestimonialSendItem.deleteMany();
@@ -166,12 +188,17 @@ export async function clearOperationalData() {
   const treatmentCheckins = await prisma.treatmentCheckin.deleteMany();
   const escalations = await prisma.escalation.deleteMany();
   const scheduleExtensionRequests = await prisma.scheduleExtensionRequest.deleteMany();
+  await prisma.therapySession.deleteMany();
   const scheduledVisits = await prisma.scheduledVisit.deleteMany();
   const visitSchedules = await prisma.visitSchedule.deleteMany();
+  await prisma.labInvestigation.deleteMany();
+  await prisma.caseDiagnosis.deleteMany();
+  await prisma.patientVital.deleteMany();
   const caseHandovers = await prisma.caseHandover.deleteMany();
   const cases = await prisma.case.deleteMany();
   const leads = await prisma.lead.deleteMany();
   const patients = await prisma.patient.deleteMany();
+  await prisma.bed.updateMany({ where: { status: 'occupied' }, data: { status: 'available' } });
   const notifications = await prisma.notification.deleteMany();
   const outboxEvents = await prisma.outboxEvent.deleteMany();
   const exportsData = await prisma.export.deleteMany();

@@ -32,18 +32,45 @@
 
     <!-- KPI Strip -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+      <button
+        type="button"
+        @click="activeKpiFilter = 'all'"
+        :class="[
+          'text-left bg-white dark:bg-slate-800 p-4 rounded-2xl border shadow-sm transition-all cursor-pointer',
+          activeKpiFilter === 'all'
+            ? 'border-teal-500 ring-2 ring-teal-500/20 dark:border-teal-400'
+            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+        ]"
+      >
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Appointments</p>
         <p class="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1">{{ stats.totalAppointments }}</p>
-      </div>
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+      </button>
+      <button
+        type="button"
+        @click="activeKpiFilter = activeKpiFilter === 'arrived' ? 'all' : 'arrived'"
+        :class="[
+          'text-left bg-white dark:bg-slate-800 p-4 rounded-2xl border shadow-sm transition-all cursor-pointer',
+          activeKpiFilter === 'arrived'
+            ? 'border-emerald-500 ring-2 ring-emerald-500/20 dark:border-emerald-400'
+            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+        ]"
+      >
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Arrived / Checked-In</p>
         <p class="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1">{{ stats.arrived }}</p>
-      </div>
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+      </button>
+      <button
+        type="button"
+        @click="activeKpiFilter = activeKpiFilter === 'waiting' ? 'all' : 'waiting'"
+        :class="[
+          'text-left bg-white dark:bg-slate-800 p-4 rounded-2xl border shadow-sm transition-all cursor-pointer',
+          activeKpiFilter === 'waiting'
+            ? 'border-amber-500 ring-2 ring-amber-500/20 dark:border-amber-400'
+            : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+        ]"
+      >
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Waiting Consultation</p>
         <p class="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1">{{ stats.waitingConsultation }}</p>
-      </div>
+      </button>
       <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Available IPD Beds</p>
         <p class="text-2xl font-semibold text-teal-600 dark:text-teal-400 mt-1">{{ stats.availableBeds }}</p>
@@ -82,16 +109,18 @@
     </div>
 
     <!-- Empty -->
-    <div v-else-if="appointments.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
+    <div v-else-if="filteredAppointments.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
       <UIcon name="i-heroicons-clipboard-document-check" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
-      <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">No appointments scheduled for this date</h3>
-      <p class="text-xs text-slate-500 mt-1">Click <strong>Walk-in Registration</strong> above to register a patient arriving at the front desk.</p>
+      <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">
+        {{ activeKpiFilter === 'all' ? 'No appointments scheduled for this date' : 'No matching appointments for this filter' }}
+      </h3>
+      <p v-if="activeKpiFilter === 'all'" class="text-xs text-slate-500 mt-1">Click <strong>Walk-in Registration</strong> above to register a patient arriving at the front desk.</p>
     </div>
 
     <!-- Appointments Queue -->
     <div v-else class="space-y-3">
       <div
-        v-for="appt in appointments"
+        v-for="appt in filteredAppointments"
         :key="appt.id"
         class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
@@ -291,7 +320,18 @@ const stats = ref({
 const loading = ref(false);
 const selectedDate = ref(new Date().toISOString().slice(0, 10));
 const searchQuery = ref('');
+const activeKpiFilter = ref<'all' | 'arrived' | 'waiting'>('all');
 const checkingInId = ref<number | null>(null);
+
+const filteredAppointments = computed(() => {
+  if (activeKpiFilter.value === 'arrived') {
+    return appointments.value.filter((a: any) => a.status === 'visited');
+  }
+  if (activeKpiFilter.value === 'waiting') {
+    return appointments.value.filter((a: any) => a.case?.stage === 'visited');
+  }
+  return appointments.value;
+});
 
 const branches = ref<any[]>([]);
 const departments = ref<any[]>([]);

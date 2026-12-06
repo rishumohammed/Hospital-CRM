@@ -113,17 +113,6 @@
         <!-- Actions -->
         <div class="flex items-center flex-wrap gap-2 self-end md:self-center">
           <UButton
-            v-if="canRecordBp"
-            @click="openBpModal(c)"
-            color="teal"
-            variant="soft"
-            icon="i-heroicons-heart"
-            class="min-h-[42px]"
-          >
-            Record BP
-          </UButton>
-
-          <UButton
             v-if="canEditCase"
             @click="openOutcomeModal(c)"
             color="primary"

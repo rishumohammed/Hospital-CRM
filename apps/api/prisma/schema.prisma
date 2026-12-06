@@ -109,6 +109,8 @@ model User {
   updatedCaseDiagnoses   Case[]           @relation("CaseDiagnosisUpdater")
   recordedDiagnoses      CaseDiagnosis[]  @relation("DiagnosisRecorder")
   recordedVitals         PatientVital[]   @relation("VitalRecorder")
+  createdProductBatches  ProductBatch[]   @relation("ProductBatchCreator")
+  createdPurchases       PurchaseEntry[]  @relation("PurchaseCreator")
 
   @@index([roleId])
   @@index([status])
@@ -1119,6 +1121,7 @@ model Product {
   id                   Int                   @id @default(autoincrement()) @db.UnsignedInt
   sku                  String                @unique @db.VarChar(40)
   name                 String                @db.VarChar(150)
+  medicineCompany      String?               @map("medicine_company") @db.VarChar(150)
   price                Decimal               @db.Decimal(10, 2)
   usageDescription     String                @map("usage_description") @db.Text
   categoryId           Int                   @map("category_id") @db.UnsignedInt
@@ -1168,6 +1171,8 @@ model Product {
   waitlistEntries      ProductWaitlist[]
   orderItems           OrderItem[]
   invoiceItems         InvoiceItem[]
+  batches              ProductBatch[]
+  purchaseItems        PurchaseItem[]
 
   @@index([categoryId])
   @@index([status])
@@ -1207,6 +1212,114 @@ model ProductStockHistory {
   @@index([productId])
   @@index([createdAt])
   @@map("product_stock_history")
+}
+
+model Supplier {
+  id            Int             @id @default(autoincrement()) @db.UnsignedInt
+  name          String          @unique @db.VarChar(150)
+  contactPerson String?         @map("contact_person") @db.VarChar(100)
+  phone         String?         @db.VarChar(30)
+  email         String?         @db.VarChar(120)
+  gstin         String?         @db.VarChar(30)
+  address       String?         @db.Text
+  notes         String?         @db.Text
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  archivedAt    DateTime?       @map("archived_at")
+
+  batches       ProductBatch[]
+  purchases     PurchaseEntry[]
+
+  @@index([active])
+  @@index([archivedAt])
+  @@map("suppliers")
+}
+
+model ProductBatch {
+  id              Int            @id @default(autoincrement()) @db.UnsignedInt
+  productId       Int            @map("product_id") @db.UnsignedInt
+  supplierId      Int?           @map("supplier_id") @db.UnsignedInt
+  batchNo         String?        @map("batch_no") @db.VarChar(80)
+  manufactureDate DateTime?      @map("manufacture_date") @db.Date
+  expiryDate      DateTime?      @map("expiry_date") @db.Date
+  price           Decimal        @db.Decimal(10, 2)
+  stockQuantity   Int            @default(0) @map("stock_quantity")
+  notes           String?        @db.VarChar(500)
+  createdById     Int?           @map("created_by_id") @db.UnsignedInt
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  archivedAt      DateTime?      @map("archived_at")
+
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdBy       User?          @relation("ProductBatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  purchaseItems   PurchaseItem[]
+
+  @@index([productId])
+  @@index([supplierId])
+  @@index([expiryDate])
+  @@index([archivedAt])
+  @@map("product_batches")
+}
+
+model PurchaseEntry {
+  id               Int            @id @default(autoincrement()) @db.UnsignedInt
+  purchaseNumber   String         @unique @map("purchase_number") @db.VarChar(40)
+  supplierId       Int            @map("supplier_id") @db.UnsignedInt
+  billNumber       String         @map("bill_number") @db.VarChar(80)
+  billDate         DateTime       @map("bill_date") @db.Date
+  dueDate          DateTime?      @map("due_date") @db.Date
+  subtotal         Decimal        @default(0) @db.Decimal(12, 2)
+  taxAmount        Decimal        @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  discountAmount   Decimal        @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  totalAmount      Decimal        @default(0) @map("total_amount") @db.Decimal(12, 2)
+  paidAmount       Decimal        @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  paymentStatus    String         @default("unpaid") @map("payment_status") @db.VarChar(20) // unpaid | partial | paid
+  paymentMethod    String?        @map("payment_method") @db.VarChar(30) // cash | upi | bank_transfer | cheque | credit
+  paymentReference String?        @map("payment_reference") @db.VarChar(120)
+  paidAt           DateTime?      @map("paid_at")
+  notes            String?        @db.Text
+  createdById      Int            @map("created_by_id") @db.UnsignedInt
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  archivedAt       DateTime?      @map("archived_at")
+
+  supplier         Supplier       @relation(fields: [supplierId], references: [id])
+  createdBy        User           @relation("PurchaseCreator", fields: [createdById], references: [id])
+  items            PurchaseItem[]
+
+  @@index([supplierId])
+  @@index([billNumber])
+  @@index([billDate])
+  @@index([paymentStatus])
+  @@map("purchase_entries")
+}
+
+model PurchaseItem {
+  id              Int           @id @default(autoincrement()) @db.UnsignedInt
+  purchaseId      Int           @map("purchase_id") @db.UnsignedInt
+  productId       Int           @map("product_id") @db.UnsignedInt
+  batchId         Int?          @map("batch_id") @db.UnsignedInt
+  batchNo         String?       @map("batch_no") @db.VarChar(80)
+  manufactureDate DateTime?     @map("manufacture_date") @db.Date
+  expiryDate      DateTime?     @map("expiry_date") @db.Date
+  quantity        Int
+  freeQuantity    Int           @default(0) @map("free_quantity")
+  purchasePrice   Decimal       @map("purchase_price") @db.Decimal(10, 2)
+  sellingPrice    Decimal?      @map("selling_price") @db.Decimal(10, 2)
+  gstRate         Decimal       @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxAmount       Decimal       @default(0) @map("tax_amount") @db.Decimal(10, 2)
+  lineTotal       Decimal       @default(0) @map("line_total") @db.Decimal(12, 2)
+
+  purchase        PurchaseEntry @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product         Product       @relation(fields: [productId], references: [id])
+  batch           ProductBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@index([batchId])
+  @@map("purchase_items")
 }
 
 model ProductRelation {

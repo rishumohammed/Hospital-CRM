@@ -1051,6 +1051,7 @@ export async function getTelecallerAuditDetails(
   params: BusinessReportDateParams & {
     section?: 'clinic' | 'product' | 'fulfillment';
     logType?: 'all' | 'new_lead' | 'follow_up';
+    status?: string;
   },
   user: UserContext
 ) {
@@ -1147,6 +1148,8 @@ export async function getTelecallerAuditDetails(
     };
   }
 
+  const statusFilter = params.status && params.status !== 'all' ? params.status : undefined;
+
   const where: any = {
     archivedAt: null,
     occurredAt: { gte: start, lte: end },
@@ -1155,6 +1158,7 @@ export async function getTelecallerAuditDetails(
       archivedAt: null,
       leadType: section === 'product' ? 'product' : { not: 'product' },
       ...(params.branchId ? { branchId: params.branchId } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
     },
   };
 
@@ -1215,6 +1219,7 @@ export async function getTelecallerAuditDetails(
             leadType: section === 'product' ? 'product' : { not: 'product' },
             createdAt: { gte: start, lte: end },
             ...(params.branchId ? { branchId: params.branchId } : {}),
+            ...(statusFilter ? { status: statusFilter } : {}),
             ...(scopedUserId ? { ownerId: scopedUserId } : {}),
             interactions: { none: { occurredAt: { gte: start, lte: end }, archivedAt: null } },
           },
@@ -1233,7 +1238,13 @@ export async function getTelecallerAuditDetails(
 
   const items = logs.map((lg) => {
     const outcomeLabel = lg.outcome?.labelEn;
-    const noteText = lg.note?.trim();
+    const rawNote = lg.note?.trim();
+    const noteText = rawNote
+      ? rawNote.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (iso) => {
+          const d = new Date(iso);
+          return isNaN(d.getTime()) ? iso : format(toZonedTime(d, TIMEZONE), 'dd MMM yyyy, hh:mm a');
+        })
+      : undefined;
     const logParts: string[] = [lg.type.replace(/_/g, ' ')];
     if (outcomeLabel) logParts.push(outcomeLabel);
     if (noteText) logParts.push(noteText);
@@ -1301,12 +1312,7 @@ export async function getTherapyAdherenceReport(
           { schedules: { some: {} } },
         ],
       },
-      {
-        OR: [
-          { careType: null },
-          { careType: { not: 'consultation_only' } },
-        ],
-      },
+      { careType: { not: 'consultation_only' } },
     ],
   };
 

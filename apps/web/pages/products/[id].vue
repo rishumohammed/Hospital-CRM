@@ -271,6 +271,65 @@
         </div>
       </div>
 
+      <!-- 2b. Stock Batches & Suppliers -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <UIcon name="i-heroicons-squares-2x2" class="w-4 h-4 text-teal-600" />
+              <span>Stock Batches &amp; Suppliers</span>
+              <span v-if="product.medicineCompany" class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                Company: {{ product.medicineCompany }}
+              </span>
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">FEFO (earliest expiry first) batch inventory. Total stock is synced from active batches.</p>
+          </div>
+          <button
+            type="button"
+            @click="openBatchModal"
+            class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+          >
+            + Add Stock Batch
+          </button>
+        </div>
+
+        <div v-if="batches.length === 0" class="text-xs text-slate-400 py-4 text-center">
+          No stock batches recorded yet. Add a batch above or record a Purchase Entry.
+        </div>
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-100 dark:border-slate-700 text-[10px] text-slate-400 uppercase">
+                <th class="py-2 pr-3">Supplier</th>
+                <th class="py-2 pr-3">Batch No</th>
+                <th class="py-2 pr-3">Mfg Date</th>
+                <th class="py-2 pr-3">Expiry Date</th>
+                <th class="py-2 pr-3 text-right">Price</th>
+                <th class="py-2 text-right">Qty</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/40">
+              <tr v-for="b in batches" :key="b.id">
+                <td class="py-2 pr-3">
+                  <div class="font-semibold text-slate-800 dark:text-slate-200">{{ b.supplier?.name || '—' }}</div>
+                  <div v-if="b.supplier?.phone" class="text-[10px] text-slate-400">{{ b.supplier.phone }}</div>
+                </td>
+                <td class="py-2 pr-3 font-mono text-slate-700 dark:text-slate-300">{{ b.batchNo || '—' }}</td>
+                <td class="py-2 pr-3 text-slate-500">{{ b.manufactureDate ? formatDate(b.manufactureDate) : '—' }}</td>
+                <td class="py-2 pr-3">
+                  <span v-if="b.expiryDate" :class="isExpired(b.expiryDate) ? 'text-rose-600 font-semibold' : 'text-slate-600 dark:text-slate-300'">
+                    {{ formatDate(b.expiryDate) }}
+                  </span>
+                  <span v-else class="text-slate-400">—</span>
+                </td>
+                <td class="py-2 pr-3 text-right font-semibold">₹{{ Number(b.price).toFixed(2) }}</td>
+                <td class="py-2 text-right font-semibold text-teal-700 dark:text-teal-300">{{ b.stockQuantity }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- 3. Price History & Stock History Tabs -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Price History -->
@@ -498,6 +557,10 @@
             </select>
           </div>
           <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Medicine Company</label>
+            <input v-model="editForm.medicineCompany" type="text" placeholder="e.g. AVN, SKM, HIMALAYA" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
+          </div>
+          <div>
             <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Pack Size</label>
             <input v-model="editForm.packSize" type="text" placeholder="e.g. 200ml / 60 caps" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
           </div>
@@ -611,6 +674,63 @@
         </div>
       </div>
     </div>
+
+    <!-- Add Stock Batch Modal -->
+    <div v-if="showBatchModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4 text-xs">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Add Stock Batch</h3>
+          <button type="button" @click="showBatchModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+        </div>
+
+        <form @submit.prevent="submitAddBatch" class="space-y-3">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Supplier</label>
+            <select v-model="batchForm.supplierId" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="">Select existing supplier (or type new below)</option>
+              <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+            </select>
+            <input
+              v-if="!batchForm.supplierId"
+              v-model="batchForm.supplierName"
+              placeholder="Or type new supplier name..."
+              class="mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Batch No</label>
+              <input v-model="batchForm.batchNo" placeholder="e.g. AS-101" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Quantity *</label>
+              <input v-model.number="batchForm.stockQuantity" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Manufacture Date</label>
+              <input v-model="batchForm.manufactureDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Expiry Date</label>
+              <input v-model="batchForm.expiryDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Selling Price (₹)</label>
+            <input v-model.number="batchForm.price" type="number" min="0" step="0.01" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <p v-if="batchError" class="text-rose-600 font-semibold">{{ batchError }}</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" @click="showBatchModal = false" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
+            <button type="submit" :disabled="savingBatch" class="px-4 py-2 rounded-xl bg-teal-600 text-white font-semibold cursor-pointer disabled:opacity-50">
+              {{ savingBatch ? 'Saving...' : 'Add Batch' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -634,6 +754,21 @@ const product = ref<any>(null);
 const relations = ref<any[]>([]);
 const priceHistory = ref<any[]>([]);
 const stockHistory = ref<any[]>([]);
+const batches = ref<any[]>([]);
+const suppliers = ref<any[]>([]);
+const showBatchModal = ref(false);
+const savingBatch = ref(false);
+const batchError = ref('');
+const batchForm = ref({
+  supplierId: '' as any,
+  supplierName: '',
+  batchNo: '',
+  manufactureDate: '',
+  expiryDate: '',
+  price: 0,
+  stockQuantity: 0,
+  notes: '',
+});
 const allProducts = ref<any[]>([]);
 const isLoading = ref(true);
 const loadError = ref<string | null>(null);
@@ -647,6 +782,7 @@ const editError = ref('');
 const editForm = ref({
   name: '',
   sku: '',
+  medicineCompany: '',
   price: 0,
   priceChangeReason: '',
   stockQuantity: 0,
@@ -719,6 +855,7 @@ const fetchProduct = async () => {
       relations.value = product.value.relationsFrom || [];
       priceHistory.value = product.value.priceHistory || [];
       stockHistory.value = product.value.stockHistory || [];
+      batches.value = product.value.batches || [];
     } else {
       const errBody = await res.json().catch(() => ({}));
       loadError.value = errBody?.error?.message || `Failed to load product (${res.status})`;
@@ -880,6 +1017,7 @@ const openEditModal = () => {
   editForm.value = {
     name: product.value.name || '',
     sku: product.value.sku || '',
+    medicineCompany: product.value.medicineCompany || '',
     price: Number(product.value.price || 0),
     priceChangeReason: '',
     stockQuantity: Number(product.value.stockQuantity ?? 0),
@@ -905,6 +1043,60 @@ const openEditModal = () => {
       : [],
   };
   showEditModal.value = true;
+};
+
+const isExpired = (d: string) => new Date(d).getTime() < Date.now();
+
+const openBatchModal = async () => {
+  batchError.value = '';
+  batchForm.value = {
+    supplierId: '',
+    supplierName: '',
+    batchNo: '',
+    manufactureDate: '',
+    expiryDate: '',
+    price: Number(product.value?.price || 0),
+    stockQuantity: 10,
+    notes: '',
+  };
+  if (suppliers.value.length === 0) {
+    const token = authStore.token || authStore.accessToken;
+    const res = await fetch(`${apiBase}/suppliers`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+    if (res.ok) suppliers.value = await res.json();
+  }
+  showBatchModal.value = true;
+};
+
+const submitAddBatch = async () => {
+  savingBatch.value = true;
+  batchError.value = '';
+  try {
+    const token = authStore.token || authStore.accessToken;
+    const res = await fetch(`${apiBase}/products/${productId.value}/batches`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        ...batchForm.value,
+        supplierId: batchForm.value.supplierId || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      batchError.value = data?.error?.message || data?.message || 'Failed to add stock batch';
+      return;
+    }
+    showBatchModal.value = false;
+    await fetchProduct();
+  } finally {
+    savingBatch.value = false;
+  }
 };
 
 const submitEditProduct = async () => {

@@ -167,9 +167,8 @@ import { useApi } from '~/composables/useApi';
 const api = useApi();
 
 const today = new Date().toISOString().slice(0, 10);
-const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
-const startDate = ref(monthStart);
+const startDate = ref(today);
 const endDate = ref(today);
 
 const summary = ref({

@@ -4,6 +4,7 @@ import { maskPhoneNumber, Permissions, CareTypes, CaseStages } from '@hospital-c
 import { recordAuditLog } from '../audit/audit.service';
 import { getCasePrescriptions } from './case-pharmacy.service';
 import { applyCadence, cancelOpenCadenceTasks } from '../cadences/cadence.service';
+import { listDoctors } from '../doctors/doctor.service';
 
 export interface ListCasesParams {
   page?: number;
@@ -575,6 +576,29 @@ export async function recordConsultationOutcome(
 
   const trimmedDiagnosis = input.diagnosis?.trim() || null;
 
+  let resolvedTreatingDoctorId: number | null =
+    input.treatingDoctorId !== undefined
+      ? input.treatingDoctorId
+      : user.roleCode === 'doctor'
+      ? user.id
+      : patientCase.treatingDoctorId;
+  let consultingDoctorLabel = '';
+
+  if (resolvedTreatingDoctorId) {
+    const doctorUser = await prisma.user.findFirst({
+      where: { id: resolvedTreatingDoctorId, status: 'active' },
+      select: { id: true },
+    });
+    if (!doctorUser) {
+      const settingDoctors = await listDoctors({ activeOnly: false }).catch(() => []);
+      const matchedDoc = settingDoctors.find((d: any) => d.id === resolvedTreatingDoctorId);
+      if (matchedDoc?.name) {
+        consultingDoctorLabel = ` Consulting Doctor: ${matchedDoc.name}.`;
+      }
+      resolvedTreatingDoctorId = patientCase.treatingDoctorId ?? null;
+    }
+  }
+
   const result = await prisma.$transaction(async (tx: any) => {
     // 1. Update Case
     const updated = await tx.case.update({
@@ -582,7 +606,7 @@ export async function recordConsultationOutcome(
       data: {
         careType: input.careType,
         departmentId: input.departmentId ?? patientCase.departmentId,
-        treatingDoctorId: input.treatingDoctorId !== undefined ? input.treatingDoctorId : (user.roleCode === 'doctor' ? user.id : patientCase.treatingDoctorId),
+        treatingDoctorId: resolvedTreatingDoctorId,
         estimatedAmount: input.estimatedAmount !== undefined ? input.estimatedAmount : patientCase.estimatedAmount,
         consultationCompletedAt: now,
         advisedAdmission,
@@ -660,7 +684,7 @@ export async function recordConsultationOutcome(
       orderBy: { occurredAt: 'desc' },
     });
 
-    const newNote = `Consultation outcome: ${input.careType.toUpperCase()}.${advisedAdmission ? ' Advised In-Patient Admission.' : ''} ${input.planNote ? 'Clinical notes: ' + input.planNote : ''}`;
+    const newNote = `Consultation outcome: ${input.careType.toUpperCase()}.${advisedAdmission ? ' Advised In-Patient Admission.' : ''}${consultingDoctorLabel} ${input.planNote ? 'Clinical notes: ' + input.planNote : ''}`;
 
     if (existingOutcomeInteraction) {
       await tx.interaction.update({

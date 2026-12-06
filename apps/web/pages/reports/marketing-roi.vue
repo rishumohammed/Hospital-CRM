@@ -204,7 +204,7 @@ import { exportToCsv, printCurrentReport, getDateRangePresets } from '~/utils/ex
 const api = useApi();
 
 const loading = ref(false);
-const activePreset = ref('this_month');
+const activePreset = ref('today');
 const customStart = ref('');
 const customEnd = ref('');
 const selectedBranchId = ref<number | null>(null);

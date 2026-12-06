@@ -32,6 +32,8 @@ import { productCategoryRoutes } from './modules/products/product-category.route
 import { productRoutes } from './modules/products/product.routes';
 import { productRelationRoutes } from './modules/products/product-relation.routes';
 import { productCampaignRoutes } from './modules/products/product-campaign.routes';
+import { supplierRoutes } from './modules/products/supplier.routes';
+import { purchaseRoutes } from './modules/products/purchase.routes';
 import { doctorRoutes } from './modules/doctors/doctor.routes';
 import { backupRoutes } from './modules/backup/backup.routes';
 import { orderRoutes } from './modules/orders/order.routes';
@@ -200,6 +202,8 @@ export async function buildApp() {
   await fastify.register(productRoutes, { prefix: '/api/v1' });
   await fastify.register(productRelationRoutes, { prefix: '/api/v1' });
   await fastify.register(productCampaignRoutes, { prefix: '/api/v1' });
+  await fastify.register(supplierRoutes, { prefix: '/api/v1' });
+  await fastify.register(purchaseRoutes, { prefix: '/api/v1' });
   await fastify.register(doctorRoutes, { prefix: '/api/v1' });
   await fastify.register(backupRoutes, { prefix: '/api/v1' });
   await fastify.register(orderRoutes, { prefix: '/api/v1' });

@@ -6,10 +6,18 @@ import {
   ProductStatuses,
   StockStatuses,
 } from '@hospital-crm/shared';
+import { syncProductStockFromBatches } from './product.service';
 
 export interface RawImportRow {
   sku?: string;
   name?: string;
+  Supplier?: string;
+  supplier?: string;
+  supplier_name?: string;
+  supplierName?: string;
+  'Medicine Company'?: string;
+  medicine_company?: string;
+  medicineCompany?: string;
   price?: number | string;
   usage_description?: string;
   usageDescription?: string;
@@ -31,6 +39,15 @@ export interface RawImportRow {
   stockQuantity?: number | string;
   low_stock_threshold?: number | string;
   lowStockThreshold?: number | string;
+  'Manufacture Date'?: string | number;
+  manufacture_date?: string | number;
+  manufactureDate?: string | number;
+  'Expiry Date'?: string | number;
+  expiry_date?: string | number;
+  expiryDate?: string | number;
+  'Batch No'?: string;
+  batch_no?: string;
+  batchNo?: string;
   how_to_use?: string;
   howToUse?: string;
   ingredients?: string;
@@ -43,6 +60,56 @@ export interface RawImportRow {
   internalNote?: string;
 }
 
+function parseFlexibleDate(val: unknown): string | null {
+  if (val === undefined || val === null) return null;
+  if (typeof val === 'number' && !isNaN(val) && val > 20000) {
+    const utcDays = Math.floor(val - 25569);
+    const d = new Date(utcDays * 86400 * 1000);
+    return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  }
+  const s = String(val).trim();
+  if (!s) return null;
+
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    if (year >= 1950 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    return null;
+  }
+
+  const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (ymd) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    if (year >= 1950 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    return null;
+  }
+
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1950) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+function slugifyCategory(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'category'
+  );
+}
+
 export function parseCsv(text: string): Record<string, string>[] {
   const lines = text
     .split(/\r?\n/)
@@ -51,13 +118,11 @@ export function parseCsv(text: string): Record<string, string>[] {
 
   if (lines.length < 2) return [];
 
-  // Parse header
   const headers = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
   const rows: Record<string, string>[] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const rawLine = lines[i];
-    // Split on commas respecting basic quotes
     const values: string[] = [];
     let current = '';
     let inQuotes = false;
@@ -88,9 +153,13 @@ export function parseCsv(text: string): Record<string, string>[] {
 export async function previewProductImport(rawInput: string | RawImportRow[]) {
   const rawRows: RawImportRow[] = typeof rawInput === 'string' ? parseCsv(rawInput) : rawInput;
 
-  const categories = await prisma.productCategory.findMany({
-    where: { archivedAt: null },
-  });
+  const [categories, existingProducts] = await Promise.all([
+    prisma.productCategory.findMany({ where: { archivedAt: null } }),
+    prisma.product.findMany({
+      where: { archivedAt: null },
+      select: { id: true, sku: true, name: true, price: true, status: true },
+    }),
+  ]);
   const defaultCategory = categories.find((c) => c.slug === 'uncategorized') || categories[0];
 
   const categoryMapByName = new Map<string, number>();
@@ -100,9 +169,16 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
     categoryMapById.set(c.id, c.id);
   });
 
+  const productBySku = new Map<string, (typeof existingProducts)[number]>();
+  const productByName = new Map<string, (typeof existingProducts)[number]>();
+  existingProducts.forEach((p) => {
+    productBySku.set(p.sku.toUpperCase().trim(), p);
+    productByName.set(p.name.toLowerCase().trim(), p);
+  });
+
   const errors: Array<{ row: number; sku?: string; field: string; message: string }> = [];
   const previewRows: any[] = [];
-  const seenSkusInFile = new Set<string>();
+  const seenProductsInFile = new Set<string>();
 
   let createCount = 0;
   let updateCount = 0;
@@ -110,42 +186,39 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
   for (let i = 0; i < rawRows.length; i++) {
     const r = rawRows[i];
     const rowNum = i + 1;
-    const rawSku = (r.sku || '').trim().toUpperCase();
+    const rawSku = String(r.sku ?? '').trim().toUpperCase();
+    const name = String(r.name ?? '').trim();
+    const rawPriceVal = r.price !== undefined && r.price !== null ? String(r.price).trim() : '';
 
-    // 1. SKU validation
-    if (!rawSku || rawSku.length < 3 || rawSku.length > 40) {
-      errors.push({
-        row: rowNum,
-        sku: rawSku,
-        field: 'sku',
-        message: 'SKU is required and must be between 3 and 40 characters',
-      });
+    // Skip completely empty spacer rows in Excel templates
+    if (!rawSku && !name && !rawPriceVal) {
       continue;
     }
 
-    if (!/^[A-Za-z0-9_-]+$/.test(rawSku)) {
-      errors.push({
-        row: rowNum,
-        sku: rawSku,
-        field: 'sku',
-        message: 'SKU can only contain letters, numbers, hyphens, and underscores',
-      });
-      continue;
-    }
+    // 1. Optional SKU validation (if provided)
+    if (rawSku) {
+      if (rawSku.length < 3 || rawSku.length > 40) {
+        errors.push({
+          row: rowNum,
+          sku: rawSku,
+          field: 'sku',
+          message: 'SKU must be between 3 and 40 characters when provided',
+        });
+        continue;
+      }
 
-    if (seenSkusInFile.has(rawSku)) {
-      errors.push({
-        row: rowNum,
-        sku: rawSku,
-        field: 'sku',
-        message: `Duplicate SKU '${rawSku}' found in the import file`,
-      });
-      continue;
+      if (!/^[A-Za-z0-9_-]+$/.test(rawSku)) {
+        errors.push({
+          row: rowNum,
+          sku: rawSku,
+          field: 'sku',
+          message: 'SKU can only contain letters, numbers, hyphens, and underscores',
+        });
+        continue;
+      }
     }
-    seenSkusInFile.add(rawSku);
 
     // 2. Name validation
-    const name = (r.name || '').trim();
     if (!name || name.length < 2 || name.length > 150) {
       errors.push({
         row: rowNum,
@@ -157,7 +230,7 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
     }
 
     // 3. Price validation
-    const rawPrice = r.price !== undefined ? parseFloat(String(r.price)) : NaN;
+    const rawPrice = rawPriceVal !== '' ? parseFloat(rawPriceVal) : NaN;
     if (isNaN(rawPrice) || rawPrice < 0) {
       errors.push({
         row: rowNum,
@@ -168,19 +241,19 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       continue;
     }
 
-    // 4. Usage description validation
-    const usageDesc = (r.usage_description || r.usageDescription || '').trim();
-    if (!usageDesc || usageDesc.length < 10 || usageDesc.length > 1000) {
+    // 4. Optional Usage description validation
+    const usageDesc = String(r.usage_description || r.usageDescription || '').trim();
+    if (usageDesc && usageDesc.length > 1000) {
       errors.push({
         row: rowNum,
         sku: rawSku,
         field: 'usage_description',
-        message: 'Usage description is required and must be between 10 and 1000 characters',
+        message: 'Usage description must be 1000 characters or fewer',
       });
       continue;
     }
 
-    if (PHONE_NUMBER_PATTERN.test(usageDesc)) {
+    if (usageDesc && PHONE_NUMBER_PATTERN.test(usageDesc)) {
       errors.push({
         row: rowNum,
         sku: rawSku,
@@ -191,31 +264,40 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
     }
 
     // 5. Category resolution
-    let categoryId = defaultCategory ? defaultCategory.id : 1;
+    let categoryId: number | null = defaultCategory ? defaultCategory.id : null;
+    let categoryName = defaultCategory?.name || 'Uncategorized';
     const rawCatId = r.category_id || r.categoryId;
+    const rawCatName = String(r.category_name || '').trim();
     if (rawCatId && categoryMapById.has(parseInt(String(rawCatId), 10))) {
       categoryId = parseInt(String(rawCatId), 10);
-    } else if (r.category_name) {
-      const match = categoryMapByName.get(r.category_name.toLowerCase().trim());
-      if (match) categoryId = match;
+      categoryName = categories.find((c) => c.id === categoryId)?.name || categoryName;
+    } else if (rawCatName) {
+      const match = categoryMapByName.get(rawCatName.toLowerCase());
+      if (match) {
+        categoryId = match;
+        categoryName = categories.find((c) => c.id === match)?.name || rawCatName;
+      } else {
+        categoryId = null; // Will be auto-created on commit
+        categoryName = rawCatName;
+      }
     }
 
-    // 6. Check existing product in DB
-    const existing = await prisma.product.findUnique({
-      where: { sku: rawSku },
-      include: { category: true },
-    });
+    // 6. Match existing product in DB (by SKU if provided, else by exact name)
+    const existing =
+      (rawSku ? productBySku.get(rawSku) : undefined) ||
+      productByName.get(name.toLowerCase());
 
-    const isUpdate = !!existing;
-    if (isUpdate) {
-      updateCount++;
-    } else {
-      createCount++;
+    const productKey = existing ? `id:${existing.id}` : rawSku ? `sku:${rawSku}` : `name:${name.toLowerCase()}`;
+    const isUpdate = !!existing || seenProductsInFile.has(productKey);
+    if (!seenProductsInFile.has(productKey)) {
+      if (existing) updateCount++;
+      else createCount++;
+      seenProductsInFile.add(productKey);
     }
 
     const shortDesc =
-      (r.short_description || r.shortDescription || '').trim() ||
-      usageDesc.substring(0, 160).trim();
+      String(r.short_description || r.shortDescription || '').trim() ||
+      (usageDesc ? usageDesc.substring(0, 160).trim() : null);
 
     const rxReq =
       r.prescription_required === true ||
@@ -224,51 +306,66 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
       String(r.prescriptionRequired).toLowerCase() === 'true';
 
     const rawStockQty = r.stock_quantity ?? r.stockQuantity;
-    const stockQuantity = rawStockQty !== undefined && String(rawStockQty).trim() !== ''
-      ? Math.max(0, Math.floor(Number(rawStockQty) || 0))
-      : 0;
+    const stockQuantity =
+      rawStockQty !== undefined && String(rawStockQty).trim() !== '' && !isNaN(Number(rawStockQty))
+        ? Math.max(0, Math.floor(Number(rawStockQty)))
+        : 0;
 
     const rawLowThreshold = r.low_stock_threshold ?? r.lowStockThreshold;
-    const lowStockThreshold = rawLowThreshold !== undefined && String(rawLowThreshold).trim() !== ''
-      ? Math.max(0, Math.floor(Number(rawLowThreshold) || 0))
-      : 10;
+    const parsedLow =
+      rawLowThreshold !== undefined && String(rawLowThreshold).trim() !== '' && /^\d+(\.\d+)?$/.test(String(rawLowThreshold).trim())
+        ? Math.max(0, Math.floor(Number(rawLowThreshold)))
+        : 10;
 
     const rawGst = r.gst_rate ?? r.gstRate;
-    const gstRate = rawGst !== undefined && String(rawGst).trim() !== ''
-      ? Math.max(0, Math.min(100, Number(rawGst) || 0))
-      : 0;
+    const gstRate =
+      rawGst !== undefined && String(rawGst).trim() !== '' && !isNaN(Number(rawGst))
+        ? Math.max(0, Math.min(100, Number(rawGst)))
+        : 0;
 
     const rawTaxIncl = r.tax_inclusive ?? r.taxInclusive;
-    const taxInclusive = rawTaxIncl === undefined || String(rawTaxIncl).trim() === ''
-      ? true
-      : rawTaxIncl === true || String(rawTaxIncl).toLowerCase() === 'true';
+    const taxInclusive =
+      rawTaxIncl === undefined || String(rawTaxIncl).trim() === ''
+        ? true
+        : rawTaxIncl === true || String(rawTaxIncl).toLowerCase() === 'true';
 
-    const hsnCode = (r.hsn_code || r.hsnCode || '').trim() || null;
-    const unit = (r.unit || '').trim() || 'pcs';
+    const supplierName = String(r.Supplier || r.supplier || r.supplier_name || r.supplierName || '').trim() || null;
+    const medicineCompany = String(r['Medicine Company'] || r.medicine_company || r.medicineCompany || '').trim() || null;
+    const batchNo = String(r['Batch No'] || r.batch_no || r.batchNo || '').trim() || null;
+    const manufactureDate = parseFlexibleDate(r['Manufacture Date'] ?? r.manufacture_date ?? r.manufactureDate);
+    const expiryDate = parseFlexibleDate(r['Expiry Date'] ?? r.expiry_date ?? r.expiryDate);
+
+    const hsnCode = String(r.hsn_code || r.hsnCode || '').trim() || null;
+    const unit = String(r.unit || '').trim() || 'pcs';
 
     previewRows.push({
       row: rowNum,
       action: isUpdate ? 'update' : 'create',
-      sku: rawSku,
+      sku: rawSku || null,
       name,
+      supplierName,
+      medicineCompany,
+      batchNo,
+      manufactureDate,
+      expiryDate,
       price: rawPrice,
       usageDescription: usageDesc,
       categoryId,
-      categoryName: categories.find((c) => c.id === categoryId)?.name || 'Uncategorized',
+      categoryName,
       shortDescription: shortDesc,
-      packSize: (r.pack_size || r.packSize || '').trim() || null,
+      packSize: String(r.pack_size || r.packSize || '').trim() || null,
       unit,
       hsnCode,
       gstRate,
       taxInclusive,
       stockQuantity,
-      lowStockThreshold,
-      howToUse: (r.how_to_use || r.howToUse || '').trim() || null,
-      ingredients: (r.ingredients || '').trim() || null,
-      precautions: (r.precautions || '').trim() || null,
+      lowStockThreshold: parsedLow,
+      howToUse: String(r.how_to_use || r.howToUse || '').trim() || null,
+      ingredients: String(r.ingredients || '').trim() || null,
+      precautions: String(r.precautions || '').trim() || null,
       prescriptionRequired: rxReq,
-      imageUrl: (r.image_url || r.imageUrl || '').trim() || null,
-      internalNote: (r.internal_note || r.internalNote || '').trim() || null,
+      imageUrl: String(r.image_url || r.imageUrl || '').trim() || null,
+      internalNote: String(r.internal_note || r.internalNote || '').trim() || null,
       existingProduct: existing
         ? {
             id: existing.id,
@@ -281,7 +378,7 @@ export async function previewProductImport(rawInput: string | RawImportRow[]) {
   }
 
   return {
-    totalRows: rawRows.length,
+    totalRows: previewRows.length + errors.length,
     validCount: previewRows.length,
     errorCount: errors.length,
     createCount,
@@ -305,105 +402,247 @@ export async function commitProductImport(
 
   let createdCount = 0;
   let updatedCount = 0;
+  let batchesCreatedCount = 0;
 
-  await prisma.$transaction(async (tx) => {
-    for (const r of rows) {
-      const existing = await tx.product.findUnique({
-        where: { sku: r.sku },
+  await prisma.$transaction(
+    async (tx) => {
+      const [allCategories, allSuppliers, allProducts] = await Promise.all([
+        tx.productCategory.findMany({ where: { archivedAt: null } }),
+        tx.supplier.findMany({}),
+        tx.product.findMany({
+          where: { archivedAt: null },
+          select: { id: true, sku: true, name: true, price: true, unit: true, hsnCode: true, gstRate: true, taxInclusive: true, lowStockThreshold: true, medicineCompany: true },
+        }),
+      ]);
+
+      const categoryMap = new Map<string, number>();
+      allCategories.forEach((c) => categoryMap.set(c.name.toLowerCase().trim(), c.id));
+      let fallbackCatId = allCategories.find((c) => c.slug === 'uncategorized')?.id || allCategories[0]?.id;
+
+      const supplierMap = new Map<string, number>();
+      allSuppliers.forEach((s) => supplierMap.set(s.name.toLowerCase().trim(), s.id));
+
+      const productBySku = new Map<string, (typeof allProducts)[number]>();
+      const productByName = new Map<string, (typeof allProducts)[number]>();
+      const usedSkus = new Set<string>();
+      allProducts.forEach((p) => {
+        productBySku.set(p.sku.toUpperCase().trim(), p);
+        productByName.set(p.name.toLowerCase().trim(), p);
+        usedSkus.add(p.sku.toUpperCase().trim());
       });
 
-      if (existing) {
-        const hasPriceChange = Number(existing.price) !== Number(r.price);
-        const qty = Number(r.stockQuantity ?? existing.stockQuantity ?? 0);
-        const nextStockStatus = qty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+      let autoSkuCounter = allProducts.length + 1;
+      const generateUniqueSku = () => {
+        while (true) {
+          const candidate = `MED-${String(autoSkuCounter).padStart(4, '0')}`;
+          autoSkuCounter++;
+          if (!usedSkus.has(candidate)) {
+            usedSkus.add(candidate);
+            return candidate;
+          }
+        }
+      };
 
-        await tx.product.update({
-          where: { id: existing.id },
-          data: {
-            name: r.name,
-            price: r.price,
-            usageDescription: r.usageDescription,
-            categoryId: r.categoryId,
-            shortDescription: r.shortDescription,
-            packSize: r.packSize,
-            unit: r.unit || existing.unit || 'pcs',
-            hsnCode: r.hsnCode ?? existing.hsnCode,
-            gstRate: r.gstRate ?? existing.gstRate,
-            taxInclusive: r.taxInclusive ?? existing.taxInclusive,
-            stockQuantity: qty,
-            lowStockThreshold: r.lowStockThreshold ?? existing.lowStockThreshold ?? 10,
-            stockStatus: nextStockStatus,
-            stockUpdatedAt: new Date(),
-            stockUpdatedById: user.id,
-            howToUse: r.howToUse,
-            ingredients: r.ingredients,
-            precautions: r.precautions,
-            prescriptionRequired: r.prescriptionRequired,
-            imageUrl: r.imageUrl,
-            internalNote: r.internalNote,
-            // Imported products arrive as draft unless already approved
-            status: ProductStatuses.DRAFT,
-          },
-        });
+      const touchedProductIds = new Set<number>();
 
-        if (hasPriceChange) {
-          await tx.productPriceHistory.create({
+      for (const r of rows) {
+        let resolvedCategoryId: number | undefined = r.categoryId ? Number(r.categoryId) : undefined;
+        if (!resolvedCategoryId && r.categoryName) {
+          const catKey = String(r.categoryName).toLowerCase().trim();
+          resolvedCategoryId = categoryMap.get(catKey);
+          if (!resolvedCategoryId) {
+            const baseSlug = slugifyCategory(r.categoryName);
+            const slug = `${baseSlug}-${Math.floor(100 + Math.random() * 900)}`;
+            const newCat = await tx.productCategory.create({
+              data: {
+                name: String(r.categoryName).trim(),
+                slug,
+              },
+            });
+            resolvedCategoryId = newCat.id;
+            categoryMap.set(catKey, newCat.id);
+          }
+        }
+        if (!resolvedCategoryId) {
+          if (!fallbackCatId) {
+            const uncat = await tx.productCategory.create({
+              data: { name: 'Uncategorized', slug: 'uncategorized' },
+            });
+            fallbackCatId = uncat.id;
+          }
+          resolvedCategoryId = fallbackCatId;
+        }
+
+        let resolvedSupplierId: number | null = null;
+        if (r.supplierName && String(r.supplierName).trim()) {
+          const supName = String(r.supplierName).trim();
+          const supKey = supName.toLowerCase();
+          resolvedSupplierId = supplierMap.get(supKey) ?? null;
+          if (!resolvedSupplierId) {
+            const newSup = await tx.supplier.create({
+              data: { name: supName, active: true },
+            });
+            resolvedSupplierId = newSup.id;
+            supplierMap.set(supKey, newSup.id);
+          }
+        }
+
+        const rawSku = r.sku ? String(r.sku).trim().toUpperCase() : '';
+        const prodName = String(r.name).trim();
+        const existing =
+          (rawSku ? productBySku.get(rawSku) : undefined) ||
+          productByName.get(prodName.toLowerCase());
+
+        let productId: number;
+        if (existing) {
+          productId = existing.id;
+          const hasPriceChange = Number(existing.price) !== Number(r.price);
+
+          await tx.product.update({
+            where: { id: existing.id },
             data: {
-              productId: existing.id,
-              oldPrice: existing.price,
-              newPrice: r.price,
-              changedById: user.id,
-              reason: 'Bulk CSV import update',
+              ...(rawSku && rawSku !== existing.sku && !usedSkus.has(rawSku) ? { sku: rawSku } : {}),
+              name: prodName,
+              medicineCompany: r.medicineCompany ?? existing.medicineCompany,
+              price: r.price,
+              usageDescription: r.usageDescription || '',
+              categoryId: resolvedCategoryId,
+              shortDescription: r.shortDescription,
+              packSize: r.packSize,
+              unit: r.unit || existing.unit || 'pcs',
+              hsnCode: r.hsnCode ?? existing.hsnCode,
+              gstRate: r.gstRate ?? existing.gstRate,
+              taxInclusive: r.taxInclusive ?? existing.taxInclusive,
+              lowStockThreshold: r.lowStockThreshold ?? existing.lowStockThreshold ?? 10,
+              howToUse: r.howToUse,
+              ingredients: r.ingredients,
+              precautions: r.precautions,
+              prescriptionRequired: r.prescriptionRequired,
+              imageUrl: r.imageUrl,
+              internalNote: r.internalNote,
             },
           });
+
+          if (hasPriceChange) {
+            await tx.productPriceHistory.create({
+              data: {
+                productId: existing.id,
+                oldPrice: existing.price,
+                newPrice: r.price,
+                changedById: user.id,
+                reason: 'Bulk import update',
+              },
+            });
+          }
+          if (!touchedProductIds.has(existing.id)) {
+            updatedCount++;
+          }
+        } else {
+          const skuToUse = rawSku || generateUniqueSku();
+          const created = await tx.product.create({
+            data: {
+              sku: skuToUse,
+              name: prodName,
+              medicineCompany: r.medicineCompany || null,
+              price: r.price,
+              usageDescription: r.usageDescription || '',
+              categoryId: resolvedCategoryId,
+              shortDescription: r.shortDescription,
+              packSize: r.packSize,
+              unit: r.unit || 'pcs',
+              hsnCode: r.hsnCode || null,
+              gstRate: r.gstRate ?? 0,
+              taxInclusive: r.taxInclusive ?? true,
+              stockQuantity: Number(r.stockQuantity ?? 0),
+              lowStockThreshold: r.lowStockThreshold ?? 10,
+              howToUse: r.howToUse,
+              ingredients: r.ingredients,
+              precautions: r.precautions,
+              prescriptionRequired: r.prescriptionRequired,
+              imageUrl: r.imageUrl,
+              internalNote: r.internalNote,
+              status: ProductStatuses.DRAFT,
+              stockStatus: Number(r.stockQuantity ?? 0) > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK,
+              stockUpdatedAt: new Date(),
+              stockUpdatedById: user.id,
+              createdById: user.id,
+            },
+          });
+
+          const cached = {
+            id: created.id,
+            sku: created.sku,
+            name: created.name,
+            price: created.price,
+            unit: created.unit,
+            hsnCode: created.hsnCode,
+            gstRate: created.gstRate,
+            taxInclusive: created.taxInclusive,
+            lowStockThreshold: created.lowStockThreshold,
+            medicineCompany: created.medicineCompany,
+          };
+          productBySku.set(created.sku.toUpperCase(), cached);
+          productByName.set(created.name.toLowerCase(), cached);
+          productId = created.id;
+          createdCount++;
         }
-        updatedCount++;
-      } else {
-        const qty = Number(r.stockQuantity ?? 0);
-        const initialStockStatus = qty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
 
-        const created = await tx.product.create({
-          data: {
-            sku: r.sku,
-            name: r.name,
-            price: r.price,
-            usageDescription: r.usageDescription,
-            categoryId: r.categoryId,
-            shortDescription: r.shortDescription,
-            packSize: r.packSize,
-            unit: r.unit || 'pcs',
-            hsnCode: r.hsnCode || null,
-            gstRate: r.gstRate ?? 0,
-            taxInclusive: r.taxInclusive ?? true,
-            stockQuantity: qty,
-            lowStockThreshold: r.lowStockThreshold ?? 10,
-            howToUse: r.howToUse,
-            ingredients: r.ingredients,
-            precautions: r.precautions,
-            prescriptionRequired: r.prescriptionRequired,
-            imageUrl: r.imageUrl,
-            internalNote: r.internalNote,
-            status: ProductStatuses.DRAFT, // imported products arrive as draft
-            stockStatus: initialStockStatus,
-            stockUpdatedAt: new Date(),
-            stockUpdatedById: user.id,
-            createdById: user.id,
-          },
-        });
+        touchedProductIds.add(productId);
 
-        await tx.productStockHistory.create({
-          data: {
-            productId: created.id,
-            status: initialStockStatus,
-            changedById: user.id,
-            note: `CSV import initial stock (qty: ${qty})`,
-          },
-        });
+        const qty = Math.max(0, Math.floor(Number(r.stockQuantity ?? 0) || 0));
+        const hasBatchInfo = Boolean(
+          resolvedSupplierId || r.batchNo || r.manufactureDate || r.expiryDate || qty > 0
+        );
 
-        createdCount++;
+        if (hasBatchInfo) {
+          const mfgDate = r.manufactureDate ? new Date(r.manufactureDate) : null;
+          const expDate = r.expiryDate ? new Date(r.expiryDate) : null;
+          const batchNo = r.batchNo ? String(r.batchNo).trim() : null;
+
+          const existingBatch = await tx.productBatch.findFirst({
+            where: {
+              productId,
+              supplierId: resolvedSupplierId,
+              batchNo,
+              expiryDate: expDate && !isNaN(expDate.getTime()) ? expDate : null,
+              archivedAt: null,
+            },
+          });
+
+          if (existingBatch) {
+            await tx.productBatch.update({
+              where: { id: existingBatch.id },
+              data: {
+                price: r.price,
+                stockQuantity: qty,
+                manufactureDate: mfgDate && !isNaN(mfgDate.getTime()) ? mfgDate : existingBatch.manufactureDate,
+              },
+            });
+          } else {
+            await tx.productBatch.create({
+              data: {
+                productId,
+                supplierId: resolvedSupplierId,
+                batchNo,
+                manufactureDate: mfgDate && !isNaN(mfgDate.getTime()) ? mfgDate : null,
+                expiryDate: expDate && !isNaN(expDate.getTime()) ? expDate : null,
+                price: r.price,
+                stockQuantity: qty,
+                notes: 'Bulk import batch',
+                createdById: user.id,
+              },
+            });
+            batchesCreatedCount++;
+          }
+        }
       }
-    }
-  });
+
+      for (const productId of touchedProductIds) {
+        await syncProductStockFromBatches(tx, productId, user.id, 'Bulk import stock sync');
+      }
+    },
+    { timeout: 60000, maxWait: 10000 }
+  );
 
   await recordAuditLog({
     userId: user.id,
@@ -414,6 +653,7 @@ export async function commitProductImport(
       totalCommitted: rows.length,
       createdCount,
       updatedCount,
+      batchesCreatedCount,
     },
     ip,
     userAgent,
@@ -424,5 +664,6 @@ export async function commitProductImport(
     totalCommitted: rows.length,
     createdCount,
     updatedCount,
+    batchesCreatedCount,
   };
 }

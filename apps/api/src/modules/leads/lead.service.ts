@@ -10,9 +10,10 @@ import {
 import { recordAuditLog } from '../audit/audit.service';
 import { getSetting } from '../settings/settings.service';
 import { cancelOpenCadenceTasks, calculateStepDueAt } from '../cadences/cadence.service';
-import { addHours, addDays, setHours, setMinutes, setSeconds, setMilliseconds } from 'date-fns';
+import { addHours, addDays, setHours, setMinutes, setSeconds, setMilliseconds, format } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { generateScheduleVisits } from '../treatment-followup/schedule.engine';
+import { notifyTelecallerCheckIn } from '../notifications/celebration.helper';
 import { getBranchScheduleConfig, recomputeCaseAdherence } from '../treatment-followup/treatment.service';
 
 export interface CreateLeadInput {
@@ -1336,13 +1337,44 @@ export async function bookAppointmentForLead(
       },
     });
 
+    const now = new Date();
+
+    // Check if this booking is completing an active follow-up on a previously called lead
+    const [priorCallCount, openFollowUpTask] = await Promise.all([
+      tx.interaction.count({
+        where: { leadId: lead.id, type: 'call', archivedAt: null },
+      }),
+      tx.task.findFirst({
+        where: {
+          leadId: lead.id,
+          status: 'open',
+          OR: [
+            { cadenceKey: null },
+            { cadenceKey: { notIn: ['appointment.reminders', 'appointment.post_visit'] } },
+          ],
+        },
+        orderBy: { dueAt: 'asc' },
+      }),
+    ]);
+    const isFollowUpBooking = priorCallCount >= 1 && !!openFollowUpTask;
+
+    if (isFollowUpBooking && openFollowUpTask) {
+      await tx.task.update({
+        where: { id: openFollowUpTask.id },
+        data: {
+          status: 'done',
+          completedAt: now,
+          completedBy: user.id,
+        },
+      });
+    }
+
     // 3. Cancel open tasks from previous cadence (Acceptance Test 5 requirement!)
     await cancelOpenCadenceTasks(tx, 'lead', lead.id);
 
     // Clean doctor name to avoid duplicate prefix like "Dr. Dr. Suresh Kumar"
     const cleanDoctorName = input.doctorName.replace(/^Dr\.?\s*/i, '');
     const doctorDisplay = `Dr. ${cleanDoctorName}`;
-    const now = new Date();
 
     const timezone = (lead as any).branch?.timezone || 'Asia/Kolkata';
 
@@ -1414,14 +1446,15 @@ export async function bookAppointmentForLead(
       },
     });
 
-    // 6. Record interaction
+    // 6. Record interaction (count as follow-up call only when resolving an active follow-up task on a previously called lead)
+    const formattedApptTime = format(zonedAppointment, 'dd MMM yyyy, hh:mm a');
     await tx.interaction.create({
       data: {
-        type: 'status_change',
+        type: isFollowUpBooking ? 'call' : 'status_change',
         direction: 'outbound',
         userId: user.id,
         leadId: lead.id,
-        note: `Appointment booked with ${doctorDisplay} at ${input.startsAt}. ${input.note ? 'Note: ' + input.note : ''}`,
+        note: `${isFollowUpBooking ? 'Appointment booked during follow-up' : 'Appointment booked'} with ${doctorDisplay} for ${formattedApptTime}. ${input.note ? 'Note: ' + input.note : ''}`,
         occurredAt: new Date(),
       },
     });
@@ -1773,6 +1806,15 @@ export async function convertLead(
         occurredAt: new Date(),
       },
     });
+
+    if (lead.ownerId) {
+      await notifyTelecallerCheckIn(tx, {
+        telecallerId: lead.ownerId,
+        patientName: patient.name || lead.name,
+        caseId: patientCase.id,
+        leadId: lead.id,
+      });
+    }
 
     return { lead: updatedLead, patient, case: patientCase, redirectUrl };
   });

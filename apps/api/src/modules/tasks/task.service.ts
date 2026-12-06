@@ -102,12 +102,15 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
       where.AND.push({
         OR: [
           {
-            NOT: {
-              OR: [
-                { cadenceKey: { startsWith: 'appointment.post_visit' } },
-                { title: { contains: 'Post-Appointment' } },
-              ],
-            },
+            AND: [
+              {
+                OR: [
+                  { cadenceKey: null },
+                  { NOT: { cadenceKey: { startsWith: 'appointment.post_visit' } } },
+                ],
+              },
+              { NOT: { title: { contains: 'Post-Appointment' } } },
+            ],
           },
           { dueAt: { lte: now } },
         ],
@@ -354,12 +357,15 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
         {
           OR: [
             {
-              NOT: {
-                OR: [
-                  { cadenceKey: { startsWith: 'appointment.post_visit' } },
-                  { title: { contains: 'Post-Appointment' } },
-                ],
-              },
+              AND: [
+                {
+                  OR: [
+                    { cadenceKey: null },
+                    { NOT: { cadenceKey: { startsWith: 'appointment.post_visit' } } },
+                  ],
+                },
+                { NOT: { title: { contains: 'Post-Appointment' } } },
+              ],
             },
             { dueAt: { lte: now } },
           ],

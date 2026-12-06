@@ -592,6 +592,7 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
           userId?: string;
           section?: 'clinic' | 'product' | 'fulfillment';
           logType?: 'all' | 'new_lead' | 'follow_up';
+          status?: string;
           page?: string;
           pageSize?: string;
         };
@@ -603,6 +604,7 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
             userId: query.userId ? parseInt(query.userId, 10) : undefined,
             section: query.section,
             logType: query.logType,
+            status: query.status,
             page: query.page ? parseInt(query.page, 10) : 1,
             pageSize: query.pageSize ? parseInt(query.pageSize, 10) : 15,
           },

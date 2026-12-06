@@ -287,6 +287,16 @@
                 <span>Follow-up</span>
               </button>
             </div>
+            <select
+              v-model="clinicDetailState.status"
+              @change="loadSectionDetails('clinic', 1)"
+              aria-label="Filter clinic details by status"
+              class="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer"
+            >
+              <option v-for="opt in leadStatusOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
             <span class="text-xs font-semibold text-slate-500">
               {{ clinicDetailState.total }} records
             </span>
@@ -512,6 +522,16 @@
                 <span>Follow-up</span>
               </button>
             </div>
+            <select
+              v-model="productDetailState.status"
+              @change="loadSectionDetails('product', 1)"
+              aria-label="Filter product details by status"
+              class="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer"
+            >
+              <option v-for="opt in leadStatusOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
             <span class="text-xs font-semibold text-slate-500">
               {{ productDetailState.total }} records
             </span>
@@ -811,7 +831,7 @@ const isProductOnly = computed(() => ['product_sales_executive', 'product_caller
 const isManagingDirector = computed(() => ['owner', 'admin', 'super_admin', 'managing_director'].includes(userRoleCode.value));
 
 const loading = ref(false);
-const activePreset = ref('this_month');
+const activePreset = ref('today');
 const customStart = ref('');
 const customEnd = ref('');
 const selectedBranchId = ref<number | null>(null);
@@ -828,8 +848,18 @@ const presetButtons = [
 
 const activeReportTab = ref<'clinic' | 'orders' | 'fulfillment'>(isProductOnly.value ? 'orders' : 'clinic');
 const detailsIsManager = ref(false);
-const clinicDetailState = ref({ items: [] as any[], page: 1, totalPages: 1, total: 0, loading: false, logType: 'all' as 'all' | 'new_lead' | 'follow_up' });
-const productDetailState = ref({ items: [] as any[], page: 1, totalPages: 1, total: 0, loading: false, logType: 'all' as 'all' | 'new_lead' | 'follow_up' });
+const leadStatusOptions = [
+  { value: 'all', label: 'All Statuses' },
+  { value: 'new', label: 'New' },
+  { value: 'contacted', label: 'Contacted' },
+  { value: 'qualified', label: 'Qualified' },
+  { value: 'appointment_booked', label: 'Appointment Booked' },
+  { value: 'not_reachable', label: 'Not Reachable' },
+  { value: 'not_interested', label: 'Not Interested' },
+  { value: 'converted', label: 'Converted' },
+];
+const clinicDetailState = ref({ items: [] as any[], page: 1, totalPages: 1, total: 0, loading: false, logType: 'all' as 'all' | 'new_lead' | 'follow_up', status: 'all' });
+const productDetailState = ref({ items: [] as any[], page: 1, totalPages: 1, total: 0, loading: false, logType: 'all' as 'all' | 'new_lead' | 'follow_up', status: 'all' });
 const fulfillmentDetailState = ref({ items: [] as any[], page: 1, totalPages: 1, total: 0, loading: false });
 const telecallers = ref<any[]>([]);
 const clinicTelecallers = ref<any[]>([]);
@@ -992,6 +1022,10 @@ async function loadSectionDetails(section: 'clinic' | 'product' | 'fulfillment',
     const query: any = { section, page, pageSize: 15 };
     if (section !== 'fulfillment') {
       query.logType = (targetState.value as any).logType || 'all';
+      const statusVal = (targetState.value as any).status;
+      if (statusVal && statusVal !== 'all') {
+        query.status = statusVal;
+      }
     }
     if (activePreset.value === 'custom') {
       if (customStart.value) query.startDate = customStart.value;

@@ -89,7 +89,7 @@
               >
                 <option :value="null" disabled>{{ t('tasks.select_outcome') }}</option>
                 <option
-                  v-for="outcome in callOutcomes"
+                  v-for="outcome in visibleCallOutcomes"
                   :key="outcome.id"
                   :value="outcome.id"
                 >
@@ -470,9 +470,10 @@ const isNotInterestedOutcome = computed(() => {
   return code === 'NOT_INTERESTED' || label.includes('not interested');
 });
 
-const isAppointmentConfirmedOutcome = computed(() => {
-  const code = (selectedOutcome.value?.code || '').toUpperCase();
-  const label = (selectedOutcome.value?.labelEn || '').toLowerCase();
+const isAppointmentConfirmedEntry = (outcome: any) => {
+  if (!outcome) return false;
+  const code = (outcome.code || '').toUpperCase();
+  const label = (outcome.labelEn || '').toLowerCase();
   if (code === 'ORDER_CONFIRMED' || label.includes('order')) return false;
   return (
     code === 'APPOINTMENT_CONFIRMED' ||
@@ -480,6 +481,25 @@ const isAppointmentConfirmedOutcome = computed(() => {
     label.includes('ready to visit') ||
     label.includes('ready to come')
   );
+};
+
+const hasBookedAppointment = computed(() => {
+  if (!props.lead) return false;
+  if (props.lead.status === 'appointment_booked') return true;
+  return (
+    Array.isArray(props.lead.appointments) &&
+    props.lead.appointments.some((a: any) => a.status === 'booked')
+  );
+});
+
+const visibleCallOutcomes = computed(() => {
+  if (hasBookedAppointment.value) return callOutcomes.value;
+  return callOutcomes.value.filter((o) => !isAppointmentConfirmedEntry(o));
+});
+
+const isAppointmentConfirmedOutcome = computed(() => {
+  if (!hasBookedAppointment.value) return false;
+  return isAppointmentConfirmedEntry(selectedOutcome.value);
 });
 
 watch(selectedOutcome, (outcome) => {
@@ -501,10 +521,7 @@ watch(selectedOutcome, (outcome) => {
       (r: any) => (r.code || '').toUpperCase().includes('WRONG_NUMBER') || (r.labelEn || '').toLowerCase().includes('wrong number')
     );
     if (match) closedReasonId.value = match.id;
-  } else if (
-    code === 'APPOINTMENT_CONFIRMED' ||
-    (!label.includes('order') && ((label.includes('appointment') && label.includes('confirmed')) || label.includes('ready to visit') || label.includes('ready to come')))
-  ) {
+  } else if (hasBookedAppointment.value && isAppointmentConfirmedEntry(outcome)) {
     isCloseMode.value = false;
     deleteWrongNumberLead.value = false;
     if (!note.value || note.value.trim() === '') {

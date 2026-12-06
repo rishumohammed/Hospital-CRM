@@ -463,11 +463,6 @@
               <UIcon name="i-heroicons-building-office-2" class="w-3.5 h-3.5 text-slate-400" />
               <span>{{ lead.department.labelEn }}</span>
             </span>
-            <span v-if="lead.source?.labelEn" class="text-slate-300 dark:text-slate-600">•</span>
-            <span v-if="lead.source?.labelEn" class="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
-              <UIcon name="i-heroicons-megaphone" class="w-3.5 h-3.5 text-slate-400" />
-              <span>{{ lead.source.labelEn }}</span>
-            </span>
             <span class="text-slate-300 dark:text-slate-600">•</span>
 
             <!-- Assignee Pill -->

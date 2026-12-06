@@ -516,13 +516,20 @@
         <slot />
       </main>
     </div>
+
+    <CheckInCelebrationOverlay
+      :items="celebrationItems"
+      @dismiss="dismissCelebrations"
+      @open-item="openCelebrationItem"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import CheckInCelebrationOverlay, { type CelebrationItem } from '../components/CheckInCelebrationOverlay.vue';
 import { useAuthStore } from '../stores/auth';
 
 const { t } = useI18n();
@@ -769,10 +776,13 @@ const userRoleName = computed(() => {
   return 'Staff';
 });
 
-// Notifications
+// Notifications & Check-In Celebrations
+const router = useRouter();
 const isNotifOpen = ref(false);
 const notifications = ref<any[]>([]);
 const unreadNotifCount = ref(0);
+const celebrationItems = ref<CelebrationItem[]>([]);
+const seenCelebrationIds = new Set<number>();
 let notifPollTimer: any = null;
 
 const fetchNotifications = async () => {
@@ -783,11 +793,56 @@ const fetchNotifications = async () => {
     });
     if (res.ok) {
       const data = await res.json();
-      notifications.value = data.data || [];
+      const list = data.data || [];
+      notifications.value = list;
       unreadNotifCount.value = data.unreadCount || 0;
+
+      const newCelebrations = list.filter(
+        (n: any) => !n.readAt && n.type === 'checkin_celebration' && !seenCelebrationIds.has(n.id)
+      );
+      if (newCelebrations.length > 0) {
+        for (const c of newCelebrations) {
+          seenCelebrationIds.add(c.id);
+        }
+        celebrationItems.value = [
+          ...celebrationItems.value,
+          ...newCelebrations.map((c: any) => ({
+            id: c.id,
+            title: c.title,
+            body: c.body,
+            link: c.link,
+          })),
+        ];
+      }
     }
   } catch (err) {
     // Silent catch on poll
+  }
+};
+
+const dismissCelebrations = async () => {
+  const toMark = [...celebrationItems.value];
+  celebrationItems.value = [];
+  if (!authStore.token || toMark.length === 0) return;
+  try {
+    await Promise.all(
+      toMark.map((item) =>
+        fetch(`${apiBase}/notifications/${item.id}/read`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authStore.token}` },
+        })
+      )
+    );
+    fetchNotifications();
+  } catch (err) {
+    console.error(err);
+  }
+};
+
+const openCelebrationItem = async (item: CelebrationItem) => {
+  await dismissCelebrations();
+  if (item.link) {
+    router.push(item.link);
   }
 };
 
@@ -815,10 +870,22 @@ const markAllRead = async () => {
   }
 };
 
+watch(
+  () => authStore.token,
+  (token) => {
+    if (token) {
+      fetchNotifications();
+    } else {
+      celebrationItems.value = [];
+      seenCelebrationIds.clear();
+    }
+  }
+);
+
 onMounted(() => {
   authStore.fetchMe();
   fetchNotifications();
-  notifPollTimer = setInterval(fetchNotifications, 30000);
+  notifPollTimer = setInterval(fetchNotifications, 15000);
 });
 
 onUnmounted(() => {

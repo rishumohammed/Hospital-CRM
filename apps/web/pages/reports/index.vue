@@ -117,7 +117,7 @@ const authStore = useAuthStore();
 const api = useApi();
 
 const loading = ref(false);
-const selectedPeriod = ref<'today' | 'this_month'>('this_month');
+const selectedPeriod = ref<'today' | 'this_month'>('today');
 
 const stats = ref({
   executive: {
