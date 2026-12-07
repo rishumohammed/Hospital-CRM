@@ -14,7 +14,7 @@ export const purchaseRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.get(
       '/purchases',
-      { preHandler: [requirePermission(Permissions.PRODUCT_VIEW, 'product')] },
+      { preHandler: [requirePermission([Permissions.PURCHASE_VIEW, Permissions.PURCHASE_CREATE, Permissions.PURCHASE_MANAGE], 'product')] },
       async (req, reply) => {
         const query = req.query as {
           supplierId?: string;
@@ -36,7 +36,7 @@ export const purchaseRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.get(
       '/purchases/:id',
-      { preHandler: [requirePermission(Permissions.PRODUCT_VIEW, 'product')] },
+      { preHandler: [requirePermission([Permissions.PURCHASE_VIEW, Permissions.PURCHASE_CREATE, Permissions.PURCHASE_MANAGE], 'product')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const purchase = await getPurchaseById(parseInt(id, 10));
@@ -46,7 +46,7 @@ export const purchaseRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/purchases',
-      { preHandler: [requirePermission([Permissions.PRODUCT_CREATE, Permissions.PRODUCT_STOCK_UPDATE], 'product')] },
+      { preHandler: [requirePermission([Permissions.PURCHASE_CREATE, Permissions.PURCHASE_MANAGE], 'product')] },
       async (req, reply) => {
         const purchase = await createPurchase(req.body as any, req.user!);
         return reply.status(201).send(purchase);
@@ -55,7 +55,7 @@ export const purchaseRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/purchases/:id/payment',
-      { preHandler: [requirePermission([Permissions.PRODUCT_EDIT, Permissions.PRODUCT_STOCK_UPDATE], 'product')] },
+      { preHandler: [requirePermission([Permissions.PURCHASE_MANAGE], 'product')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const purchase = await recordPurchasePayment(parseInt(id, 10), req.body as any, req.user!);

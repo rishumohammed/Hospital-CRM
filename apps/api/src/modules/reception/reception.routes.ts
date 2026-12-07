@@ -54,6 +54,7 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
 
         const where: any = {
           startsAt: { gte: start, lte: end },
+          status: { not: 'cancelled' },
         };
 
         const roleCode = String(user.roleCode || '').toLowerCase();

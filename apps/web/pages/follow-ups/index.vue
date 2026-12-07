@@ -777,6 +777,8 @@
       :lead="selectedTask?.lead"
       :case-id="selectedTask?.case?.id"
       :task-id="selectedTask?.id"
+      :task-title="selectedTask?.title"
+      :appointments="selectedTask?.lead?.appointments || selectedTask?.case?.appointments"
       :recipient-name="selectedTask?.lead?.name || selectedTask?.case?.patient?.name"
       :recipient-phone="selectedTask?.lead?.mobile || selectedTask?.case?.patient?.mobileNorm"
       @close="isLogCallOpen = false"

@@ -40,12 +40,14 @@
 
         <!-- Suppliers & Purchase Entry -->
         <NuxtLink
+          v-if="authStore.hasPermission('supplier.view') || authStore.hasPermission('supplier.manage')"
           to="/products/suppliers"
           class="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
         >
           <span>Suppliers</span>
         </NuxtLink>
         <NuxtLink
+          v-if="authStore.hasPermission('purchase.view') || authStore.hasPermission('purchase.create') || authStore.hasPermission('purchase.manage')"
           to="/products/purchases"
           class="min-h-[40px] px-3.5 py-2 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 text-teal-700 dark:text-teal-300 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-2xs"
         >

@@ -69,6 +69,176 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
   const timezone = 'Asia/Kolkata';
   const zonedNow = toZonedTime(now, timezone);
 
+  // Today's Visits: show all patients booked for consultation today (non-cancelled appointments),
+  // matching Dashboard VISITING regardless of whether reminder tasks were already completed.
+  if (filter.due === 'today_visits' && filter.team !== 'product') {
+    const startOfToday = fromZonedTime(startOfDay(zonedNow), timezone);
+    const endOfToday = fromZonedTime(endOfDay(zonedNow), timezone);
+
+    const apptAnd: any[] = [
+      { startsAt: { gte: startOfToday, lte: endOfToday } },
+      { status: { not: 'cancelled' } },
+      { OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }] },
+    ];
+
+    const effectiveOwnerId = filter.ownerId || (scopedFilter as any).ownerId;
+    if (effectiveOwnerId) {
+      apptAnd.push({
+        OR: [
+          { lead: { ownerId: effectiveOwnerId } },
+          { case: { ownerId: effectiveOwnerId } },
+          { createdBy: effectiveOwnerId },
+        ],
+      });
+    }
+
+    if (user.branchIds?.length && !['owner', 'admin', 'super_admin'].includes((user.roleCode || '').toLowerCase())) {
+      apptAnd.push({ branchId: { in: user.branchIds } });
+    }
+
+    if (filter.priority) {
+      apptAnd.push({ lead: { priority: filter.priority } });
+    }
+
+    if (filter.search && filter.search.trim()) {
+      const s = filter.search.trim();
+      apptAnd.push({
+        OR: [
+          { doctorName: { contains: s } },
+          { lead: { name: { contains: s } } },
+          { lead: { mobile: { contains: s } } },
+          { lead: { mobileNorm: { contains: s } } },
+          { case: { patient: { name: { contains: s } } } },
+          { case: { patient: { mobileNorm: { contains: s } } } },
+        ],
+      });
+    }
+
+    const apptWhere = { AND: apptAnd };
+    const page = filter.page && filter.page > 0 ? filter.page : 1;
+    const pageSize = filter.pageSize && filter.pageSize > 0 ? Math.min(filter.pageSize, 100) : 50;
+    const skip = (page - 1) * pageSize;
+
+    const [total, appts] = await Promise.all([
+      prisma.appointment.count({ where: apptWhere }),
+      prisma.appointment.findMany({
+        where: apptWhere,
+        skip,
+        take: pageSize,
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        include: {
+          lead: {
+            select: {
+              id: true,
+              name: true,
+              mobile: true,
+              mobileNorm: true,
+              language: true,
+              concern: true,
+              status: true,
+              priority: true,
+              consentCalls: true,
+              consentWhatsapp: true,
+              consentSms: true,
+              firstResponseDueAt: true,
+              firstResponseAt: true,
+              slaBreached: true,
+              testimonialsSentCount: true,
+              leadType: true,
+              owner: { select: { id: true, name: true, email: true } },
+              department: { select: { id: true, code: true, labelEn: true, labelMl: true } },
+              source: { select: { id: true, code: true, labelEn: true, labelMl: true } },
+              productInterests: {
+                include: {
+                  product: { select: { id: true, name: true, sku: true, price: true } },
+                },
+              },
+              interactions: {
+                take: 1,
+                orderBy: { occurredAt: 'desc' },
+                select: {
+                  id: true,
+                  type: true,
+                  note: true,
+                  occurredAt: true,
+                  outcome: { select: { id: true, code: true, labelEn: true, labelMl: true } },
+                  user: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+          case: {
+            select: {
+              id: true,
+              stage: true,
+              careType: true,
+              owner: { select: { id: true, name: true, email: true } },
+              patient: { select: { id: true, patientCode: true, name: true, mobileNorm: true } },
+              department: { select: { id: true, code: true, labelEn: true, labelMl: true } },
+              interactions: {
+                take: 1,
+                orderBy: { occurredAt: 'desc' },
+                select: {
+                  id: true,
+                  type: true,
+                  note: true,
+                  occurredAt: true,
+                  outcome: { select: { id: true, code: true, labelEn: true, labelMl: true } },
+                  user: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const shouldMask = user.maskPhone;
+    const items = appts.map((a: any) => {
+      const apptSummary = { id: a.id, doctorName: a.doctorName, startsAt: a.startsAt, status: a.status };
+      return {
+        id: -a.id,
+        type: 'reminder',
+        title: `Clinic Visit: ${a.doctorName || 'Consultation'}`,
+        dueAt: a.startsAt,
+        priority: a.lead?.priority || 'hot',
+        status: a.status === 'visited' ? 'done' : 'open',
+        ownerId: a.lead?.owner?.id || a.case?.owner?.id || a.createdBy || null,
+        owner: a.lead?.owner || a.case?.owner || null,
+        leadId: a.leadId,
+        caseId: a.caseId,
+        lead: a.lead
+          ? {
+              ...a.lead,
+              mobile: shouldMask ? maskPhoneNumber(a.lead.mobile) : a.lead.mobile,
+              mobileNorm: shouldMask ? maskPhoneNumber(a.lead.mobileNorm) : a.lead.mobileNorm,
+              appointments: [apptSummary],
+            }
+          : null,
+        case: a.case
+          ? {
+              ...a.case,
+              patient: a.case.patient
+                ? {
+                    ...a.case.patient,
+                    mobileNorm: shouldMask ? maskPhoneNumber(a.case.patient.mobileNorm) : a.case.patient.mobileNorm,
+                  }
+                : null,
+              appointments: [apptSummary],
+            }
+          : null,
+      };
+    });
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
   // Status Filter (default 'open')
   const status = filter.status || 'open';
   if (status !== 'all') {

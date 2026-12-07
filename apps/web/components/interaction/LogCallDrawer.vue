@@ -435,6 +435,8 @@ const props = defineProps<{
   lead?: any;
   caseId?: number;
   taskId?: number;
+  taskTitle?: string;
+  appointments?: any[];
   recipientName?: string;
   recipientPhone?: string;
 }>();
@@ -484,12 +486,21 @@ const isAppointmentConfirmedEntry = (outcome: any) => {
 };
 
 const hasBookedAppointment = computed(() => {
-  if (!props.lead) return false;
-  if (props.lead.status === 'appointment_booked') return true;
-  return (
-    Array.isArray(props.lead.appointments) &&
+  if (props.lead?.status === 'appointment_booked') return true;
+  if (
+    Array.isArray(props.lead?.appointments) &&
     props.lead.appointments.some((a: any) => a.status === 'booked')
-  );
+  ) {
+    return true;
+  }
+  if (
+    Array.isArray(props.appointments) &&
+    props.appointments.some((a: any) => a.status === 'booked')
+  ) {
+    return true;
+  }
+  const t = (props.taskTitle || '').toLowerCase();
+  return t.includes('appointment') || t.includes('clinic visit');
 });
 
 const visibleCallOutcomes = computed(() => {

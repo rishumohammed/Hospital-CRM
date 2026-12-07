@@ -95,6 +95,11 @@ export const Permissions = {
   PRODUCT_LEAD_EDIT: 'product_lead.edit',
   PRODUCT_LEAD_REASSIGN: 'product_lead.reassign',
   PRODUCT_REPORT_VIEW: 'product_report.view',
+  SUPPLIER_VIEW: 'supplier.view',
+  SUPPLIER_MANAGE: 'supplier.manage',
+  PURCHASE_VIEW: 'purchase.view',
+  PURCHASE_CREATE: 'purchase.create',
+  PURCHASE_MANAGE: 'purchase.manage',
 
   // Order & Customer Fulfillment Permissions
   ORDER_VIEW: 'order.view',
