@@ -458,14 +458,80 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           select: { status: true },
         });
 
-        const updated = await prisma.appointment.update({
-          where: { id },
-          data: {
-            status: parsed.data.status,
-            ...(parsed.data.startsAt ? { startsAt: new Date(parsed.data.startsAt) } : {}),
-            updatedAt: new Date(),
-          },
+        const updated = await prisma.$transaction(async (tx) => {
+          const appt = await tx.appointment.update({
+            where: { id },
+            data: {
+              status: parsed.data.status,
+              ...(parsed.data.startsAt ? { startsAt: new Date(parsed.data.startsAt) } : {}),
+              updatedAt: new Date(),
+            },
+          });
+
+          if (parsed.data.status === 'missed' && prev?.status !== 'missed' && appt.leadId) {
+            await tx.task.updateMany({
+              where: {
+                leadId: appt.leadId,
+                status: 'open',
+                cadenceKey: { in: ['appointment.reminders', 'appointment.post_visit'] },
+              },
+              data: { status: 'cancelled' },
+            });
+
+            const lead = await tx.lead.findUnique({
+              where: { id: appt.leadId },
+              select: { id: true, name: true, status: true, priority: true, ownerId: true },
+            });
+
+            if (lead) {
+              if (lead.status === LeadStatuses.APPOINTMENT_BOOKED) {
+                await tx.lead.update({
+                  where: { id: lead.id },
+                  data: { status: LeadStatuses.CONTACTED },
+                });
+              }
+
+              await tx.task.create({
+                data: {
+                  leadId: lead.id,
+                  ownerId: lead.ownerId || req.user!.id,
+                  type: 'call',
+                  title: `Missed Appointment Recovery: ${lead.name}`,
+                  dueAt: new Date(),
+                  priority: lead.priority || 'warm',
+                  status: 'open',
+                  cadenceKey: null,
+                },
+              });
+
+              await tx.interaction.create({
+                data: {
+                  leadId: lead.id,
+                  userId: req.user!.id,
+                  type: 'status_change',
+                  direction: 'outbound',
+                  note: `Appointment #${id} marked as missed and moved to follow-up.`,
+                  occurredAt: new Date(),
+                },
+              });
+            }
+          }
+
+          return appt;
         });
+
+        if (parsed.data.status === 'missed' && prev?.status !== 'missed') {
+          await recordAuditLog({
+            userId: req.user!.id,
+            action: 'APPOINTMENT_MISSED',
+            entity: 'appointment',
+            entityId: id,
+            before: { status: prev?.status || null },
+            after: { status: 'missed', leadId: updated.leadId },
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+          });
+        }
 
         if (parsed.data.status === 'visited' && updated.leadId) {
           await prisma.task.updateMany({
