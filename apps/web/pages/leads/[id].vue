@@ -197,6 +197,30 @@
         </div>
       </div>
 
+      <!-- Active Booked Appointment Banner -->
+      <div
+        v-if="activeBookedAppointment && lead.status !== 'converted' && lead.leadType !== 'product'"
+        class="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-sky-950 dark:text-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+      >
+        <div class="flex items-center space-x-3">
+          <span class="text-2xl">📅</span>
+          <div>
+            <p class="font-semibold text-sm">Upcoming Appointment Booked</p>
+            <p class="text-xs text-sky-700 dark:text-sky-300 mt-0.5">
+              Scheduled for {{ formatApptDateTime(activeBookedAppointment.startsAt) }}
+            </p>
+          </div>
+        </div>
+        <button
+          v-if="canCancelBooking"
+          type="button"
+          @click="openCancelApptModal"
+          class="px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto min-h-[36px]"
+        >
+          <span>Cancel Booking</span>
+        </button>
+      </div>
+
       <!-- Converted Notification Banner (Treatment Leads Only) -->
       <div
         v-if="lead.status === 'converted' && lead.leadType !== 'product'"
@@ -709,6 +733,67 @@
       @booked="fetchLead"
     />
 
+    <!-- Cancel Booking & Move to Follow-up Modal -->
+    <div
+      v-if="showCancelApptModal && activeBookedAppointment"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700">
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Cancel Booking &amp; Move to Follow-up</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Scheduled: {{ formatApptDateTime(activeBookedAppointment.startsAt) }}
+            </p>
+          </div>
+          <button @click="showCancelApptModal = false" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+
+        <form @submit.prevent="submitCancelBooking" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Next Follow-up Date &amp; Time</label>
+            <input
+              v-model="cancelApptForm.followUpAt"
+              type="datetime-local"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            />
+            <p class="text-[11px] text-slate-400 mt-1">
+              Cancels the appointment, reverts lead status to Contacted, and creates an open follow-up task.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Reason / Note (Optional)</label>
+            <textarea
+              v-model="cancelApptForm.reason"
+              rows="2"
+              placeholder="Patient requested to reschedule / could not make it..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            ></textarea>
+          </div>
+
+          <div v-if="cancelApptError" class="text-xs text-rose-600 font-medium">{{ cancelApptError }}</div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              @click="showCancelApptModal = false"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 min-h-[40px]"
+            >
+              Keep Booking
+            </button>
+            <button
+              type="submit"
+              :disabled="isSubmittingCancelAppt"
+              class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold min-h-[40px]"
+            >
+              {{ isSubmittingCancelAppt ? 'Cancelling...' : 'Cancel & Move to Follow-up' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Mark Visited & Clinical Decision Modal -->
     <div
       v-if="showConvertModal"
@@ -965,6 +1050,68 @@ const handleLeadReassigned = async () => {
 
 const showLogCallDrawer = ref(false);
 const showBookApptModal = ref(false);
+const showCancelApptModal = ref(false);
+const isSubmittingCancelAppt = ref(false);
+const cancelApptError = ref('');
+const cancelApptForm = ref({
+  reason: '',
+  followUpAt: '',
+});
+
+const activeBookedAppointment = computed(() => {
+  return lead.value?.appointments?.find((a: any) => a.status === 'booked') || null;
+});
+
+const canCancelBooking = computed(() => {
+  return authStore.hasPermission('visit.mark') || authStore.hasPermission('lead.edit');
+});
+
+function formatApptDateTime(iso: string) {
+  return new Date(iso).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function toLocalDateTimeInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function openCancelApptModal() {
+  cancelApptError.value = '';
+  cancelApptForm.value = {
+    reason: '',
+    followUpAt: toLocalDateTimeInput(new Date()),
+  };
+  showCancelApptModal.value = true;
+}
+
+async function submitCancelBooking() {
+  if (!activeBookedAppointment.value) return;
+  isSubmittingCancelAppt.value = true;
+  cancelApptError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/reception/appointments/${activeBookedAppointment.value.id}/cancel`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        reason: cancelApptForm.value.reason.trim() || undefined,
+        followUpAt: cancelApptForm.value.followUpAt ? new Date(cancelApptForm.value.followUpAt).toISOString() : undefined,
+      },
+    });
+    showCancelApptModal.value = false;
+    await fetchLead();
+  } catch (err: any) {
+    cancelApptError.value = err?.data?.error?.message || 'Failed to cancel booking';
+  } finally {
+    isSubmittingCancelAppt.value = false;
+  }
+}
 
 const showConvertModal = ref(false);
 const convertNote = ref('');

@@ -560,6 +560,7 @@ export async function getTelecallerAuditReport(
       let productFollowUpLogs = 0;
       const seenFreshLogLeadIds = new Set<number>();
       for (const lg of logs) {
+        if (lg.type === 'status_change' || lg.type === 'visit') continue;
         const lId = lg.lead?.id || lg.leadId;
         const isProd = lg.lead?.leadType === 'product';
         const isFresh = Boolean(lId && lg.lead?.createdAt && lg.lead.createdAt >= start && lg.lead.createdAt <= end);
@@ -724,21 +725,10 @@ export async function getTelecallerAuditReport(
         prisma.appointment.count({
           where: {
             createdAt: { gte: start, lte: end },
-            status: { in: ['scheduled', 'confirmed', 'booked', 'pending'] },
-            caseId: null,
-            AND: [
-              {
-                OR: [
-                  { leadId: null },
-                  { lead: { status: { notIn: ['visited', 'converted'] } } },
-                ],
-              },
-              {
-                OR: [
-                  { lead: { ownerId: tc.id } },
-                  { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
-                ],
-              },
+            status: { not: 'cancelled' },
+            OR: [
+              { lead: { ownerId: tc.id } },
+              { AND: [{ OR: [{ leadId: null }, { lead: { ownerId: null } }] }, { createdBy: tc.id }] },
             ],
             ...(params.branchId ? { branchId: params.branchId } : {}),
           },
@@ -766,10 +756,7 @@ export async function getTelecallerAuditReport(
       ]);
 
       const patientsVisited = Math.max(convertedClinicalLeadsPeriod, visitedCasesPeriod + visitedApptsPeriod);
-      const appointmentsBooked = Math.max(
-        bookedLeadsPeriod + convertedClinicalLeadsPeriod,
-        patientsVisited + pendingAppointmentsPeriod
-      );
+      const appointmentsBooked = pendingAppointmentsPeriod;
 
       const effectivePatientLeads = patientLeads;
       const effectiveProductLeads = productLeads;
@@ -1805,9 +1792,9 @@ export async function getReportsLandingStats(
     callbackCompliance: auditTotals.callbackCompliance ?? 100,
     freshLeads: auditFresh,
     followUpLogs: auditFollowUps,
-    appointmentsBooked: isManager
-      ? (auditSummary.clinicTotals.appointmentsBooked || 0) + (auditSummary.productTotals.ordersConfirmed || 0)
-      : auditBooked,
+    appointmentsBooked: isProdUser
+      ? (auditSummary.productTotals.ordersConfirmed || 0)
+      : (auditSummary.clinicTotals.appointmentsBooked || 0),
     visited: isManager ? (auditSummary.clinicTotals.patientsVisited || 0) : auditVisited,
     leadsToVisitRate: auditFresh > 0 ? Number(((auditVisited / auditFresh) * 100).toFixed(1)) : 0,
   };

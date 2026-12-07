@@ -11,6 +11,11 @@ const appointmentStatusSchema = z.object({
   startsAt: z.string().datetime().optional(),
 });
 
+const cancelAppointmentSchema = z.object({
+  reason: z.string().max(500).optional(),
+  followUpAt: z.string().optional(),
+});
+
 const walkInSchema = z.object({
   name: z.string().min(1).max(100),
   mobile: z.string().min(6).max(20),
@@ -298,6 +303,138 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         });
 
         return reply.send(result);
+      }
+    );
+
+    // 2b. Cancel Booking & Move to Follow-up
+    authGroup.post(
+      '/reception/appointments/:id/cancel',
+      { preHandler: [requirePermission([Permissions.VISIT_MARK, Permissions.LEAD_EDIT])] },
+      async (req, reply) => {
+        const id = Number((req.params as any).id);
+        if (!id) return reply.status(400).send({ error: { code: 'BAD_REQUEST', message: 'Invalid appointment ID' } });
+
+        const parsed = cancelAppointmentSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', details: parsed.error.issues } });
+        }
+
+        const reason = parsed.data.reason?.trim() || undefined;
+        const nextFollowUpAt = parsed.data.followUpAt ? new Date(parsed.data.followUpAt) : new Date();
+        if (isNaN(nextFollowUpAt.getTime())) {
+          return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Invalid followUpAt date' } });
+        }
+
+        try {
+          const result = await prisma.$transaction(async (tx) => {
+            const appt = await tx.appointment.findUnique({
+              where: { id },
+              include: { lead: true },
+            });
+            if (!appt) {
+              throw Object.assign(new Error('Appointment not found'), { statusCode: 404 });
+            }
+            if (appt.status === 'visited') {
+              throw Object.assign(new Error('Cannot cancel an appointment that has already been visited'), { statusCode: 400 });
+            }
+            if (appt.status === 'cancelled') {
+              throw Object.assign(new Error('Appointment is already cancelled'), { statusCode: 400 });
+            }
+
+            await tx.appointment.update({
+              where: { id },
+              data: { status: 'cancelled' },
+            });
+
+            let followUpTaskId: number | null = null;
+            if (appt.leadId && appt.lead) {
+              await tx.task.updateMany({
+                where: {
+                  leadId: appt.leadId,
+                  status: 'open',
+                  cadenceKey: { in: ['appointment.reminders', 'appointment.post_visit'] },
+                },
+                data: { status: 'cancelled' },
+              });
+
+              if (appt.lead.status === LeadStatuses.APPOINTMENT_BOOKED) {
+                await tx.lead.update({
+                  where: { id: appt.leadId },
+                  data: { status: LeadStatuses.CONTACTED },
+                });
+              }
+
+              const followUpTask = await tx.task.create({
+                data: {
+                  leadId: appt.leadId,
+                  ownerId: appt.lead.ownerId || req.user!.id,
+                  type: 'call',
+                  title: `Follow-up (Booking Cancelled): ${appt.lead.name}`,
+                  dueAt: nextFollowUpAt,
+                  priority: appt.lead.priority || 'warm',
+                  status: 'open',
+                  cadenceKey: null,
+                },
+              });
+              followUpTaskId = followUpTask.id;
+
+              await tx.interaction.create({
+                data: {
+                  leadId: appt.leadId,
+                  userId: req.user!.id,
+                  type: 'status_change',
+                  direction: 'outbound',
+                  note: reason
+                    ? `Appointment #${id} cancelled and moved to follow-up. Reason: ${reason}`
+                    : `Appointment #${id} cancelled and moved to follow-up.`,
+                  occurredAt: new Date(),
+                },
+              });
+            }
+
+            return {
+              ok: true,
+              appointmentId: id,
+              status: 'cancelled',
+              previousStatus: appt.status,
+              leadId: appt.leadId,
+              movedToFollowUp: Boolean(appt.leadId),
+              followUpTaskId,
+            };
+          });
+
+          await recordAuditLog({
+            userId: req.user!.id,
+            action: 'APPOINTMENT_CANCELLED',
+            entity: 'appointment',
+            entityId: id,
+            before: { status: result.previousStatus },
+            after: {
+              status: 'cancelled',
+              leadId: result.leadId,
+              reason: reason || null,
+              followUpAt: nextFollowUpAt.toISOString(),
+              followUpTaskId: result.followUpTaskId,
+            },
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+          });
+
+          return reply.send({
+            ok: result.ok,
+            appointmentId: result.appointmentId,
+            status: result.status,
+            movedToFollowUp: result.movedToFollowUp,
+            followUpTaskId: result.followUpTaskId,
+          });
+        } catch (err: any) {
+          if (err?.statusCode) {
+            return reply.status(err.statusCode).send({
+              error: { code: err.statusCode === 404 ? 'NOT_FOUND' : 'BAD_REQUEST', message: err.message },
+            });
+          }
+          throw err;
+        }
       }
     );
 
