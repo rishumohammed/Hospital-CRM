@@ -3,6 +3,7 @@ import { UserContext, scopeWhere, getEffectiveScope } from '../rbac/scope';
 import { Permissions, CaseStages, LeadStatuses } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay } from 'date-fns';
+import { parseBoundaryInTz } from '../../utils/date';
 
 export interface AdmissionReportParams {
   branchId?: number;
@@ -1361,11 +1362,13 @@ export async function getTelecallerPerformance(
   const effectiveBranchId = params.branchId || (user.roleCode === 'center_head' ? (user.branchIds?.[0] || (user as any).branchId || null) : null);
 
   const targetDateStr = params.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-  const startOfPeriod = params.startDate ? new Date(params.startDate) : new Date(`${targetDateStr}T00:00:00.000+05:30`);
+  const startOfPeriod = params.startDate
+    ? parseBoundaryInTz(params.startDate, false)
+    : new Date(`${targetDateStr}T00:00:00.000+05:30`);
   const endOfPeriod = params.endDate
-    ? new Date(params.endDate)
+    ? parseBoundaryInTz(params.endDate, true)
     : params.startDate
-    ? new Date(new Date(params.startDate).setHours(23, 59, 59, 999))
+    ? parseBoundaryInTz(params.startDate, true)
     : new Date(`${targetDateStr}T23:59:59.999+05:30`);
 
   const kolkataDateParts = new Intl.DateTimeFormat('en-CA', {
@@ -1863,11 +1866,13 @@ export async function getTeamPerformance(
   user: UserContext
 ) {
   const targetDateStr = params.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-  const startOfPeriod = params.startDate ? new Date(params.startDate) : new Date(`${targetDateStr}T00:00:00.000+05:30`);
+  const startOfPeriod = params.startDate
+    ? parseBoundaryInTz(params.startDate, false)
+    : new Date(`${targetDateStr}T00:00:00.000+05:30`);
   const endOfPeriod = params.endDate
-    ? new Date(params.endDate)
+    ? parseBoundaryInTz(params.endDate, true)
     : params.startDate
-    ? new Date(new Date(params.startDate).setHours(23, 59, 59, 999))
+    ? parseBoundaryInTz(params.startDate, true)
     : new Date(`${targetDateStr}T23:59:59.999+05:30`);
 
   const kolkataDateParts = new Intl.DateTimeFormat('en-CA', {

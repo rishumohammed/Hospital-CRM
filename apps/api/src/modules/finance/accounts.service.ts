@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { parseBoundaryInTz } from '../../utils/date';
 import {
   round2,
   CreateExpenseInput,
@@ -49,13 +50,12 @@ export async function getAccountsSummary(filters: {
     paymentWhere.paymentDate = {};
     expenseWhere.expenseDate = {};
     if (filters.fromDate) {
-      const start = new Date(filters.fromDate);
+      const start = parseBoundaryInTz(filters.fromDate, false);
       paymentWhere.paymentDate.gte = start;
       expenseWhere.expenseDate.gte = start;
     }
     if (filters.toDate) {
-      const end = new Date(filters.toDate);
-      end.setHours(23, 59, 59, 999);
+      const end = parseBoundaryInTz(filters.toDate, true);
       paymentWhere.paymentDate.lte = end;
       expenseWhere.expenseDate.lte = end;
     }
@@ -172,13 +172,12 @@ export async function getAccountsLedger(filters: {
     paymentWhere.paymentDate = {};
     expenseWhere.expenseDate = {};
     if (filters.fromDate) {
-      const start = new Date(filters.fromDate);
+      const start = parseBoundaryInTz(filters.fromDate, false);
       paymentWhere.paymentDate.gte = start;
       expenseWhere.expenseDate.gte = start;
     }
     if (filters.toDate) {
-      const end = new Date(filters.toDate);
-      end.setHours(23, 59, 59, 999);
+      const end = parseBoundaryInTz(filters.toDate, true);
       paymentWhere.paymentDate.lte = end;
       expenseWhere.expenseDate.lte = end;
     }
@@ -344,12 +343,8 @@ export async function listExpenses(filters: {
   if (filters.paymentMethod && filters.paymentMethod !== 'all') where.paymentMethod = filters.paymentMethod;
   if (filters.fromDate || filters.toDate) {
     where.expenseDate = {};
-    if (filters.fromDate) where.expenseDate.gte = new Date(filters.fromDate);
-    if (filters.toDate) {
-      const end = new Date(filters.toDate);
-      end.setHours(23, 59, 59, 999);
-      where.expenseDate.lte = end;
-    }
+    if (filters.fromDate) where.expenseDate.gte = parseBoundaryInTz(filters.fromDate, false);
+    if (filters.toDate) where.expenseDate.lte = parseBoundaryInTz(filters.toDate, true);
   }
   if (filters.search?.trim()) {
     const q = filters.search.trim();

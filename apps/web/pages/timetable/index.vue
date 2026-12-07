@@ -344,7 +344,7 @@ const branches = ref<any[]>([]);
 const allCatalog = ref<any[]>([]);
 
 const filters = reactive({
-  date: new Date().toISOString().slice(0, 10),
+  date: formatLocalDateYMD(),
   category: 'all' as 'all' | 'therapy' | 'physiotherapy',
   branchId: null as number | null,
 });

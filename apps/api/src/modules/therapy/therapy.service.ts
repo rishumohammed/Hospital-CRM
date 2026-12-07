@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { dayRangeInTz } from '../../utils/date';
 import { assertNoTimeOverlap, resolveTimeWindowMinutes } from './schedule-conflict.service';
 import {
   round2,
@@ -49,10 +50,7 @@ export async function listTherapySessions(filters: {
   }
 
   if (filters.date) {
-    const start = new Date(filters.date);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(filters.date);
-    end.setHours(23, 59, 59, 999);
+    const { start, end } = dayRangeInTz(filters.date);
     where.scheduledDate = { gte: start, lte: end };
   }
 
@@ -470,11 +468,7 @@ export async function getDailyTimetable(filters: {
   category?: 'therapy' | 'physiotherapy';
   therapistId?: number;
 }) {
-  const targetDate = filters.date ? new Date(filters.date) : new Date();
-  const dayStart = new Date(targetDate);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(targetDate);
-  dayEnd.setHours(23, 59, 59, 999);
+  const { start: dayStart, end: dayEnd } = dayRangeInTz(filters.date || new Date());
 
   const sessionWhere: any = {
     scheduledDate: { gte: dayStart, lte: dayEnd },

@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { dayRangeInTz } from '../../utils/date';
 
 export interface TimeOverlapCheckInput {
   patientId: number;
@@ -80,10 +81,7 @@ export async function assertNoTimeOverlap(
   txOrPrisma: any,
   input: TimeOverlapCheckInput
 ): Promise<void> {
-  const dayStart = new Date(input.scheduledDate);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(input.scheduledDate);
-  dayEnd.setHours(23, 59, 59, 999);
+  const { start: dayStart, end: dayEnd } = dayRangeInTz(input.scheduledDate);
 
   const target = resolveTimeWindowMinutes(
     input.scheduledDate,

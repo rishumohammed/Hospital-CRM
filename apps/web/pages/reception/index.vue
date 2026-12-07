@@ -378,7 +378,7 @@ const stats = ref({
   availableBeds: 0,
 });
 const loading = ref(false);
-const selectedDate = ref(new Date().toISOString().slice(0, 10));
+const selectedDate = ref(formatLocalDateYMD());
 const searchQuery = ref('');
 const activeKpiFilter = ref<'all' | 'arrived' | 'waiting'>('all');
 const checkingInId = ref<number | null>(null);

@@ -3,8 +3,9 @@ import { UserContext, scopeWhere } from '../rbac/scope';
 import { Permissions, LeadStatuses } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay, format } from 'date-fns';
+import { APP_TIMEZONE, parseBoundaryInTz } from '../../utils/date';
 
-const TIMEZONE = 'Asia/Kolkata';
+const TIMEZONE = APP_TIMEZONE;
 
 export interface BusinessReportDateParams {
   startDate?: string;
@@ -30,11 +31,11 @@ export function resolveDateBoundaries(startDate?: string, endDate?: string) {
   let end: Date;
 
   if (startDate && endDate) {
-    start = fromZonedTime(startOfDay(new Date(startDate)), TIMEZONE);
-    end = fromZonedTime(endOfDay(new Date(endDate)), TIMEZONE);
+    start = parseBoundaryInTz(startDate, false, TIMEZONE);
+    end = parseBoundaryInTz(endDate, true, TIMEZONE);
   } else if (startDate && !endDate) {
-    start = fromZonedTime(startOfDay(new Date(startDate)), TIMEZONE);
-    end = fromZonedTime(endOfDay(new Date(startDate)), TIMEZONE);
+    start = parseBoundaryInTz(startDate, false, TIMEZONE);
+    end = parseBoundaryInTz(startDate, true, TIMEZONE);
   } else {
     const year = zonedNow.getFullYear();
     const month = zonedNow.getMonth();
@@ -1756,10 +1757,13 @@ export async function getReportsLandingStats(
     'auditor',
   ].includes((user.roleCode || '').toLowerCase());
 
+  const startIstDate = format(toZonedTime(start, TIMEZONE), 'yyyy-MM-dd');
+  const endIstDate = format(toZonedTime(end, TIMEZONE), 'yyyy-MM-dd');
+
   const gstSummary = await getGstSummaryReport(
     {
-      startDate: start.toISOString(),
-      endDate: end.toISOString(),
+      startDate: startIstDate,
+      endDate: endIstDate,
       branchId: params.branchId,
     },
     user
@@ -1767,8 +1771,8 @@ export async function getReportsLandingStats(
 
   const auditSummary = await getTelecallerAuditReport(
     {
-      startDate: start.toISOString(),
-      endDate: end.toISOString(),
+      startDate: startIstDate,
+      endDate: endIstDate,
       branchId: params.branchId,
     },
     user
@@ -1968,12 +1972,8 @@ export async function getGstSummaryReport(
   _user: UserContext
 ) {
   const dateFilter: any = {};
-  if (params.startDate) dateFilter.gte = new Date(params.startDate);
-  if (params.endDate) {
-    const end = new Date(params.endDate);
-    end.setHours(23, 59, 59, 999);
-    dateFilter.lte = end;
-  }
+  if (params.startDate) dateFilter.gte = parseBoundaryInTz(params.startDate, false, TIMEZONE);
+  if (params.endDate) dateFilter.lte = parseBoundaryInTz(params.endDate, true, TIMEZONE);
 
   const orderWhere: any = { status: { not: 'cancelled' } };
   if (params.startDate || params.endDate) orderWhere.createdAt = dateFilter;

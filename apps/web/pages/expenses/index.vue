@@ -286,7 +286,7 @@ const expenseForm = reactive({
   vendorName: '',
   amount: 0,
   paymentMethod: 'bank_transfer',
-  expenseDate: new Date().toISOString().slice(0, 10),
+  expenseDate: formatLocalDateYMD(),
   referenceNumber: '',
   notes: '',
 });
@@ -340,7 +340,7 @@ const openExpenseModal = () => {
   expenseForm.vendorName = '';
   expenseForm.amount = 0;
   expenseForm.paymentMethod = 'bank_transfer';
-  expenseForm.expenseDate = new Date().toISOString().slice(0, 10);
+  expenseForm.expenseDate = formatLocalDateYMD();
   expenseForm.referenceNumber = '';
   expenseForm.notes = '';
   showExpenseModal.value = true;

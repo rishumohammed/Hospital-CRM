@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { parseBoundaryInTz } from '../../utils/date';
 import {
   calculateLineGst,
   summarizeDocumentGst,
@@ -145,12 +146,8 @@ export async function listInvoices(
   }
   if (filters.fromDate || filters.toDate) {
     where.issueDate = {};
-    if (filters.fromDate) where.issueDate.gte = new Date(filters.fromDate);
-    if (filters.toDate) {
-      const end = new Date(filters.toDate);
-      end.setHours(23, 59, 59, 999);
-      where.issueDate.lte = end;
-    }
+    if (filters.fromDate) where.issueDate.gte = parseBoundaryInTz(filters.fromDate, false);
+    if (filters.toDate) where.issueDate.lte = parseBoundaryInTz(filters.toDate, true);
   }
   if (filters.search?.trim()) {
     const q = filters.search.trim();

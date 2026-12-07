@@ -187,7 +187,7 @@ const emptyItem = () => ({
 const newForm = ref({
   supplierId: '' as any,
   billNumber: '',
-  billDate: new Date().toISOString().slice(0, 10),
+  billDate: formatLocalDateYMD(),
   dueDate: '',
   paymentStatus: 'unpaid',
   paidAmount: 0,

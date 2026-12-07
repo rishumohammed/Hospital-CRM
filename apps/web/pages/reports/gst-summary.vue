@@ -166,7 +166,7 @@ import { useApi } from '~/composables/useApi';
 
 const api = useApi();
 
-const today = new Date().toISOString().slice(0, 10);
+const today = formatLocalDateYMD();
 
 const startDate = ref(today);
 const endDate = ref(today);
@@ -206,7 +206,7 @@ function exportCsv() {
   const headers = ['Invoice #', 'Date', 'Type', 'Party Name', 'Party GSTIN', 'Place of Supply', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total Tax', 'Grand Total'];
   const rows = invoices.value.map((inv) => [
     inv.invoiceNumber,
-    new Date(inv.date).toISOString().slice(0, 10),
+    formatLocalDateYMD(new Date(inv.date)),
     inv.type,
     `"${(inv.partyName || '').replace(/"/g, '""')}"`,
     inv.partyGstin || '',

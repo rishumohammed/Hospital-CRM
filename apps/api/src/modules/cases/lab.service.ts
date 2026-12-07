@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { parseBoundaryInTz } from '../../utils/date';
 import { UserContext, scopeWhere } from '../rbac/scope';
 import { Permissions, calculateLineGst } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
@@ -331,14 +332,8 @@ export async function listHospitalLabs(
 
   if (query.startDate || query.endDate) {
     where.orderedAt = {};
-    if (query.startDate) {
-      where.orderedAt.gte = new Date(query.startDate);
-    }
-    if (query.endDate) {
-      const end = new Date(query.endDate);
-      end.setHours(23, 59, 59, 999);
-      where.orderedAt.lte = end;
-    }
+    if (query.startDate) where.orderedAt.gte = parseBoundaryInTz(query.startDate, false);
+    if (query.endDate) where.orderedAt.lte = parseBoundaryInTz(query.endDate, true);
   }
 
   if (query.search && query.search.trim()) {

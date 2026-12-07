@@ -642,8 +642,8 @@ function initCustomDates() {
   const end = new Date();
   const start = new Date();
   start.setDate(start.getDate() - 7);
-  customEndDate.value = end.toISOString().slice(0, 10);
-  customStartDate.value = start.toISOString().slice(0, 10);
+  customEndDate.value = formatLocalDateYMD(end);
+  customStartDate.value = formatLocalDateYMD(start);
 }
 
 function selectDateRange(rangeKey: any) {
