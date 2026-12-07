@@ -631,7 +631,7 @@ const labPharmacyNavItems = computed(() => {
     items.push({ to: '/pharmacy', label: t('nav.pharmacy'), icon: 'i-heroicons-building-storefront' });
   }
 
-  if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage') || authStore.hasPermission('visit.view')) {
+  if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage')) {
     items.push({ to: '/therapy', label: 'Therapy', icon: 'i-heroicons-sparkles' });
     items.push({ to: '/physiotherapy', label: 'Physiotherapy', icon: 'i-heroicons-bolt' });
     items.push({ to: '/timetable', label: 'Daily Timetable', icon: 'i-heroicons-calendar-days' });
