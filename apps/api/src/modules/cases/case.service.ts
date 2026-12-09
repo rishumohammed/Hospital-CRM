@@ -1752,3 +1752,151 @@ export async function getCaseDischargeSummary(caseId: number, user: UserContext)
     generatedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Marks a visited consultation case as missed, updates linked appointment to missed,
+ * reverts lead status to contacted, and creates a follow-up task.
+ */
+export async function markConsultationMissed(
+  caseId: number,
+  user: UserContext,
+  input: { reason?: string; followUpAt?: string },
+  ip?: string,
+  userAgent?: string
+) {
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+    },
+    include: {
+      patient: true,
+      lead: true,
+    },
+  });
+
+  if (!patientCase) {
+    const exists = await prisma.case.findUnique({ where: { id: caseId } });
+    if (exists) {
+      const err = new Error('Forbidden: Out of scope access');
+      (err as any).statusCode = 403;
+      (err as any).code = 'FORBIDDEN';
+      throw err;
+    }
+    const err = new Error('Case not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  if (patientCase.stage !== CaseStages.VISITED) {
+    const err = new Error('Only cases currently waiting for consultation can be marked missed');
+    (err as any).statusCode = 400;
+    (err as any).code = 'BAD_REQUEST';
+    throw err;
+  }
+
+  const reason = input.reason?.trim() || undefined;
+  const nextFollowUpAt = input.followUpAt ? new Date(input.followUpAt) : new Date();
+  if (isNaN(nextFollowUpAt.getTime())) {
+    const err = new Error('Invalid followUpAt date');
+    (err as any).statusCode = 400;
+    (err as any).code = 'VALIDATION_ERROR';
+    throw err;
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.case.update({
+      where: { id: caseId },
+      data: {
+        stage: 'missed',
+        updatedAt: new Date(),
+      },
+    });
+
+    await tx.appointment.updateMany({
+      where: {
+        caseId,
+        status: 'visited',
+      },
+      data: {
+        status: 'missed',
+        updatedAt: new Date(),
+      },
+    });
+
+    let followUpTaskId: number | null = null;
+    if (patientCase.leadId && patientCase.lead) {
+      await tx.task.updateMany({
+        where: {
+          leadId: patientCase.leadId,
+          status: 'open',
+          cadenceKey: { in: ['appointment.reminders', 'appointment.post_visit'] },
+        },
+        data: { status: 'cancelled' },
+      });
+
+      if (['converted', 'appointment_booked'].includes(patientCase.lead.status)) {
+        await tx.lead.update({
+          where: { id: patientCase.leadId },
+          data: { status: 'contacted' },
+        });
+      }
+
+      const task = await tx.task.create({
+        data: {
+          leadId: patientCase.leadId,
+          ownerId: patientCase.lead.ownerId || user.id,
+          type: 'call',
+          title: `Missed Consultation Recovery: ${patientCase.patient?.name || patientCase.lead.name}`,
+          dueAt: nextFollowUpAt,
+          priority: patientCase.lead.priority || 'warm',
+          status: 'open',
+          cadenceKey: null,
+        },
+      });
+      followUpTaskId = task.id;
+
+      await tx.interaction.create({
+        data: {
+          leadId: patientCase.leadId,
+          userId: user.id,
+          type: 'status_change',
+          direction: 'outbound',
+          note: reason
+            ? `Consultation #${caseId} marked as missed and moved to follow-up. Reason: ${reason}`
+            : `Consultation #${caseId} marked as missed and moved to follow-up.`,
+          occurredAt: new Date(),
+        },
+      });
+    }
+
+    return { followUpTaskId };
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'CONSULTATION_MISSED',
+    entity: 'case',
+    entityId: caseId,
+    before: { stage: patientCase.stage },
+    after: {
+      stage: 'missed',
+      leadId: patientCase.leadId,
+      reason: reason || null,
+      followUpAt: nextFollowUpAt.toISOString(),
+      followUpTaskId: result.followUpTaskId,
+    },
+    ip,
+    userAgent,
+  });
+
+  return {
+    ok: true,
+    caseId,
+    stage: 'missed',
+    movedToFollowUp: Boolean(patientCase.leadId),
+    followUpTaskId: result.followUpTaskId,
+  };
+}

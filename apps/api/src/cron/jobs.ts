@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { subHours, subDays } from 'date-fns';
+import { dayRangeInTz } from '../utils/date';
 
 /**
  * Checks for leads whose first response SLA has breached:
@@ -689,5 +690,103 @@ export async function runNightlyTreatmentMaintenance(prisma: PrismaClient, now =
   }
 
   return { remindersCreated, visitsMoved, schedulesReadyToComplete };
+}
+
+/**
+ * Automatically marks past-day unvisited 'booked' appointments as 'missed'
+ * once their scheduled IST day has ended, reverts lead status to 'contacted',
+ * and creates a 'Missed Appointment Recovery' follow-up task.
+ */
+export async function autoMarkPastBookedAppointmentsMissed(prisma: PrismaClient, now = new Date()) {
+  const { start: startOfToday } = dayRangeInTz(now);
+
+  const overdueBooked = await prisma.appointment.findMany({
+    where: {
+      status: 'booked',
+      startsAt: { lt: startOfToday },
+    },
+    include: {
+      lead: {
+        select: { id: true, name: true, status: true, priority: true, ownerId: true },
+      },
+    },
+  });
+
+  if (overdueBooked.length === 0) {
+    return { markedMissed: 0, followUpTasksCreated: 0 };
+  }
+
+  let markedMissed = 0;
+  let followUpTasksCreated = 0;
+
+  for (const appt of overdueBooked) {
+    await prisma.$transaction(async (tx) => {
+      await tx.appointment.update({
+        where: { id: appt.id },
+        data: { status: 'missed', updatedAt: now },
+      });
+
+      if (appt.leadId && appt.lead) {
+        await tx.task.updateMany({
+          where: {
+            leadId: appt.leadId,
+            status: 'open',
+            cadenceKey: { in: ['appointment.reminders', 'appointment.post_visit'] },
+          },
+          data: { status: 'cancelled', updatedAt: now },
+        });
+
+        if (appt.lead.status === 'appointment_booked') {
+          await tx.lead.update({
+            where: { id: appt.leadId },
+            data: { status: 'contacted', updatedAt: now },
+          });
+        }
+
+        const existingOpenRecovery = await tx.task.findFirst({
+          where: {
+            leadId: appt.leadId,
+            status: 'open',
+            title: { startsWith: 'Missed Appointment Recovery:' },
+          },
+          select: { id: true },
+        });
+
+        const actorId = appt.lead.ownerId ?? appt.createdBy ?? undefined;
+
+        if (!existingOpenRecovery && actorId) {
+          await tx.task.create({
+            data: {
+              leadId: appt.leadId,
+              ownerId: actorId,
+              type: 'call',
+              title: `Missed Appointment Recovery: ${appt.lead.name}`,
+              dueAt: now,
+              priority: appt.lead.priority || 'warm',
+              status: 'open',
+              cadenceKey: null,
+            },
+          });
+          followUpTasksCreated++;
+        }
+
+        if (actorId) {
+          await tx.interaction.create({
+            data: {
+              leadId: appt.leadId,
+              userId: actorId,
+              type: 'status_change',
+              direction: 'outbound',
+              note: `Appointment #${appt.id} automatically marked as missed after appointment date passed and moved to follow-up.`,
+              occurredAt: now,
+            },
+          });
+        }
+      }
+    });
+    markedMissed++;
+  }
+
+  return { markedMissed, followUpTasksCreated };
 }
 

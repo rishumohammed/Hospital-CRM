@@ -1,15 +1,7 @@
 <template>
   <div class="space-y-6">
-    <!-- Top Back Navigation -->
-    <div class="flex items-center justify-between">
-      <NuxtLink
-        to="/cases"
-        class="inline-flex items-center text-sm font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors gap-1 min-h-[44px]"
-      >
-        <UIcon name="i-heroicons-arrow-left" class="w-4 h-4" />
-        <span>{{ t('cases.title') }}</span>
-      </NuxtLink>
-
+    <!-- Top Action Bar -->
+    <div class="flex items-center justify-end">
       <div class="flex items-center space-x-2">
         <UButton
           v-if="caseData?.stage === 'aftercare_follow_up'"

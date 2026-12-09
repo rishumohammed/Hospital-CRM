@@ -173,6 +173,30 @@ export async function getPatientDossier(patientId: number, user: UserContext) {
             orderBy: { dueAt: 'desc' },
             take: 10,
           },
+          schedules: {
+            orderBy: { startDate: 'desc' },
+            include: {
+              therapy: { select: { id: true, labelEn: true, category: true } },
+              therapist: { select: { id: true, name: true } },
+              room: { select: { id: true, roomNumber: true, floor: true } },
+              visits: {
+                orderBy: { sessionNo: 'asc' },
+                include: {
+                  therapist: { select: { id: true, name: true } },
+                  room: { select: { id: true, roomNumber: true, floor: true } },
+                  missedReason: { select: { id: true, labelEn: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+      therapySessions: {
+        orderBy: { scheduledDate: 'desc' },
+        include: {
+          therapy: { select: { id: true, labelEn: true, category: true } },
+          therapist: { select: { id: true, name: true } },
+          room: { select: { id: true, roomNumber: true, floor: true } },
         },
       },
       leads: {
@@ -256,6 +280,7 @@ export async function getPatientDossier(patientId: number, user: UserContext) {
       lastVisitDate: p.cases?.[0]?.createdAt || p.createdAt,
     },
     cases: p.cases || [],
+    therapySessions: p.therapySessions || [],
     inquiryHistory: p.leads || [],
   };
 }

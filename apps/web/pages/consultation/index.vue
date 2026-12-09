@@ -76,8 +76,15 @@
               <span class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                 {{ c.patient?.patientCode }}
               </span>
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                Waiting for Consultation
+              <span
+                :class="[
+                  'text-xs font-semibold px-2.5 py-0.5 rounded-full',
+                  c.stage === 'missed'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+                ]"
+              >
+                {{ c.stage === 'missed' ? 'Missed · Sent to Follow-up' : 'Waiting for Consultation' }}
               </span>
             </div>
 
@@ -113,7 +120,7 @@
         <!-- Actions -->
         <div class="flex items-center flex-wrap gap-2 self-end md:self-center">
           <UButton
-            v-if="canEditCase"
+            v-if="canEditCase && c.stage === 'visited'"
             @click="openOutcomeModal(c)"
             color="primary"
             icon="i-heroicons-clipboard-document-check"

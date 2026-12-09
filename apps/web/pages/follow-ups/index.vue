@@ -58,7 +58,7 @@
     </div>
 
     <!-- Quick Status KPI Cards -->
-    <div :class="['grid grid-cols-2 gap-3 sm:gap-4', activeDesk === 'product' ? 'lg:grid-cols-3' : 'lg:grid-cols-4']">
+    <div :class="['grid grid-cols-2 gap-3 sm:gap-4', activeDesk === 'product' ? 'lg:grid-cols-3' : 'lg:grid-cols-5']">
       <!-- 1. Overdue Dues -->
       <button
         type="button"
@@ -132,6 +132,32 @@
             {{ todayVisitCount }}
           </span>
           <span class="text-xs text-teal-600/80 dark:text-teal-400/80 font-medium">Clinic visits today</span>
+        </div>
+      </button>
+
+      <!-- 3b. Missed Visits (Clinical Only) -->
+      <button
+        v-if="activeDesk !== 'product'"
+        type="button"
+        @click="selectTiming('missed_visits')"
+        :class="[
+          'p-4 rounded-2xl border text-left transition-all duration-200 relative overflow-hidden flex flex-col justify-between group cursor-pointer',
+          activeTiming === 'missed_visits'
+            ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-700 ring-2 ring-orange-500/30 shadow-sm'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-orange-200 dark:hover:border-orange-800/60'
+        ]"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-400">
+            Missed Visits
+          </span>
+          <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 text-orange-600 dark:text-orange-400" />
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-2xl sm:text-3xl font-bold text-orange-600 dark:text-orange-400">
+            {{ missedVisitCount }}
+          </span>
+          <span class="text-xs text-orange-600/80 dark:text-orange-400/80 font-medium">No-show recovery</span>
         </div>
       </button>
 
@@ -332,7 +358,7 @@
           {{ activeTiming === 'today_visits' ? "No Visits Scheduled Today" : "No Pending Dues Found" }}
         </h3>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-          {{ activeTiming === 'today_visits' ? "No patient clinic visits scheduled for today under this filter." : "Great job! You are completely caught up on all follow-ups for this filter." }}
+          {{ activeTiming === 'today_visits' ? "No patient clinic visits scheduled for today under this filter." : activeTiming === 'missed_visits' ? "No missed appointments found under this filter." : "Great job! You are completely caught up on all follow-ups for this filter." }}
         </p>
       </div>
     </div>
@@ -834,7 +860,7 @@ const setViewMode = (mode: 'cards' | 'table') => {
   }
 };
 
-const activeTiming = ref<'all' | 'overdue' | 'today' | 'today_visits' | 'upcoming'>('all');
+const activeTiming = ref<'all' | 'overdue' | 'today' | 'today_visits' | 'missed_visits' | 'upcoming'>('all');
 const searchQuery = ref('');
 const priorityFilter = ref('');
 const ownerFilter = ref('');
@@ -852,6 +878,7 @@ const fetchError = ref('');
 const overdueCount = ref(0);
 const todayCount = ref(0);
 const todayVisitCount = ref(0);
+const missedVisitCount = ref(0);
 const upcomingCount = ref(0);
 
 // Drawers State
@@ -934,7 +961,7 @@ const fetchStaffMembers = async () => {
 
 const userSelectedTiming = ref<string>('');
 
-const selectTiming = (timing: 'all' | 'overdue' | 'today' | 'today_visits' | 'upcoming') => {
+const selectTiming = (timing: 'all' | 'overdue' | 'today' | 'today_visits' | 'missed_visits' | 'upcoming') => {
   if (activeTiming.value === timing) {
     activeTiming.value = 'all';
     userSelectedTiming.value = 'all';
@@ -1057,12 +1084,14 @@ const fetchTimingCounts = async () => {
     ];
     if (activeDesk.value !== 'product') {
       promises.push(fetch(`${apiBase}/tasks?due=today_visits&status=open&pageSize=1${filterSuffix}`, { headers }));
+      promises.push(fetch(`${apiBase}/tasks?due=missed_visits&status=open&pageSize=1${filterSuffix}`, { headers }));
     } else {
+      promises.push(Promise.resolve({ ok: false }));
       promises.push(Promise.resolve({ ok: false }));
     }
     promises.push(fetch(`${apiBase}/tasks?due=upcoming&status=open&pageSize=1${filterSuffix}`, { headers }));
 
-    const [odRes, tdRes, tvRes, upRes] = await Promise.all(promises);
+    const [odRes, tdRes, tvRes, mvRes, upRes] = await Promise.all(promises);
 
     if (odRes.ok) overdueCount.value = (await odRes.json()).meta?.total || 0;
     if (tdRes.ok) todayCount.value = (await tdRes.json()).meta?.total || 0;
@@ -1070,6 +1099,11 @@ const fetchTimingCounts = async () => {
       todayVisitCount.value = (await tvRes.json()).meta?.total || 0;
     } else {
       todayVisitCount.value = 0;
+    }
+    if (mvRes.ok) {
+      missedVisitCount.value = (await mvRes.json()).meta?.total || 0;
+    } else {
+      missedVisitCount.value = 0;
     }
     if (upRes.ok) upcomingCount.value = (await upRes.json()).meta?.total || 0;
   } catch (err) {

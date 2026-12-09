@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import {
   caseFilterSchema,
   updateCaseSchema,
@@ -15,6 +16,7 @@ import {
   getCaseById,
   updateCase,
   recordConsultationOutcome,
+  markConsultationMissed,
   advanceCaseStage,
   markTreatmentCompleted,
   closeCase,
@@ -142,6 +144,41 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           caseId,
           parseResult.data,
           req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 4b. Mark Consultation Missed & Move to Follow-up
+    authGroup.post(
+      '/cases/:id/consultation-missed',
+      { preHandler: [requirePermission(Permissions.CASE_EDIT, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const bodySchema = z.object({
+          reason: z.string().max(500).optional(),
+          followUpAt: z.string().optional(),
+        });
+        const parsed = bodySchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', details: parsed.error.format() },
+          });
+        }
+
+        const result = await markConsultationMissed(
+          caseId,
+          req.user!,
+          parsed.data,
           req.ip,
           req.headers['user-agent']
         );

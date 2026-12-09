@@ -176,26 +176,6 @@
             Check-In to Consultation
           </UButton>
 
-          <UButton
-            v-if="canMarkVisit && appt.status === 'booked'"
-            @click="markMissed(appt)"
-            color="rose"
-            variant="soft"
-            class="min-h-[42px]"
-          >
-            Missed
-          </UButton>
-
-          <UButton
-            v-if="canMarkVisit && appt.status === 'booked'"
-            @click="openCancelModal(appt)"
-            color="gray"
-            variant="soft"
-            class="min-h-[42px]"
-          >
-            Cancel
-          </UButton>
-
           <NuxtLink
             v-if="appt.case?.id"
             :to="`/cases/${appt.case.id}?from=reception`"
@@ -308,56 +288,6 @@
         </form>
       </div>
     </UModal>
-
-    <!-- Cancel Booking & Move to Follow-up Modal -->
-    <UModal v-model="showCancelModal">
-      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Cancel Booking &amp; Move to Follow-up</h3>
-            <p v-if="cancellingAppt" class="text-xs text-slate-500 mt-0.5">
-              {{ getApptName(cancellingAppt) }} · {{ new Date(cancellingAppt.startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
-            </p>
-          </div>
-          <button @click="showCancelModal = false" class="text-slate-400 hover:text-slate-600">
-            <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
-          </button>
-        </div>
-
-        <form @submit.prevent="submitCancelBooking" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Next Follow-up Date &amp; Time</label>
-            <input
-              v-model="cancelForm.followUpAt"
-              type="datetime-local"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-            />
-            <p class="text-[11px] text-slate-400 mt-1">
-              {{ cancellingAppt?.leadId ? 'Creates an open follow-up task and reverts the lead back to Contacted.' : 'Walk-in/patient booking without a lead will be marked cancelled.' }}
-            </p>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Reason / Note (Optional)</label>
-            <textarea
-              v-model="cancelForm.reason"
-              rows="2"
-              placeholder="Patient requested to reschedule / could not make it..."
-              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
-            ></textarea>
-          </div>
-
-          <div v-if="cancelError" class="text-xs text-rose-600 font-medium">{{ cancelError }}</div>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <UButton type="button" @click="showCancelModal = false" color="gray" variant="ghost">Keep Booking</UButton>
-            <UButton type="submit" color="rose" :loading="submittingCancel" class="min-h-[42px]">
-              Cancel &amp; Move to Follow-up
-            </UButton>
-          </div>
-        </form>
-      </div>
-    </UModal>
   </div>
 </template>
 
@@ -407,15 +337,6 @@ const walkInForm = ref({
   departmentId: 0,
   treatingDoctorId: null as number | null,
   concern: '',
-});
-
-const showCancelModal = ref(false);
-const submittingCancel = ref(false);
-const cancelError = ref('');
-const cancellingAppt = ref<any>(null);
-const cancelForm = ref({
-  reason: '',
-  followUpAt: '',
 });
 
 const canMarkVisit = computed(() => authStore.hasPermission('visit.mark'));
@@ -493,59 +414,6 @@ async function checkInAppointment(appt: any) {
     alert(err?.data?.error?.message || 'Failed to check in patient');
   } finally {
     checkingInId.value = null;
-  }
-}
-
-async function markMissed(appt: any) {
-  try {
-    await $fetch(`${config.public.apiBase}/reception/appointments/${appt.id}/status`, {
-      method: 'POST',
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
-      credentials: 'include',
-      body: { status: 'missed' },
-    });
-    await fetchQueue();
-  } catch (err: any) {
-    alert(err?.data?.error?.message || 'Failed to update appointment');
-  }
-}
-
-function toLocalDateTimeInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function openCancelModal(appt: any) {
-  cancellingAppt.value = appt;
-  cancelError.value = '';
-  cancelForm.value = {
-    reason: '',
-    followUpAt: toLocalDateTimeInput(new Date()),
-  };
-  showCancelModal.value = true;
-}
-
-async function submitCancelBooking() {
-  if (!cancellingAppt.value) return;
-  submittingCancel.value = true;
-  cancelError.value = '';
-  try {
-    await $fetch(`${config.public.apiBase}/reception/appointments/${cancellingAppt.value.id}/cancel`, {
-      method: 'POST',
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
-      credentials: 'include',
-      body: {
-        reason: cancelForm.value.reason.trim() || undefined,
-        followUpAt: cancelForm.value.followUpAt ? new Date(cancelForm.value.followUpAt).toISOString() : undefined,
-      },
-    });
-    showCancelModal.value = false;
-    cancellingAppt.value = null;
-    await fetchQueue();
-  } catch (err: any) {
-    cancelError.value = err?.data?.error?.message || 'Failed to cancel appointment';
-  } finally {
-    submittingCancel.value = false;
   }
 }
 

@@ -8,7 +8,7 @@ export interface TaskFilterOptions {
   team?: 'support' | 'admission' | 'aftercare' | 'product';
   category?: 'all' | 'enquiry' | 'appointment' | 'today_visits' | 'post_visit';
   status?: 'open' | 'done' | 'cancelled' | 'snoozed' | 'all';
-  due?: 'overdue' | 'today' | 'upcoming' | 'appointments' | 'appointment_followups' | 'today_visits';
+  due?: 'overdue' | 'today' | 'upcoming' | 'appointments' | 'appointment_followups' | 'today_visits' | 'missed_visits';
   priority?: 'hot' | 'warm' | 'cold';
   ownerId?: number;
   leadId?: number;
@@ -69,17 +69,22 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
   const timezone = 'Asia/Kolkata';
   const zonedNow = toZonedTime(now, timezone);
 
-  // Today's Visits: show all patients booked for consultation today (non-cancelled appointments),
-  // matching Dashboard VISITING regardless of whether reminder tasks were already completed.
-  if (filter.due === 'today_visits' && filter.team !== 'product') {
+  // Today's Visits & Missed Visits: query appointments directly (matching Reception/Consultation)
+  if ((filter.due === 'today_visits' || filter.due === 'missed_visits') && filter.team !== 'product') {
+    const isMissed = filter.due === 'missed_visits';
     const startOfToday = fromZonedTime(startOfDay(zonedNow), timezone);
     const endOfToday = fromZonedTime(endOfDay(zonedNow), timezone);
 
-    const apptAnd: any[] = [
-      { startsAt: { gte: startOfToday, lte: endOfToday } },
-      { status: { not: 'cancelled' } },
-      { OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }] },
-    ];
+    const apptAnd: any[] = isMissed
+      ? [
+          { status: 'missed' },
+          { OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }] },
+        ]
+      : [
+          { startsAt: { gte: startOfToday, lte: endOfToday } },
+          { status: { not: 'cancelled' } },
+          { OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }] },
+        ];
 
     const effectiveOwnerId = filter.ownerId || (scopedFilter as any).ownerId;
     if (effectiveOwnerId) {
@@ -125,7 +130,7 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
         where: apptWhere,
         skip,
         take: pageSize,
-        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        orderBy: isMissed ? [{ startsAt: 'desc' }, { id: 'desc' }] : [{ startsAt: 'asc' }, { id: 'asc' }],
         include: {
           lead: {
             select: {
@@ -199,10 +204,12 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
       return {
         id: -a.id,
         type: 'reminder',
-        title: `Clinic Visit: ${a.doctorName || 'Consultation'}`,
+        title: isMissed
+          ? `Missed Visit: ${a.doctorName || 'Consultation'}`
+          : `Clinic Visit: ${a.doctorName || 'Consultation'}`,
         dueAt: a.startsAt,
         priority: a.lead?.priority || 'hot',
-        status: a.status === 'visited' ? 'done' : 'open',
+        status: !isMissed && a.status === 'visited' ? 'done' : 'open',
         ownerId: a.lead?.owner?.id || a.case?.owner?.id || a.createdBy || null,
         owner: a.lead?.owner || a.case?.owner || null,
         leadId: a.leadId,

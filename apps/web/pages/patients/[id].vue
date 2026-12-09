@@ -274,6 +274,148 @@
         </div>
       </div>
 
+      <!-- 4b. Therapy & Physiotherapy Schedules -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <UIcon name="i-heroicons-calendar-days" class="w-5 h-5 text-indigo-600" />
+            <span>Therapy &amp; Physiotherapy Schedules ({{ filteredTherapySessions.length + allCaseSchedules.length }})</span>
+          </h2>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button
+              v-for="tab in (['all', 'therapy', 'physiotherapy'] as const)"
+              :key="tab"
+              type="button"
+              @click="scheduleCategoryFilter = tab"
+              :class="[
+                'px-3 py-1 rounded-full font-semibold capitalize transition-colors',
+                scheduleCategoryFilter === tab
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
+              ]"
+            >
+              {{ tab === 'all' ? 'All' : tab }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="filteredTherapySessions.length === 0 && filteredCaseSchedules.length === 0"
+          class="p-6 bg-white dark:bg-slate-800 rounded-2xl text-center border border-slate-200 dark:border-slate-700 text-xs text-slate-500"
+        >
+          No therapy or physiotherapy schedules recorded for this patient.
+        </div>
+
+        <!-- Direct Therapy / Physiotherapy Sessions -->
+        <div v-if="filteredTherapySessions.length > 0" class="space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Scheduled Sessions ({{ filteredTherapySessions.length }})</p>
+          <div class="grid grid-cols-1 gap-2.5">
+            <div
+              v-for="s in filteredTherapySessions"
+              :key="`session-${s.id}`"
+              class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+            >
+              <div class="space-y-1">
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    {{ s.therapy?.labelEn || 'Therapy Session' }}
+                  </span>
+                  <span
+                    :class="[
+                      'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full',
+                      s.therapy?.category === 'physiotherapy'
+                        ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                        : 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300',
+                    ]"
+                  >
+                    {{ s.therapy?.category === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }}
+                  </span>
+                  <span class="text-[11px] font-mono text-slate-400">{{ s.sessionNumber }}</span>
+                </div>
+                <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>📅 {{ formatDateTime(s.scheduledDate) }} ({{ s.durationMinutes }} min)</span>
+                  <span>👤 Therapist: <strong>{{ s.therapist?.name || 'Unassigned' }}</strong></span>
+                  <span v-if="s.room">🚪 Room: <strong>{{ s.room.roomNumber }}</strong></span>
+                  <NuxtLink
+                    v-if="s.caseId && canSeeCases"
+                    :to="`/cases/${s.caseId}?from=patients`"
+                    class="text-teal-600 dark:text-teal-400 font-semibold hover:underline"
+                  >
+                    Case #{{ s.caseId }}
+                  </NuxtLink>
+                </div>
+              </div>
+
+              <div class="flex items-center flex-wrap gap-2">
+                <span :class="['text-[11px] font-bold uppercase px-2.5 py-1 rounded-full', getSessionStatusBadge(s.executionStatus)]">
+                  {{ formatStage(s.executionStatus) }}
+                </span>
+                <span
+                  :class="[
+                    'text-[11px] font-bold px-2.5 py-1 rounded-full',
+                    s.paymentStatus === 'paid'
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+                  ]"
+                >
+                  {{ s.paymentStatus === 'paid' ? 'Paid' : 'Pending' }} · ₹{{ Number(s.billingAmount || 0).toLocaleString('en-IN') }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Case Course Schedules (VisitSchedule + ScheduledVisit) -->
+        <div v-if="filteredCaseSchedules.length > 0" class="space-y-2.5 pt-1">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Course Schedules ({{ filteredCaseSchedules.length }})</p>
+          <div
+            v-for="sch in filteredCaseSchedules"
+            :key="`schedule-${sch.id}`"
+            class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3"
+          >
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    {{ sch.therapy?.labelEn || 'Treatment Course' }}
+                  </span>
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                    {{ sch.setting?.toUpperCase() }} · {{ formatStage(sch.frequencyType) }}
+                  </span>
+                  <NuxtLink
+                    v-if="canSeeCases"
+                    :to="`/cases/${sch.caseId}?from=patients`"
+                    class="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                  >
+                    Case #{{ sch.caseId }}
+                  </NuxtLink>
+                </div>
+                <p class="text-xs text-slate-500">
+                  Start: {{ formatDate(sch.startDate) }} &bull; Window: {{ sch.windowStart }}–{{ sch.windowEnd }}
+                  <span v-if="sch.totalSessions"> &bull; {{ sch.totalSessions }} Sessions</span>
+                  <span v-if="sch.therapist"> &bull; Therapist: <strong>{{ sch.therapist.name }}</strong></span>
+                  <span v-if="sch.room"> &bull; Room: <strong>{{ sch.room.roomNumber }}</strong></span>
+                </p>
+              </div>
+              <span :class="['text-[11px] font-bold uppercase px-2.5 py-1 rounded-full self-start sm:self-auto', getSessionStatusBadge(sch.status)]">
+                {{ formatStage(sch.status) }}
+              </span>
+            </div>
+
+            <div v-if="sch.visits && sch.visits.length > 0" class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-700">
+              <span
+                v-for="v in sch.visits"
+                :key="v.id"
+                :class="['text-[11px] px-2.5 py-1 rounded-lg font-medium border', getVisitPillClass(v.status)]"
+                :title="`Session #${v.sessionNo}: ${formatDate(v.scheduledDate)} (${v.windowStart}-${v.windowEnd}) - ${v.status}`"
+              >
+                #{{ v.sessionNo }} · {{ formatDate(v.scheduledDate) }} · {{ formatStage(v.status) }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 5. Original Inquiries (Lead History) -->
       <div v-if="dossier.inquiryHistory && dossier.inquiryHistory.length > 0" class="space-y-3 pt-2">
         <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -327,6 +469,70 @@ const canSeeCases = computed(() => {
 const dossier = ref<any | null>(null);
 const loading = ref(true);
 const errorMessage = ref('');
+const scheduleCategoryFilter = ref<'all' | 'therapy' | 'physiotherapy'>('all');
+
+const filteredTherapySessions = computed(() => {
+  const list = dossier.value?.therapySessions || [];
+  if (scheduleCategoryFilter.value === 'all') return list;
+  return list.filter((s: any) => (s.therapy?.category || 'therapy') === scheduleCategoryFilter.value);
+});
+
+const allCaseSchedules = computed(() => {
+  const cases = dossier.value?.cases || [];
+  const out: any[] = [];
+  for (const c of cases) {
+    for (const sch of c.schedules || []) {
+      out.push({ ...sch, caseId: c.id });
+    }
+  }
+  return out;
+});
+
+const filteredCaseSchedules = computed(() => {
+  if (scheduleCategoryFilter.value === 'all') return allCaseSchedules.value;
+  return allCaseSchedules.value.filter(
+    (sch: any) => (sch.therapy?.category || 'therapy') === scheduleCategoryFilter.value
+  );
+});
+
+const formatDateTime = (dateStr: string | null) => {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const getSessionStatusBadge = (status: string) => {
+  switch (status) {
+    case 'completed':
+    case 'attended':
+      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+    case 'in_progress':
+    case 'active':
+      return 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300';
+    case 'missed':
+    case 'cancelled':
+      return 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
+    default:
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300';
+  }
+};
+
+const getVisitPillClass = (status: string) => {
+  switch (status) {
+    case 'attended':
+      return 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300';
+    case 'missed':
+    case 'cancelled':
+      return 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300';
+    default:
+      return 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300';
+  }
+};
 
 const calculateAge = (dob: string) => {
   if (!dob) return '';

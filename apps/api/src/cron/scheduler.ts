@@ -10,6 +10,7 @@ import {
   checkUnansweredTreatmentEscalations,
   recomputeAllAdherenceRisks,
   runNightlyTreatmentMaintenance,
+  autoMarkPastBookedAppointmentsMissed,
 } from './jobs';
 
 let scheduledTasks: cron.ScheduledTask[] = [];
@@ -51,11 +52,15 @@ export function startScheduler() {
   });
   scheduledTasks.push(overdueTask);
 
-  // 3. Lead Priority Updates & Treatment Adherence Risk Recomputation: Every 15 minutes
+  // 3. Lead Priority Updates, Adherence Risk & Past-Day Missed Appointments: Every 15 minutes
   const priorityTask = cron.schedule('*/15 * * * *', async () => {
     try {
       await updateLeadPriorities(prisma);
       await recomputeAllAdherenceRisks(prisma);
+      const missedRes = await autoMarkPastBookedAppointmentsMissed(prisma);
+      if (missedRes.markedMissed > 0) {
+        logger.info(missedRes, 'Auto-marked past booked appointments as missed and moved to follow-up');
+      }
     } catch (err) {
       logger.error({ err }, 'Error running 15-minute cron jobs');
     }

@@ -27,7 +27,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
             team: { type: 'string', enum: ['support', 'admission', 'aftercare', 'product'] },
             category: { type: 'string', enum: ['all', 'enquiry', 'appointment', 'today_visits', 'post_visit'] },
             status: { type: 'string', enum: ['open', 'done', 'cancelled', 'snoozed', 'all'] },
-            due: { type: 'string', enum: ['overdue', 'today', 'upcoming', 'appointments', 'appointment_followups', 'today_visits'] },
+            due: { type: 'string', enum: ['overdue', 'today', 'upcoming', 'appointments', 'appointment_followups', 'today_visits', 'missed_visits'] },
             priority: { type: 'string', enum: ['hot', 'warm', 'cold'] },
             ownerId: { type: 'number' },
             leadId: { type: 'number' },
