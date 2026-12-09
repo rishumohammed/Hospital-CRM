@@ -712,11 +712,24 @@ export async function autoMarkPastBookedAppointmentsMissed(prisma: PrismaClient,
     },
   });
 
-  if (overdueBooked.length === 0) {
-    return { markedMissed: 0, followUpTasksCreated: 0 };
+  const overdueVisitedCases = await prisma.case.findMany({
+    where: {
+      archivedAt: null,
+      stage: 'visited',
+      createdAt: { lt: startOfToday },
+    },
+    include: {
+      patient: { select: { id: true, name: true } },
+      lead: { select: { id: true, name: true, status: true, priority: true, ownerId: true } },
+    },
+  });
+
+  if (overdueBooked.length === 0 && overdueVisitedCases.length === 0) {
+    return { markedMissed: 0, casesMarkedMissed: 0, followUpTasksCreated: 0 };
   }
 
   let markedMissed = 0;
+  let casesMarkedMissed = 0;
   let followUpTasksCreated = 0;
 
   for (const appt of overdueBooked) {
@@ -787,6 +800,79 @@ export async function autoMarkPastBookedAppointmentsMissed(prisma: PrismaClient,
     markedMissed++;
   }
 
-  return { markedMissed, followUpTasksCreated };
+  for (const c of overdueVisitedCases) {
+    await prisma.$transaction(async (tx) => {
+      await tx.case.update({
+        where: { id: c.id },
+        data: { stage: 'missed', updatedAt: now },
+      });
+
+      await tx.appointment.updateMany({
+        where: { caseId: c.id, status: 'visited' },
+        data: { status: 'missed', updatedAt: now },
+      });
+
+      if (c.leadId && c.lead) {
+        await tx.task.updateMany({
+          where: {
+            leadId: c.leadId,
+            status: 'open',
+            cadenceKey: { in: ['appointment.reminders', 'appointment.post_visit'] },
+          },
+          data: { status: 'cancelled', updatedAt: now },
+        });
+
+        if (['converted', 'appointment_booked'].includes(c.lead.status)) {
+          await tx.lead.update({
+            where: { id: c.leadId },
+            data: { status: 'contacted', updatedAt: now },
+          });
+        }
+
+        const existingOpenRecovery = await tx.task.findFirst({
+          where: {
+            leadId: c.leadId,
+            status: 'open',
+            title: { startsWith: 'Missed Consultation Recovery:' },
+          },
+          select: { id: true },
+        });
+
+        const actorId = c.lead.ownerId ?? c.ownerId ?? undefined;
+
+        if (!existingOpenRecovery && actorId) {
+          await tx.task.create({
+            data: {
+              leadId: c.leadId,
+              ownerId: actorId,
+              type: 'call',
+              title: `Missed Consultation Recovery: ${c.patient?.name || c.lead.name}`,
+              dueAt: now,
+              priority: c.lead.priority || 'warm',
+              status: 'open',
+              cadenceKey: null,
+            },
+          });
+          followUpTasksCreated++;
+        }
+
+        if (actorId) {
+          await tx.interaction.create({
+            data: {
+              leadId: c.leadId,
+              userId: actorId,
+              type: 'status_change',
+              direction: 'outbound',
+              note: `Consultation #${c.id} automatically marked as missed after consultation date passed without outcome and moved to follow-up.`,
+              occurredAt: now,
+            },
+          });
+        }
+      }
+    });
+    casesMarkedMissed++;
+  }
+
+  return { markedMissed, casesMarkedMissed, followUpTasksCreated };
 }
 

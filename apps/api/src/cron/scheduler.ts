@@ -58,8 +58,8 @@ export function startScheduler() {
       await updateLeadPriorities(prisma);
       await recomputeAllAdherenceRisks(prisma);
       const missedRes = await autoMarkPastBookedAppointmentsMissed(prisma);
-      if (missedRes.markedMissed > 0) {
-        logger.info(missedRes, 'Auto-marked past booked appointments as missed and moved to follow-up');
+      if (missedRes.markedMissed > 0 || missedRes.casesMarkedMissed > 0) {
+        logger.info(missedRes, 'Auto-marked past booked appointments / unfinished consultations as missed and moved to follow-up');
       }
     } catch (err) {
       logger.error({ err }, 'Error running 15-minute cron jobs');
