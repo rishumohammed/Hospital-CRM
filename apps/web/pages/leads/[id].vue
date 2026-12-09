@@ -3,11 +3,11 @@
     <!-- Top Breadcrumb & Status Indicator -->
     <div class="flex items-center justify-between">
       <NuxtLink
-        to="/leads"
+        :to="route.query.from === 'reception' ? '/reception' : '/leads'"
         class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-850 shadow-2xs"
       >
         <span class="text-sm font-semibold">←</span>
-        <span>Back to All Leads</span>
+        <span>{{ route.query.from === 'reception' ? 'Back to Reception' : 'Back to All Leads' }}</span>
       </NuxtLink>
 
       <div v-if="lead" class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -108,91 +108,105 @@
 
           <!-- Action Toolbar (Categorized & Balanced) -->
           <div class="flex items-center flex-wrap gap-2.5">
-            <!-- Direct Call -->
-            <a
-              :href="`tel:${lead.mobileNorm || lead.mobile}`"
-              class="min-h-[40px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-teal-600/20 transition-all active:scale-[0.98]"
-            >
-              <span>📞</span>
-              <span>Call Patient</span>
-            </a>
+            <!-- Reception / Converted Stage: Reassign Doctor only (follow-up not needed) -->
+            <template v-if="isReceptionStage">
+              <button
+                type="button"
+                @click="openReassignDoctorModal"
+                class="min-h-[40px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs flex items-center gap-2 shadow-sm shadow-violet-600/20 transition-all active:scale-[0.98] cursor-pointer"
+              >
+                <span>🩺</span>
+                <span>Reassign Doctor</span>
+              </button>
+            </template>
 
-            <!-- WhatsApp -->
-            <button
-              type="button"
-              @click="openWhatsApp"
-              class="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-all active:scale-[0.98]"
-            >
-              <span>💬</span>
-              <span>WhatsApp</span>
-            </button>
+            <template v-else>
+              <!-- Direct Call -->
+              <a
+                :href="`tel:${lead.mobileNorm || lead.mobile}`"
+                class="min-h-[40px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-teal-600/20 transition-all active:scale-[0.98]"
+              >
+                <span>📞</span>
+                <span>Call Patient</span>
+              </a>
 
-            <!-- Log Call / Interaction -->
-            <button
-              type="button"
-              @click="showLogCallDrawer = true"
-              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 border border-slate-200/80 dark:border-slate-600 transition-colors"
-            >
-              <span>📝</span>
-              <span>Log Interaction</span>
-            </button>
+              <!-- WhatsApp -->
+              <button
+                type="button"
+                @click="openWhatsApp"
+                class="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-all active:scale-[0.98]"
+              >
+                <span>💬</span>
+                <span>WhatsApp</span>
+              </button>
 
-            <!-- Book Appointment -->
-            <button
-              v-if="lead.leadType !== 'product'"
-              type="button"
-              @click="showBookApptModal = true"
-              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-sky-600/20 transition-all"
-            >
-              <span>📅</span>
-              <span>Book Appt</span>
-            </button>
+              <!-- Log Call / Interaction -->
+              <button
+                type="button"
+                @click="showLogCallDrawer = true"
+                class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 border border-slate-200/80 dark:border-slate-600 transition-colors"
+              >
+                <span>📝</span>
+                <span>Log Interaction</span>
+              </button>
 
-            <!-- Assign / Reassign Lead -->
-            <button
-              v-if="canReassign"
-              type="button"
-              @click="showReassignModal = true"
-              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-              :title="lead.owner ? 'Reassign lead to another telecaller' : 'Assign lead to a telecaller'"
-            >
-              <span>👤⇄</span>
-              <span>{{ lead.owner ? 'Reassign' : 'Assign Lead' }}</span>
-            </button>
+              <!-- Book Appointment -->
+              <button
+                v-if="lead.leadType !== 'product'"
+                type="button"
+                @click="showBookApptModal = true"
+                class="min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-sky-600/20 transition-all"
+              >
+                <span>📅</span>
+                <span>Book Appt</span>
+              </button>
 
-            <!-- Confirm Order (Product Leads) -->
-            <button
-              v-if="lead.status !== 'converted' && lead.leadType === 'product'"
-              type="button"
-              @click="productPanelRef?.openConfirmSaleModal()"
-              class="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-colors cursor-pointer"
-            >
-              <UIcon name="i-heroicons-check-badge" class="w-4 h-4" />
-              <span>Confirm Order</span>
-            </button>
+              <!-- Assign / Reassign Lead -->
+              <button
+                v-if="canReassign"
+                type="button"
+                @click="showReassignModal = true"
+                class="min-h-[40px] px-3.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                :title="lead.owner ? 'Reassign lead to another telecaller' : 'Assign lead to a telecaller'"
+              >
+                <span>👤⇄</span>
+                <span>{{ lead.owner ? 'Reassign' : 'Assign Lead' }}</span>
+              </button>
 
-            <!-- Convert Lead -->
-            <button
-              v-if="lead.status !== 'converted' && lead.leadType !== 'product'"
-              type="button"
-              @click="openConvertModal"
-              class="min-h-[40px] px-3.5 py-2 rounded-xl border border-teal-600 dark:border-teal-500 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950 font-semibold text-xs flex items-center gap-1.5 transition-colors"
-            >
-              <span>🏥</span>
-              <span>Mark Visited</span>
-            </button>
+              <!-- Confirm Order (Product Leads) -->
+              <button
+                v-if="lead.status !== 'converted' && lead.leadType === 'product'"
+                type="button"
+                @click="productPanelRef?.openConfirmSaleModal()"
+                class="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-colors cursor-pointer"
+              >
+                <UIcon name="i-heroicons-check-badge" class="w-4 h-4" />
+                <span>Confirm Order</span>
+              </button>
 
-            <!-- Close Inquiry -->
-            <button
-              v-if="lead.status !== 'not_interested' && lead.status !== 'converted'"
-              type="button"
-              @click="openCloseModal"
-              class="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
-              title="Close Inquiry"
-            >
-              <span>✕</span>
-              <span class="hidden sm:inline">Close</span>
-            </button>
+              <!-- Convert Lead -->
+              <button
+                v-if="lead.status !== 'converted' && lead.leadType !== 'product'"
+                type="button"
+                @click="openConvertModal"
+                class="min-h-[40px] px-3.5 py-2 rounded-xl border border-teal-600 dark:border-teal-500 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950 font-semibold text-xs flex items-center gap-1.5 transition-colors"
+              >
+                <span>🏥</span>
+                <span>Mark Visited</span>
+              </button>
+
+              <!-- Close Inquiry -->
+              <button
+                v-if="lead.status !== 'not_interested' && lead.status !== 'converted'"
+                type="button"
+                @click="openCloseModal"
+                class="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+                title="Close Inquiry"
+              >
+                <span>✕</span>
+                <span class="hidden sm:inline">Close</span>
+              </button>
+            </template>
           </div>
         </div>
       </div>
@@ -1000,6 +1014,71 @@
       @close="showReassignModal = false"
       @reassigned="handleLeadReassigned"
     />
+
+    <!-- Reassign Doctor Modal (Reception / Case Stage) -->
+    <div
+      v-if="showReassignDoctorModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+      @click.self="showReassignDoctorModal = false"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md border border-slate-200 dark:border-slate-700 shadow-2xl p-6 space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <span>🩺</span>
+              <span>Reassign Treating Doctor</span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Select the doctor for <span class="font-semibold text-slate-700 dark:text-slate-200">{{ lead?.name }}</span>.
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="showReassignDoctorModal = false"
+            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-lg leading-none"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Doctor
+          </label>
+          <select
+            v-model="reassignDoctorId"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+          >
+            <option :value="null">-- Select Doctor --</option>
+            <option v-for="doc in convertDoctors" :key="doc.id" :value="doc.id">
+              {{ doc.name?.startsWith('Dr.') ? doc.name : `Dr. ${doc.name}` }} ({{ doc.role?.name || 'Doctor' }})
+            </option>
+          </select>
+        </div>
+
+        <p v-if="reassignDoctorError" class="text-xs font-medium text-rose-600 dark:text-rose-400">
+          {{ reassignDoctorError }}
+        </p>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            @click="showReassignDoctorModal = false"
+            class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="isSubmittingReassignDoctor || !reassignDoctorId"
+            @click="submitReassignDoctor"
+            class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold shadow-sm shadow-violet-600/20 cursor-pointer"
+          >
+            {{ isSubmittingReassignDoctor ? 'Saving...' : 'Save Doctor' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1027,6 +1106,59 @@ const errorMessage = ref('');
 
 const showEditModal = ref(false);
 const showReassignModal = ref(false);
+
+const isReceptionStage = computed(() => {
+  if (!lead.value || lead.value.leadType === 'product') return false;
+  return route.query.from === 'reception' || lead.value.status === 'converted';
+});
+
+const showReassignDoctorModal = ref(false);
+const reassignDoctorId = ref<number | null>(null);
+const isSubmittingReassignDoctor = ref(false);
+const reassignDoctorError = ref('');
+
+async function openReassignDoctorModal() {
+  reassignDoctorError.value = '';
+  if (convertDoctors.value.length === 0) {
+    await loadConvertPicklists();
+  }
+
+  const currentCaseDoctorId = lead.value?.cases?.[0]?.treatingDoctorId ?? null;
+  if (currentCaseDoctorId) {
+    reassignDoctorId.value = currentCaseDoctorId;
+  } else {
+    const apptDocName = (lead.value?.appointments?.[0]?.doctorName || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+    const matched = convertDoctors.value.find(
+      (d: any) => (d.name || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === apptDocName
+    );
+    reassignDoctorId.value = matched ? matched.id : (convertDoctors.value[0]?.id ?? null);
+  }
+
+  showReassignDoctorModal.value = true;
+}
+
+async function submitReassignDoctor() {
+  if (!lead.value || !reassignDoctorId.value) return;
+  isSubmittingReassignDoctor.value = true;
+  reassignDoctorError.value = '';
+  try {
+    const headers: Record<string, string> = {};
+    if (authStore.token) headers['authorization'] = `Bearer ${authStore.token}`;
+
+    await $fetch(`${apiBase}/leads/${lead.value.id}/reassign-doctor`, {
+      method: 'POST',
+      headers,
+      body: { doctorId: reassignDoctorId.value },
+    });
+
+    showReassignDoctorModal.value = false;
+    await fetchLead();
+  } catch (err: any) {
+    reassignDoctorError.value = err?.data?.error?.message || err?.message || 'Failed to reassign doctor';
+  } finally {
+    isSubmittingReassignDoctor.value = false;
+  }
+}
 
 const userRoleCode = computed(() => {
   if (!authStore.user) return '';

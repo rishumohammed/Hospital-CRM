@@ -102,33 +102,11 @@
                 Checked-in: {{ new Date(c.consultationCompletedAt || c.createdAt).toLocaleString() }}
               </span>
             </div>
-
-            <div v-if="c.diagnosis || (c.vitals && c.vitals.length > 0)" class="flex flex-wrap items-center gap-2 mt-2">
-              <span v-if="c.diagnosis" class="text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
-                Dx: {{ c.diagnosis }}
-              </span>
-              <span
-                v-if="c.vitals && c.vitals.length > 0"
-                :class="['text-xs px-2.5 py-0.5 rounded-lg font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
-              >
-                BP: {{ c.vitals[0].systolic }}/{{ c.vitals[0].diastolic }} mmHg
-              </span>
-            </div>
           </div>
         </div>
 
         <!-- Actions -->
         <div class="flex items-center flex-wrap gap-2 self-end md:self-center">
-          <UButton
-            v-if="canEditCase && c.stage === 'visited'"
-            @click="openOutcomeModal(c)"
-            color="primary"
-            icon="i-heroicons-clipboard-document-check"
-            class="min-h-[42px]"
-          >
-            Record Outcome
-          </UButton>
-
           <NuxtLink
             :to="`/cases/${c.id}?from=consultation`"
             class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center gap-1 min-h-[42px]"

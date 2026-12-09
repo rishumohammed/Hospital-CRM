@@ -412,9 +412,19 @@
                   />
                   <span class="truncate">{{ lab.reportFileName || (isImageReport(lab.reportUrl, lab.reportFileName) ? 'Image Report' : isPdfReport(lab.reportUrl, lab.reportFileName) ? 'PDF Report' : 'View Report') }}</span>
                 </button>
+                <button
+                  v-else-if="lab.clinicalNotes"
+                  type="button"
+                  @click="openReportPreview(lab)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-xs max-w-full cursor-pointer transition-colors"
+                  title="Preview Created Report"
+                >
+                  <UIcon name="i-heroicons-document-text" class="w-4 h-4 flex-shrink-0" />
+                  <span class="truncate">View Created Report</span>
+                </button>
                 <div v-else class="text-slate-400 text-[11px] inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 flex-shrink-0"></span>
-                  <span>Awaiting report file</span>
+                  <span>Awaiting report</span>
                 </div>
 
                 <!-- Doctor review note -->
@@ -426,6 +436,14 @@
               <!-- Actions -->
               <td class="py-3.5 px-3.5 text-right whitespace-nowrap">
                 <div class="flex items-center justify-end gap-1.5">
+                  <NuxtLink
+                    v-if="lab.caseId"
+                    :to="`/labs/report/${lab.caseId}?labId=${lab.id}`"
+                    class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <UIcon name="i-heroicons-clipboard-document-list" class="w-3.5 h-3.5" />
+                    <span>Enter Results / Print</span>
+                  </NuxtLink>
                   <button
                     type="button"
                     @click="openUpdateModal(lab)"
@@ -510,55 +528,117 @@
             </select>
           </div>
 
-          <!-- Document / Report Link & File Picker -->
+          <!-- Report Mode: Create Report OR Upload File / URL -->
           <div>
-            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Report Document URL / File Upload
-            </label>
-            <div
-              v-if="updateForm.reportUrl && updateForm.reportUrl.startsWith('data:')"
-              class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <UIcon
-                  :name="isImageReport(updateForm.reportUrl, updateForm.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
-                  class="w-4 h-4 text-teal-600 flex-shrink-0"
-                />
-                <span class="font-medium truncate">{{ updateForm.reportFileName || 'Uploaded Report File' }}</span>
-              </div>
-              <button
-                type="button"
-                @click="updateForm.reportUrl = ''; updateForm.reportFileName = ''"
-                class="text-rose-500 hover:text-rose-700 font-semibold text-[11px] flex-shrink-0 cursor-pointer"
-              >
-                Remove
-              </button>
-            </div>
-            <input
-              v-else
-              v-model="updateForm.reportUrl"
-              type="text"
-              placeholder="e.g. https://storage.hospital.test/reports/report.pdf or Drive link"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
-            />
-            <div class="mt-2 flex items-center gap-2">
-              <label class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-semibold text-[11px] cursor-pointer flex items-center gap-1.5 transition-colors">
-                <UIcon name="i-heroicons-arrow-up-tray" class="w-3.5 h-3.5 text-teal-600" />
-                <span>Upload Local File</span>
-                <input
-                  type="file"
-                  @change="handleFileUpload"
-                  accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-                  class="hidden"
-                />
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block font-semibold text-slate-700 dark:text-slate-300">
+                Lab Report
               </label>
-              <span v-if="updateForm.reportFileName" class="text-[11px] text-teal-600 dark:text-teal-400 font-medium truncate max-w-[240px]">
-                📎 {{ updateForm.reportFileName }}
-              </span>
+              <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  @click="reportInputMode = 'create'"
+                  :class="[
+                    'px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors',
+                    reportInputMode === 'create'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900',
+                  ]"
+                >
+                  Create Report
+                </button>
+                <button
+                  type="button"
+                  @click="reportInputMode = 'upload'"
+                  :class="[
+                    'px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors',
+                    reportInputMode === 'upload'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900',
+                  ]"
+                >
+                  Upload File / URL
+                </button>
+              </div>
             </div>
-            <p class="text-[10px] text-slate-400 mt-1">
-              Upload local report PDF/image or paste PACS / hospital cloud link.
-            </p>
+
+            <!-- Option A: Create / Type Report -->
+            <div v-if="reportInputMode === 'create'" class="space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[11px] text-slate-500">Enter lab test values, findings, and result summary directly:</span>
+                <div class="flex items-center gap-3">
+                  <NuxtLink
+                    v-if="selectedLab?.caseId"
+                    :to="`/labs/report/${selectedLab.caseId}?labId=${selectedLab.id}`"
+                    class="text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:underline"
+                  >
+                    Open Full Report & Print Page →
+                  </NuxtLink>
+                  <button
+                    type="button"
+                    @click="insertLabReportTemplate"
+                    class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                  >
+                    + Insert Template
+                  </button>
+                </div>
+              </div>
+              <textarea
+                v-model="updateForm.clinicalNotes"
+                @input="onCreatedReportInput"
+                rows="5"
+                placeholder="e.g.&#10;Hemoglobin: 13.4 g/dL (Ref: 13.0–17.0)&#10;WBC Count: 7,200 /cumm&#10;Impression: Within normal limits"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500 font-mono text-xs"
+              ></textarea>
+            </div>
+
+            <!-- Option B: Upload File / URL -->
+            <div v-else>
+              <div
+                v-if="updateForm.reportUrl && updateForm.reportUrl.startsWith('data:')"
+                class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <UIcon
+                    :name="isImageReport(updateForm.reportUrl, updateForm.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
+                    class="w-4 h-4 text-teal-600 flex-shrink-0"
+                  />
+                  <span class="font-medium truncate">{{ updateForm.reportFileName || 'Uploaded Report File' }}</span>
+                </div>
+                <button
+                  type="button"
+                  @click="updateForm.reportUrl = ''; updateForm.reportFileName = ''"
+                  class="text-rose-500 hover:text-rose-700 font-semibold text-[11px] flex-shrink-0 cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+              <input
+                v-else
+                v-model="updateForm.reportUrl"
+                type="text"
+                placeholder="e.g. https://storage.hospital.test/reports/report.pdf or Drive link"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
+              />
+              <div class="mt-2 flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300 font-semibold text-[11px] cursor-pointer flex items-center gap-1.5 transition-colors">
+                  <UIcon name="i-heroicons-arrow-up-tray" class="w-3.5 h-3.5 text-teal-600" />
+                  <span>Upload Local File</span>
+                  <input
+                    type="file"
+                    @change="handleFileUpload"
+                    accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                    class="hidden"
+                  />
+                </label>
+                <span v-if="updateForm.reportFileName" class="text-[11px] text-teal-600 dark:text-teal-400 font-medium truncate max-w-[240px]">
+                  📎 {{ updateForm.reportFileName }}
+                </span>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1">
+                Upload local report PDF/image or paste PACS / hospital cloud link.
+              </p>
+            </div>
           </div>
 
           <!-- Doctor Clinical Review -->
@@ -827,6 +907,12 @@
             :src="reportPreview.displayUrl"
             class="w-full h-[72vh] rounded-lg border border-slate-200 dark:border-slate-700 bg-white"
           ></iframe>
+          <div
+            v-else-if="reportPreview.type === 'text'"
+            class="w-full max-h-[72vh] overflow-y-auto p-5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap font-mono leading-relaxed"
+          >
+            {{ reportPreview.textContent }}
+          </div>
           <div v-else class="text-center py-10 space-y-3">
             <UIcon name="i-heroicons-document-text" class="w-10 h-10 text-slate-400 mx-auto" />
             <p class="text-xs text-slate-500">Preview not available for this file format.</p>
@@ -888,10 +974,12 @@ let debounceTimer: any = null;
 const isUpdateModalOpen = ref(false);
 const selectedLab = ref<any>(null);
 const savingUpdate = ref(false);
+const reportInputMode = ref<'create' | 'upload'>('create');
 const updateForm = ref({
   status: 'ordered',
   reportUrl: '',
   reportFileName: '',
+  clinicalNotes: '',
   doctorReview: '',
   billingAmount: 0,
   paymentStatus: 'pending',
@@ -904,7 +992,8 @@ const reportPreview = ref({
   fileName: '',
   rawUrl: '',
   displayUrl: '',
-  type: 'other' as 'image' | 'pdf' | 'other',
+  textContent: '',
+  type: 'other' as 'image' | 'pdf' | 'text' | 'other',
   isBlob: false,
 });
 
@@ -929,6 +1018,37 @@ async function openReportPreview(lab: any) {
     URL.revokeObjectURL(reportPreview.value.displayUrl);
   }
   const rawUrl = lab.reportUrl || '';
+  if (!rawUrl && lab.clinicalNotes) {
+    let formattedText = lab.clinicalNotes;
+    try {
+      const parsed = JSON.parse(lab.clinicalNotes);
+      if (parsed && parsed.format === 'lab_report_v1' && Array.isArray(parsed.rows)) {
+        const lines = parsed.rows.map((r: any) => {
+          const valPart = [r.value, r.unit].filter(Boolean).join(' ');
+          const refPart = r.referenceRange ? ` (Ref: ${r.referenceRange})` : '';
+          const flagPart = r.flag ? ` [${r.flag}]` : '';
+          return `${r.parameter || 'Parameter'}: ${valPart || '—'}${refPart}${flagPart}`;
+        });
+        if (parsed.impression) {
+          lines.push('', `Impression: ${parsed.impression}`);
+        }
+        formattedText = lines.join('\n');
+      }
+    } catch {
+      // Plain text report
+    }
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName: 'Created Lab Report',
+      rawUrl: '',
+      displayUrl: '',
+      textContent: formattedText,
+      type: 'text',
+      isBlob: false,
+    };
+    isReportPreviewOpen.value = true;
+    return;
+  }
   const fileName = lab.reportFileName || (rawUrl.startsWith('data:') ? 'Lab_Report' : rawUrl.split('/').pop() || 'Lab_Report');
 
   if (isImageReport(rawUrl, fileName)) {
@@ -937,6 +1057,7 @@ async function openReportPreview(lab: any) {
       fileName,
       rawUrl,
       displayUrl: rawUrl,
+      textContent: '',
       type: 'image',
       isBlob: false,
     };
@@ -958,6 +1079,7 @@ async function openReportPreview(lab: any) {
       fileName,
       rawUrl,
       displayUrl,
+      textContent: '',
       type: 'pdf',
       isBlob,
     };
@@ -967,6 +1089,7 @@ async function openReportPreview(lab: any) {
       fileName,
       rawUrl,
       displayUrl: rawUrl,
+      textContent: '',
       type: 'other',
       isBlob: false,
     };
@@ -1212,12 +1335,31 @@ async function fetchLabs() {
   }
 }
 
+function insertLabReportTemplate() {
+  const tpl = `Test: ${selectedLab.value?.testName || ''}\nFindings:\n- \nReference Range:\n- \nImpression / Result:\n- `;
+  updateForm.value.clinicalNotes = updateForm.value.clinicalNotes
+    ? `${updateForm.value.clinicalNotes}\n\n${tpl}`
+    : tpl;
+  onCreatedReportInput();
+}
+
+function onCreatedReportInput() {
+  if (
+    updateForm.value.clinicalNotes.trim() &&
+    (!updateForm.value.status || updateForm.value.status === 'ordered' || updateForm.value.status === 'sample_collected')
+  ) {
+    updateForm.value.status = 'report_uploaded';
+  }
+}
+
 function openUpdateModal(lab: any, defaultStatus?: string) {
   selectedLab.value = lab;
+  reportInputMode.value = lab.reportUrl ? 'upload' : 'create';
   updateForm.value = {
     status: defaultStatus || lab.status || 'ordered',
     reportUrl: lab.reportUrl || '',
     reportFileName: lab.reportFileName || '',
+    clinicalNotes: lab.clinicalNotes || '',
     doctorReview: lab.doctorReview || '',
     billingAmount: Number(lab.billingAmount || 0),
     paymentStatus: lab.paymentStatus || 'pending',
@@ -1263,6 +1405,7 @@ async function submitLabUpdate() {
       paymentMethod: updateForm.value.paymentStatus === 'paid' ? updateForm.value.paymentMethod : null,
       reportUrl: updateForm.value.reportUrl || null,
       reportFileName: updateForm.value.reportFileName || (updateForm.value.reportUrl ? updateForm.value.reportUrl.split('/').pop() : null),
+      clinicalNotes: updateForm.value.clinicalNotes?.trim() || null,
       doctorReview: updateForm.value.doctorReview || null,
     };
 

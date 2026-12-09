@@ -240,15 +240,17 @@ export async function updateLabInvestigation(
     },
   });
 
-  // Log timeline interaction when report is uploaded or reviewed
-  if (input.status === 'report_uploaded' || input.reportUrl) {
+  // Log timeline interaction when report is uploaded, created, or reviewed
+  if (input.status === 'report_uploaded' || input.reportUrl || input.clinicalNotes) {
     await prisma.interaction.create({
       data: {
         type: 'note',
         direction: 'inbound',
         userId: user.id,
         caseId: lab.caseId,
-        note: `Diagnostic Report Uploaded for ${updated.testName}. File: ${updated.reportFileName || 'report document'}.`,
+        note: updated.reportUrl
+          ? `Diagnostic Report Uploaded for ${updated.testName}. File: ${updated.reportFileName || 'report document'}.`
+          : `Diagnostic Report Created for ${updated.testName}.`,
         occurredAt: new Date(),
       },
     });

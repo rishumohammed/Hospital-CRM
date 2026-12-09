@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import {
   quickCreateLeadSchema,
   leadFilterSchema,
@@ -39,6 +40,7 @@ import {
   waitlistLeadProduct,
   referLeadToTreatment,
   confirmLeadSale,
+  reassignLeadDoctor,
 } from './lead.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { prisma } from '../../database/client';
@@ -511,6 +513,44 @@ export const leadRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           req.headers['user-agent']
         );
         return reply.send(updated);
+      }
+    );
+
+    // 6b. Reassign Doctor for Lead (Reception / Active Case stage)
+    authGroup.post(
+      '/leads/:id/reassign-doctor',
+      { preHandler: [requirePermission([Permissions.VISIT_MARK, Permissions.CASE_EDIT, Permissions.LEAD_VIEW], 'lead')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const leadId = parseInt(id, 10);
+        if (isNaN(leadId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Lead ID must be an integer' },
+          });
+        }
+
+        const bodySchema = z.object({
+          doctorId: z.number().int().positive(),
+        });
+        const parseResult = bodySchema.safeParse(req.body);
+        if (!parseResult.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'doctorId is required',
+              details: parseResult.error.format(),
+            },
+          });
+        }
+
+        const result = await reassignLeadDoctor(
+          leadId,
+          parseResult.data.doctorId,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
       }
     );
 

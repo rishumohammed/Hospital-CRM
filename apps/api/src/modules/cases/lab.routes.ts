@@ -119,7 +119,28 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
         const labs = await listCaseLabs(caseId, req.user!);
-        return reply.send({ labs });
+        const caseInfo = await prisma.case.findUnique({
+          where: { id: caseId },
+          select: {
+            id: true,
+            createdAt: true,
+            stage: true,
+            patient: {
+              select: {
+                id: true,
+                name: true,
+                patientCode: true,
+                mobileNorm: true,
+                dateOfBirth: true,
+              },
+            },
+            lead: { select: { age: true } },
+            branch: { select: { id: true, name: true, address: true } },
+            department: { select: { id: true, labelEn: true } },
+            treatingDoctor: { select: { id: true, name: true } },
+          },
+        });
+        return reply.send({ labs, caseInfo });
       }
     );
 

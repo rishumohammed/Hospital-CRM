@@ -167,7 +167,7 @@
         <div class="flex items-center flex-wrap gap-2 self-end md:self-center">
           <UButton
             v-if="canMarkVisit && appt.status === 'booked'"
-            @click="checkInAppointment(appt)"
+            @click="openCheckInModal(appt)"
             :loading="checkingInId === appt.id"
             color="primary"
             icon="i-heroicons-check-circle"
@@ -212,6 +212,17 @@
         <form @submit.prevent="submitWalkIn" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Mobile Number *</label>
+              <input
+                v-model="walkInForm.mobile"
+                @input="onWalkInMobileInput"
+                type="tel"
+                required
+                placeholder="+919800000000"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+              />
+            </div>
+            <div>
               <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Patient Name *</label>
               <input
                 v-model="walkInForm.name"
@@ -221,15 +232,47 @@
                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
               />
             </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Mobile Number *</label>
-              <input
-                v-model="walkInForm.mobile"
-                type="tel"
-                required
-                placeholder="+919800000000"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-              />
+          </div>
+
+          <div
+            v-if="lookingUpPatient"
+            class="text-xs text-slate-500 flex items-center gap-1.5"
+          >
+            <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin text-teal-600" />
+            <span>Checking existing patient records...</span>
+          </div>
+
+          <div
+            v-else-if="matchedWalkInPatients.length > 0"
+            class="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-teal-800 dark:text-teal-300">
+                Existing Patient Record Found ({{ matchedWalkInPatients.length }})
+              </span>
+              <button
+                type="button"
+                @click="walkInForm.name = ''"
+                class="text-[11px] font-semibold text-teal-700 dark:text-teal-300 hover:underline"
+              >
+                New Family Member
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="p in matchedWalkInPatients"
+                :key="p.id"
+                type="button"
+                @click="selectMatchedWalkInPatient(p)"
+                :class="[
+                  'px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors',
+                  walkInForm.name.trim().toLowerCase() === String(p.name || '').trim().toLowerCase()
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-teal-200 dark:border-teal-700 hover:bg-teal-100/60',
+                ]"
+              >
+                {{ p.name }} ({{ p.patientCode }})
+              </button>
             </div>
           </div>
 
@@ -288,6 +331,50 @@
         </form>
       </div>
     </UModal>
+
+    <!-- Check-In to Consultation Modal (Assign / Confirm Doctor) -->
+    <UModal v-model="showCheckInModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Check-In to Consultation</h3>
+            <p v-if="checkInAppt" class="text-xs text-slate-500 mt-0.5">
+              {{ getApptName(checkInAppt) }} · {{ new Date(checkInAppt.startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
+            </p>
+          </div>
+          <button @click="showCheckInModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
+          </button>
+        </div>
+
+        <form @submit.prevent="confirmCheckIn" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Consultation Doctor</label>
+            <select
+              v-model="checkInDoctorId"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            >
+              <option :value="null">Any Available Doctor</option>
+              <option v-for="doc in doctors" :key="doc.id" :value="doc.id">
+                Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}
+              </option>
+            </select>
+            <p class="text-[11px] text-slate-400 mt-1">
+              Pre-selected from the booking; routes this patient directly to the selected doctor's Consultation queue.
+            </p>
+          </div>
+
+          <div v-if="checkInError" class="text-xs text-rose-600 font-medium">{{ checkInError }}</div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton type="button" @click="showCheckInModal = false" color="gray" variant="ghost">Cancel</UButton>
+            <UButton type="submit" color="primary" :loading="checkingInId === checkInAppt?.id" class="min-h-[42px]">
+              Confirm Check-In
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -330,6 +417,9 @@ const doctors = ref<any[]>([]);
 const showWalkInModal = ref(false);
 const submittingWalkIn = ref(false);
 const walkInError = ref('');
+const lookingUpPatient = ref(false);
+const matchedWalkInPatients = ref<any[]>([]);
+let walkInLookupTimer: ReturnType<typeof setTimeout> | null = null;
 const walkInForm = ref({
   name: '',
   mobile: '',
@@ -338,6 +428,11 @@ const walkInForm = ref({
   treatingDoctorId: null as number | null,
   concern: '',
 });
+
+const showCheckInModal = ref(false);
+const checkInAppt = ref<any>(null);
+const checkInDoctorId = ref<number | null>(null);
+const checkInError = ref('');
 
 const canMarkVisit = computed(() => authStore.hasPermission('visit.mark'));
 
@@ -401,24 +496,83 @@ async function fetchLookups() {
   }
 }
 
-async function checkInAppointment(appt: any) {
-  checkingInId.value = appt.id;
+function openCheckInModal(appt: any) {
+  checkInAppt.value = appt;
+  checkInError.value = '';
+  const cleanBooked = String(appt.doctorName || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+  const matched = doctors.value.find(
+    (d: any) => String(d.name || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === cleanBooked
+  );
+  checkInDoctorId.value = matched ? matched.id : null;
+  showCheckInModal.value = true;
+}
+
+async function confirmCheckIn() {
+  if (!checkInAppt.value) return;
+  checkingInId.value = checkInAppt.value.id;
+  checkInError.value = '';
   try {
-    await $fetch(`${config.public.apiBase}/reception/appointments/${appt.id}/check-in`, {
+    await $fetch(`${config.public.apiBase}/reception/appointments/${checkInAppt.value.id}/check-in`, {
       method: 'POST',
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
+      body: {
+        treatingDoctorId: checkInDoctorId.value,
+      },
     });
+    showCheckInModal.value = false;
+    checkInAppt.value = null;
     await fetchQueue();
   } catch (err: any) {
-    alert(err?.data?.error?.message || 'Failed to check in patient');
+    checkInError.value = err?.data?.error?.message || 'Failed to check in patient';
   } finally {
     checkingInId.value = null;
   }
 }
 
+function selectMatchedWalkInPatient(p: any) {
+  walkInForm.value.name = p.name || '';
+  if (p.branchId) {
+    walkInForm.value.branchId = p.branchId;
+  }
+}
+
+function onWalkInMobileInput() {
+  if (walkInLookupTimer) clearTimeout(walkInLookupTimer);
+  const digits = walkInForm.value.mobile.replace(/\D/g, '');
+  if (digits.length < 10) {
+    matchedWalkInPatients.value = [];
+    lookingUpPatient.value = false;
+    return;
+  }
+  const searchTerm = digits.slice(-10);
+  walkInLookupTimer = setTimeout(async () => {
+    lookingUpPatient.value = true;
+    try {
+      const res = await $fetch<{ data?: any[]; patients?: any[] }>(
+        `${config.public.apiBase}/patients?search=${encodeURIComponent(searchTerm)}&pageSize=5`,
+        {
+          headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+          credentials: 'include',
+        }
+      );
+      const list = res.data || res.patients || [];
+      matchedWalkInPatients.value = list;
+      if (list.length === 1 && !walkInForm.value.name.trim()) {
+        selectMatchedWalkInPatient(list[0]);
+      }
+    } catch {
+      matchedWalkInPatients.value = [];
+    } finally {
+      lookingUpPatient.value = false;
+    }
+  }, 300);
+}
+
 function openWalkInModal() {
   walkInError.value = '';
+  matchedWalkInPatients.value = [];
+  lookingUpPatient.value = false;
   walkInForm.value = {
     name: '',
     mobile: '',

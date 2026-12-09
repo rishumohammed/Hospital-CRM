@@ -533,18 +533,6 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <!-- Mark Visited (Post-Appointment) -->
-              <button
-                v-if="item.lead && item.lead.leadType !== 'product' && isPostAppointment(item) && item.lead.status !== 'converted'"
-                type="button"
-                @click="openMarkVisited(item)"
-                class="px-3 py-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 text-xs font-semibold transition-colors flex items-center gap-1 shadow-2xs"
-                title="Mark patient arrival & consultation decision"
-              >
-                <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
-                <span>Mark Visited</span>
-              </button>
-
               <!-- Reschedule Appointment (if appointment exists) -->
               <button
                 v-if="item.lead && item.lead.leadType !== 'product' && hasAppointment(item)"
@@ -719,18 +707,6 @@
                       <UIcon name="i-heroicons-chat-bubble-left-ellipsis" class="w-4 h-4" />
                     </button>
 
-                    <!-- Mark Visited (Post-Appointment) -->
-                    <button
-                      v-if="item.lead && item.lead.leadType !== 'product' && isPostAppointment(item) && item.lead.status !== 'converted'"
-                      type="button"
-                      @click="openMarkVisited(item)"
-                      class="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-teal-600 dark:border-teal-500 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold text-xs transition-colors flex items-center gap-1"
-                      title="Mark Visited & Record Consultation Decision"
-                    >
-                      <UIcon name="i-heroicons-check-circle" class="w-3.5 h-3.5" />
-                      <span class="hidden sm:inline">Mark Visited</span>
-                    </button>
-
                     <!-- Reschedule (if appointment exists) -->
                     <button
                       v-if="item.lead && item.lead.leadType !== 'product' && hasAppointment(item)"
@@ -818,14 +794,6 @@
       @booked="onActionCompleted"
     />
 
-    <MarkVisitedModal
-      :is-open="isMarkVisitedOpen"
-      :lead="selectedTask?.lead"
-      :task="selectedTask"
-      @close="isMarkVisitedOpen = false"
-      @converted="onActionCompleted"
-    />
-
     <LeadQuickCreateDrawer
       :is-open="showQuickCreate"
       :default-lead-type="activeDesk === 'product' || isProductStaff ? 'product' : 'treatment'"
@@ -884,7 +852,6 @@ const upcomingCount = ref(0);
 // Drawers State
 const isLogCallOpen = ref(false);
 const isBookApptOpen = ref(false);
-const isMarkVisitedOpen = ref(false);
 const showQuickCreate = ref(false);
 const selectedTask = ref<any>(null);
 
@@ -1239,11 +1206,6 @@ const isPostAppointment = (item: any) => {
   const title = (item.title || '').toLowerCase();
   const isPostTask = title.includes('post-appointment') || title.includes('appointment attended') || title.includes('attended') || title.includes('visit');
   return isPast || isPostTask;
-};
-
-const openMarkVisited = (item: any) => {
-  selectedTask.value = item;
-  isMarkVisitedOpen.value = true;
 };
 
 const openBookAppt = (item: any) => {

@@ -36,7 +36,7 @@
         </UButton>
 
         <UButton
-          v-if="caseData && caseData.stage !== 'completed' && caseData.stage !== 'aftercare_follow_up' && caseData.stage !== 'not_started'"
+          v-if="caseData && caseData.stage !== 'visited' && caseData.stage !== 'completed' && caseData.stage !== 'aftercare_follow_up' && caseData.stage !== 'not_started'"
           @click="openAdvanceModal"
           color="primary"
           variant="solid"
@@ -184,8 +184,106 @@
         </div>
       </div>
 
+      <!-- Case Sections Tab Bar -->
+      <div class="bg-white dark:bg-slate-800 p-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          @click="activeCaseTab = 'overview'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'overview'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-clipboard-document-check" class="w-4 h-4" />
+          <span>Overview &amp; Clinical</span>
+        </button>
+
+        <button
+          v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'"
+          type="button"
+          @click="activeCaseTab = 'therapy'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'therapy'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-sparkles" class="w-4 h-4" />
+          <span>Therapy &amp; Visits</span>
+          <span
+            v-if="caseData.schedules?.length"
+            :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'therapy' ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300']"
+          >
+            {{ caseData.schedules.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          @click="activeCaseTab = 'labs'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'labs'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-beaker" class="w-4 h-4" />
+          <span>Labs &amp; Scans</span>
+          <span
+            v-if="caseData.labInvestigations?.length"
+            :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'labs' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300']"
+          >
+            {{ caseData.labInvestigations.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          @click="activeCaseTab = 'pharmacy'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'pharmacy'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-building-storefront" class="w-4 h-4" />
+          <span>Pharmacy &amp; Rx</span>
+          <span
+            v-if="casePrescriptions?.length"
+            :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'pharmacy' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300']"
+          >
+            {{ casePrescriptions.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          @click="activeCaseTab = 'timeline'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'timeline'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-clock" class="w-4 h-4" />
+          <span>Tasks &amp; Timeline</span>
+          <span
+            v-if="caseData.tasks?.length"
+            :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'timeline' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200']"
+          >
+            {{ caseData.tasks.length }}
+          </span>
+        </button>
+      </div>
+
       <!-- Consultation Outcome Card -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div v-show="activeCaseTab === 'overview'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center space-x-2">
             <div class="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center">
@@ -243,7 +341,7 @@
       </div>
 
       <!-- Clinical Assessment: Diagnosis & Blood Pressure (BP) -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+      <div v-show="activeCaseTab === 'overview'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center space-x-2">
             <div class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
@@ -288,14 +386,13 @@
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Primary Diagnosis</span>
-              <button
+              <NuxtLink
                 v-if="caseData.diagnoses && caseData.diagnoses.length > 0"
-                type="button"
-                @click="showDiagnosisHistory = !showDiagnosisHistory"
+                :to="`/cases/diagnosis-history?caseId=${caseData.id}`"
                 class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
               >
-                {{ showDiagnosisHistory ? 'Hide History' : `History (${caseData.diagnoses.length})` }}
-              </button>
+                View History ({{ caseData.diagnoses.length }}) &rarr;
+              </NuxtLink>
             </div>
 
             <div v-if="caseData.diagnosis">
@@ -310,25 +407,6 @@
             <p v-else class="text-xs text-slate-400 italic">
               No diagnosis recorded yet.
             </p>
-
-            <!-- Diagnosis History -->
-            <div v-if="showDiagnosisHistory && caseData.diagnoses?.length" class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2 max-h-48 overflow-y-auto">
-              <div
-                v-for="d in caseData.diagnoses"
-                :key="d.id"
-                class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 text-xs space-y-1"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px]">
-                    {{ formatDiagnosisType(d.diagnosisType) }}
-                  </span>
-                  <span class="text-[11px] text-slate-400">{{ new Date(d.recordedAt).toLocaleString() }}</span>
-                </div>
-                <p class="font-medium text-slate-800 dark:text-slate-200">{{ d.diagnosis }}</p>
-                <p v-if="d.clinicalNotes" class="text-slate-500">{{ d.clinicalNotes }}</p>
-                <p v-if="d.recordedBy" class="text-[11px] text-slate-400">Recorded by {{ d.recordedBy.name }}</p>
-              </div>
-            </div>
           </div>
 
           <!-- Blood Pressure (BP) Panel -->
@@ -386,7 +464,7 @@
       </div>
 
       <!-- Clinical Module 1: OPD Therapy Course & Daily Attendance Tracker -->
-      <div v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div v-show="activeCaseTab === 'therapy'" v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
@@ -516,7 +594,7 @@
       </div>
 
       <!-- Clinical Module 2: Medical Labs & Diagnostic Scans Register -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div v-show="activeCaseTab === 'labs'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
@@ -634,7 +712,7 @@
       </div>
 
       <!-- Clinical Module 3: Prescriptions & Pharmacy Dispensation Desk -->
-      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+      <div v-show="activeCaseTab === 'pharmacy'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -711,7 +789,7 @@
       </div>
 
       <!-- Main Columns: Activity Timeline & Tasks -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div v-show="activeCaseTab === 'timeline'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Open Tasks Column -->
         <div class="lg:col-span-1 space-y-4">
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
@@ -898,45 +976,6 @@
                 <option value="working">Working</option>
                 <option value="final">Final</option>
               </select>
-            </div>
-          </div>
-
-          <!-- Blood Pressure (BP) -->
-          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase text-slate-500">Blood Pressure (BP) — Optional</span>
-              <span
-                v-if="outcomeBpPreview"
-                :class="['text-[11px] font-semibold px-2 py-0.5 rounded-full', outcomeBpPreview.badgeClass]"
-              >
-                {{ outcomeBpPreview.label }}
-              </span>
-            </div>
-            <div class="grid grid-cols-3 gap-2.5">
-              <input
-                v-model.number="outcomeForm.systolic"
-                type="number"
-                min="40"
-                max="300"
-                placeholder="Systolic (120)"
-                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
-              />
-              <input
-                v-model.number="outcomeForm.diastolic"
-                type="number"
-                min="20"
-                max="200"
-                placeholder="Diastolic (80)"
-                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
-              />
-              <input
-                v-model.number="outcomeForm.pulse"
-                type="number"
-                min="20"
-                max="250"
-                placeholder="Pulse (72)"
-                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono min-h-[40px]"
-              />
             </div>
           </div>
 
@@ -2037,7 +2076,7 @@
       v-model="showDiagnosisModal"
       :case-id="caseData?.id || null"
       :patient-name="caseData?.patient?.name"
-      :initial-diagnosis="caseData?.diagnosis"
+      initial-diagnosis=""
       @saved="fetchCaseDetails"
     />
 
@@ -2069,8 +2108,8 @@ const showOutcomeModal = ref(false);
 const submittingOutcome = ref(false);
 const showBpModal = ref(false);
 const showDiagnosisModal = ref(false);
-const showDiagnosisHistory = ref(false);
 const showDischargeSummaryModal = ref(false);
+const activeCaseTab = ref<'overview' | 'therapy' | 'labs' | 'pharmacy' | 'timeline'>('overview');
 
 const showAdvanceModal = ref(false);
 const submittingAdvance = ref(false);
@@ -2555,17 +2594,6 @@ async function deleteInteraction(id: number) {
 }
 
 async function submitOutcome() {
-  const hasSys = typeof outcomeForm.value.systolic === 'number' && !isNaN(outcomeForm.value.systolic);
-  const hasDia = typeof outcomeForm.value.diastolic === 'number' && !isNaN(outcomeForm.value.diastolic);
-  if (hasSys !== hasDia) {
-    alert('Please enter both systolic and diastolic BP values.');
-    return;
-  }
-  if (hasSys && hasDia && outcomeForm.value.systolic! <= outcomeForm.value.diastolic!) {
-    alert('Systolic BP must be greater than diastolic BP.');
-    return;
-  }
-
   submittingOutcome.value = true;
   try {
     const payload = {
@@ -2573,9 +2601,6 @@ async function submitOutcome() {
       departmentId: caseData.value.departmentId,
       diagnosis: outcomeForm.value.diagnosis.trim() || null,
       diagnosisType: outcomeForm.value.diagnosisType,
-      systolic: hasSys ? outcomeForm.value.systolic : null,
-      diastolic: hasDia ? outcomeForm.value.diastolic : null,
-      pulse: typeof outcomeForm.value.pulse === 'number' && !isNaN(outcomeForm.value.pulse) ? outcomeForm.value.pulse : null,
       planNote: outcomeForm.value.planNote,
     };
 

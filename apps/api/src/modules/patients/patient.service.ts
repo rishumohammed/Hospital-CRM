@@ -1,6 +1,7 @@
 import { prisma } from '../../database/client';
 import { UserContext } from '../rbac/scope';
 import { normalizePhoneNumber, maskPhoneNumber } from '@hospital-crm/shared';
+import { recordAuditLog } from '../audit/audit.service';
 
 export interface ListPatientsParams {
   search?: string;
@@ -283,4 +284,93 @@ export async function getPatientDossier(patientId: number, user: UserContext) {
     therapySessions: p.therapySessions || [],
     inquiryHistory: p.leads || [],
   };
+}
+
+export async function updatePatient(
+  patientId: number,
+  input: {
+    name?: string;
+    mobile?: string;
+    dateOfBirth?: string | null;
+    language?: string;
+  },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const existing = await prisma.patient.findFirst({
+    where: { id: patientId, archivedAt: null },
+  });
+
+  if (!existing) {
+    const error: any = new Error('Patient not found');
+    error.statusCode = 404;
+    error.code = 'NOT_FOUND';
+    throw error;
+  }
+
+  if (user.roleCode !== 'owner' && user.roleCode !== 'admin' && user.roleCode !== 'auditor') {
+    if (user.branchIds && user.branchIds.length > 0 && !user.branchIds.includes(existing.branchId)) {
+      const error: any = new Error('Access denied to this branch patient');
+      error.statusCode = 403;
+      error.code = 'FORBIDDEN';
+      throw error;
+    }
+  }
+
+  const updateData: any = {};
+  if (input.name !== undefined) {
+    const trimmed = input.name.trim();
+    if (!trimmed) {
+      const error: any = new Error('Patient name cannot be empty');
+      error.statusCode = 400;
+      error.code = 'VALIDATION_ERROR';
+      throw error;
+    }
+    updateData.name = trimmed;
+  }
+  if (input.mobile !== undefined) {
+    const normalized = normalizePhoneNumber(input.mobile.trim());
+    if (!normalized || normalized.replace(/\D/g, '').length < 6) {
+      const error: any = new Error('Valid mobile number is required');
+      error.statusCode = 400;
+      error.code = 'VALIDATION_ERROR';
+      throw error;
+    }
+    updateData.mobileNorm = normalized;
+  }
+  if (input.dateOfBirth !== undefined) {
+    updateData.dateOfBirth = input.dateOfBirth ? new Date(input.dateOfBirth) : null;
+  }
+  if (input.language !== undefined) {
+    updateData.language = input.language.trim() || 'en';
+  }
+
+  const updated = await prisma.patient.update({
+    where: { id: patientId },
+    data: updateData,
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'PATIENT_UPDATED',
+    entity: 'patient',
+    entityId: patientId,
+    before: {
+      name: existing.name,
+      mobileNorm: existing.mobileNorm,
+      dateOfBirth: existing.dateOfBirth,
+      language: existing.language,
+    },
+    after: {
+      name: updated.name,
+      mobileNorm: updated.mobileNorm,
+      dateOfBirth: updated.dateOfBirth,
+      language: updated.language,
+    },
+    ip,
+    userAgent,
+  });
+
+  return updated;
 }

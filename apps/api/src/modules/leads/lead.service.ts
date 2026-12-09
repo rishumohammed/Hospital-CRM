@@ -979,6 +979,16 @@ export async function getLeadById(id: number, user: UserContext, ip?: string, us
       appointments: {
         orderBy: { startsAt: 'desc' },
       },
+      cases: {
+        where: { archivedAt: null },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          stage: true,
+          treatingDoctorId: true,
+          treatingDoctor: { select: { id: true, name: true } },
+        },
+      },
     },
   });
 
@@ -1416,35 +1426,6 @@ export async function bookAppointmentForLead(
         },
       });
     }
-
-    // Reminder C: 5 hours after appointment. If after working hours (>= 20:00 / 8 PM) or before opening (< 09:00), move to next day morning at 9:00 AM
-    const rawPost5h = addHours(appointmentTime, 5);
-    const zonedPost5h = toZonedTime(rawPost5h, timezone);
-    const postHour = zonedPost5h.getHours();
-
-    let finalPostDue: Date;
-    if (postHour >= 20 || postHour < 9) {
-      // Move to next day (or same day if before 9am) at 09:00 AM
-      const targetDay = postHour >= 20 ? addDays(zonedPost5h, 1) : zonedPost5h;
-      const nextMorning9am = setMilliseconds(setSeconds(setMinutes(setHours(targetDay, 9), 0), 0), 0);
-      finalPostDue = fromZonedTime(nextMorning9am, timezone);
-    } else {
-      finalPostDue = rawPost5h;
-    }
-
-    await tx.task.create({
-      data: {
-        type: 'call',
-        title: `Post-Appointment Follow-up (+5h): Attendance & Consultation check for ${lead.name}`,
-        dueAt: finalPostDue,
-        priority: 'hot',
-        ownerId: lead.ownerId ?? user.id,
-        leadId: lead.id,
-        cadenceKey: 'appointment.post_visit',
-        cadenceStep: 1,
-        status: 'open',
-      },
-    });
 
     // 6. Record interaction (count as follow-up call only when resolving an active follow-up task on a previously called lead)
     const formattedApptTime = format(zonedAppointment, 'dd MMM yyyy, hh:mm a');
@@ -2467,6 +2448,97 @@ export async function confirmLeadSale(
   return {
     success: true,
     lead: result,
+  };
+}
+
+/**
+ * Reassign the treating / consulting doctor for a lead that has reached reception
+ * (updates the latest active appointment and/or case and logs a timeline note).
+ */
+export async function reassignLeadDoctor(
+  leadId: number,
+  doctorId: number,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  await getLeadById(leadId, user);
+
+  const doctor = await prisma.user.findFirst({
+    where: { id: doctorId, status: 'active' },
+    select: { id: true, name: true },
+  });
+  if (!doctor) {
+    const err: any = new Error('Selected doctor not found or inactive');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const formattedDoctorName = doctor.name.startsWith('Dr.') ? doctor.name : `Dr. ${doctor.name}`;
+  const now = new Date();
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const latestAppt = await tx.appointment.findFirst({
+      where: { leadId, status: { in: ['booked', 'visited'] } },
+      orderBy: { startsAt: 'desc' },
+    });
+
+    if (latestAppt) {
+      await tx.appointment.update({
+        where: { id: latestAppt.id },
+        data: { doctorName: formattedDoctorName, updatedAt: now },
+      });
+    }
+
+    const latestCase = await tx.case.findFirst({
+      where: { leadId, archivedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (latestCase) {
+      await tx.case.update({
+        where: { id: latestCase.id },
+        data: { treatingDoctorId: doctor.id, updatedAt: now },
+      });
+    }
+
+    await tx.interaction.create({
+      data: {
+        leadId,
+        caseId: latestCase?.id ?? null,
+        userId: user.id,
+        channel: 'note',
+        notes: `Doctor reassigned to ${formattedDoctorName}.`,
+        occurredAt: now,
+      },
+    });
+
+    return {
+      appointmentId: latestAppt?.id ?? null,
+      caseId: latestCase?.id ?? null,
+    };
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'DOCTOR_REASSIGNED',
+    entity: 'lead',
+    entityId: leadId,
+    after: {
+      doctorId: doctor.id,
+      doctorName: formattedDoctorName,
+      ...updated,
+    },
+    ip,
+    userAgent,
+  });
+
+  return {
+    ok: true,
+    doctorId: doctor.id,
+    doctorName: formattedDoctorName,
+    ...updated,
   };
 }
 

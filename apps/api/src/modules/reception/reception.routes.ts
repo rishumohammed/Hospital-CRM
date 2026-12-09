@@ -182,8 +182,42 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Appointment not found' } });
         }
 
+        const bodySchema = z.object({
+          treatingDoctorId: z.number().int().positive().optional().nullable(),
+        });
+        const parsedBody = bodySchema.safeParse(req.body ?? {});
+        const requestedDoctorId = parsedBody.success ? parsedBody.data.treatingDoctorId : undefined;
+
         const now = new Date();
         const result = await prisma.$transaction(async (tx: any) => {
+          let resolvedDoctorId: number | null = null;
+          let resolvedDoctorName = appointment.doctorName;
+
+          if (requestedDoctorId) {
+            const doc = await tx.user.findUnique({
+              where: { id: requestedDoctorId },
+              select: { id: true, name: true },
+            });
+            if (doc) {
+              resolvedDoctorId = doc.id;
+              resolvedDoctorName = doc.name.startsWith('Dr.') ? doc.name : `Dr. ${doc.name}`;
+            }
+          } else if (appointment.doctorName) {
+            const cleanBookedName = appointment.doctorName.replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+            if (cleanBookedName) {
+              const docs = await tx.user.findMany({
+                where: { status: 'active', role: { code: 'doctor' } },
+                select: { id: true, name: true },
+              });
+              const matched = docs.find(
+                (d: any) => d.name.replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === cleanBookedName
+              );
+              if (matched) {
+                resolvedDoctorId = matched.id;
+              }
+            }
+          }
+
           let caseId = appointment.caseId;
 
           if (!caseId && appointment.lead) {
@@ -195,6 +229,12 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
 
             if (existingCase) {
               caseId = existingCase.id;
+              if (resolvedDoctorId && !existingCase.treatingDoctorId) {
+                await tx.case.update({
+                  where: { id: existingCase.id },
+                  data: { treatingDoctorId: resolvedDoctorId, updatedAt: now },
+                });
+              }
             } else {
               // Find or create patient
               let patient = null;
@@ -235,6 +275,7 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
                   leadId: lead.id,
                   branchId: lead.branchId,
                   departmentId: deptId,
+                  treatingDoctorId: resolvedDoctorId,
                   stage: CaseStages.VISITED,
                   setting: 'opd',
                   team: 'treatment_followup',
@@ -260,6 +301,7 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             data: {
               status: 'visited',
               caseId,
+              doctorName: resolvedDoctorName,
               updatedAt: now,
             },
           });

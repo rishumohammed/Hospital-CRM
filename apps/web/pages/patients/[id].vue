@@ -84,6 +84,15 @@
 
         <!-- Quick Communication Actions -->
         <div class="flex flex-wrap items-center gap-2 self-start md:self-center">
+          <button
+            v-if="canEditPatient"
+            type="button"
+            @click="openEditPatientModal"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 transition-colors flex items-center gap-1.5 min-h-[40px]"
+          >
+            <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
+            <span>Edit Details</span>
+          </button>
           <a
             :href="`tel:${dossier.patient.mobileNorm}`"
             class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors flex items-center gap-1.5 min-h-[40px]"
@@ -446,6 +455,74 @@
         </div>
       </div>
     </div>
+
+    <!-- Edit Patient Details Modal -->
+    <UModal v-model="showEditPatientModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Edit Patient Details</h3>
+            <p class="text-xs text-slate-500 mt-0.5">{{ dossier?.patient?.patientCode }}</p>
+          </div>
+          <button @click="showEditPatientModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitEditPatient" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Patient Name *</label>
+            <input
+              v-model="editPatientForm.name"
+              type="text"
+              required
+              maxlength="100"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Mobile Number *</label>
+            <input
+              v-model="editPatientForm.mobile"
+              type="tel"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Date of Birth</label>
+              <input
+                v-model="editPatientForm.dateOfBirth"
+                type="date"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Language</label>
+              <select
+                v-model="editPatientForm.language"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+              >
+                <option value="en">English</option>
+                <option value="ml">Malayalam</option>
+              </select>
+            </div>
+          </div>
+
+          <div v-if="editPatientError" class="text-xs text-rose-600 font-medium">{{ editPatientError }}</div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton type="button" @click="showEditPatientModal = false" color="gray" variant="ghost">Cancel</UButton>
+            <UButton type="submit" color="primary" :loading="savingPatient" class="min-h-[42px]">
+              Save Changes
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -470,6 +547,63 @@ const dossier = ref<any | null>(null);
 const loading = ref(true);
 const errorMessage = ref('');
 const scheduleCategoryFilter = ref<'all' | 'therapy' | 'physiotherapy'>('all');
+
+const showEditPatientModal = ref(false);
+const savingPatient = ref(false);
+const editPatientError = ref('');
+const editPatientForm = ref({
+  name: '',
+  mobile: '',
+  dateOfBirth: '',
+  language: 'en',
+});
+
+const canEditPatient = computed(() => {
+  return (
+    authStore.hasPermission('case.edit') ||
+    authStore.hasPermission('visit.mark') ||
+    authStore.hasPermission('lead.edit')
+  );
+});
+
+function openEditPatientModal() {
+  if (!dossier.value?.patient) return;
+  const p = dossier.value.patient;
+  editPatientError.value = '';
+  editPatientForm.value = {
+    name: p.name || '',
+    mobile: p.mobileNorm || p.mobile || '',
+    dateOfBirth: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : '',
+    language: p.language || 'en',
+  };
+  showEditPatientModal.value = true;
+}
+
+async function submitEditPatient() {
+  if (!dossier.value?.patient) return;
+  savingPatient.value = true;
+  editPatientError.value = '';
+  try {
+    const token = authStore.token || authStore.accessToken || (typeof window !== 'undefined' ? localStorage.getItem('hospital_crm_token') : null);
+    await $fetch(`${apiBase}/patients/${dossier.value.patient.id}`, {
+      method: 'PATCH',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+      body: {
+        name: editPatientForm.value.name.trim(),
+        mobile: editPatientForm.value.mobile.trim(),
+        dateOfBirth: editPatientForm.value.dateOfBirth || null,
+        language: editPatientForm.value.language || 'en',
+      },
+    });
+    showEditPatientModal.value = false;
+    await fetchDossier();
+  } catch (err: any) {
+    editPatientError.value = err?.data?.error?.message || 'Failed to update patient details';
+  } finally {
+    savingPatient.value = false;
+  }
+}
 
 const filteredTherapySessions = computed(() => {
   const list = dossier.value?.therapySessions || [];
