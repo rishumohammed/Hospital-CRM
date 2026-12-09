@@ -238,11 +238,13 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
     });
 
     return {
-      items,
-      total,
-      page,
-      pageSize,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      data: items,
+      meta: {
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
     };
   }
 
