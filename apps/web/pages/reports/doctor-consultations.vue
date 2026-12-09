@@ -206,13 +206,28 @@
 
     <!-- Detailed Appointment Audit Ledger -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs overflow-hidden">
-      <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">
           Individual Consultation Audit Records
         </h3>
-        <span class="text-xs text-slate-400">
-          {{ appointments.length }} records
-        </span>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Status:</label>
+            <select
+              v-model="tableStatusFilter"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="all">All Statuses</option>
+              <option value="visited">Visited</option>
+              <option value="booked">Booked</option>
+              <option value="missed">Missed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <span class="text-xs text-slate-400">
+            {{ filteredAppointments.length }} records
+          </span>
+        </div>
       </div>
 
       <div class="overflow-x-auto">
@@ -235,14 +250,14 @@
                 <span class="inline-block animate-spin mr-2">⟳</span> Loading consultation audit logs...
               </td>
             </tr>
-            <tr v-else-if="appointments.length === 0">
+            <tr v-else-if="filteredAppointments.length === 0">
               <td colspan="8" class="py-10 text-center text-slate-400">
                 No appointment logs in this selection.
               </td>
             </tr>
             <tr
               v-else
-              v-for="a in appointments"
+              v-for="a in filteredAppointments"
               :key="a.id"
               class="hover:bg-slate-50/70 dark:hover:bg-slate-750/50 transition-colors"
             >
@@ -280,7 +295,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useApi } from '~/composables/useApi';
 import { exportToCsv, printCurrentReport, getDateRangePresets } from '~/utils/export-helpers';
 
@@ -305,6 +320,11 @@ const presetButtons = [
 
 const doctors = ref<any[]>([]);
 const appointments = ref<any[]>([]);
+const tableStatusFilter = ref('all');
+const filteredAppointments = computed(() => {
+  if (tableStatusFilter.value === 'all') return appointments.value;
+  return appointments.value.filter((a: any) => a.status === tableStatusFilter.value);
+});
 const totals = ref({
   totalScheduled: 0,
   attended: 0,

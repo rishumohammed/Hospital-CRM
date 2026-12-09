@@ -1,6 +1,6 @@
 import { prisma } from '../../database/client';
 import { UserContext, scopeWhere } from '../rbac/scope';
-import { Permissions, LeadStatuses } from '@hospital-crm/shared';
+import { Permissions, LeadStatuses, maskPhoneNumber } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay, format } from 'date-fns';
 import { APP_TIMEZONE, parseBoundaryInTz } from '../../utils/date';
@@ -1760,6 +1760,34 @@ export async function getReportsLandingStats(
   const startIstDate = format(toZonedTime(start, TIMEZONE), 'yyyy-MM-dd');
   const endIstDate = format(toZonedTime(end, TIMEZONE), 'yyyy-MM-dd');
 
+  const todayZoned = toZonedTime(new Date(), TIMEZONE);
+  const todayYmd = format(todayZoned, 'yyyy-MM-dd');
+  const tomorrowDateObj = new Date(todayZoned);
+  tomorrowDateObj.setDate(tomorrowDateObj.getDate() + 1);
+  const tomorrowYmd = format(tomorrowDateObj, 'yyyy-MM-dd');
+  const todayStartUtc = parseBoundaryInTz(todayYmd, false, TIMEZONE);
+  const todayEndUtc = parseBoundaryInTz(todayYmd, true, TIMEZONE);
+  const tomorrowStartUtc = parseBoundaryInTz(tomorrowYmd, false, TIMEZONE);
+  const tomorrowEndUtc = parseBoundaryInTz(tomorrowYmd, true, TIMEZONE);
+
+  const upcomingBookedAppts = await prisma.appointment.findMany({
+    where: {
+      startsAt: { gte: todayStartUtc },
+      status: 'booked',
+      ...(params.branchId ? { branchId: params.branchId } : {}),
+    },
+    select: { startsAt: true },
+  });
+
+  const upcomingTotal = upcomingBookedAppts.length;
+  const upcomingTodayCount = upcomingBookedAppts.filter(
+    (a) => a.startsAt >= todayStartUtc && a.startsAt <= todayEndUtc
+  ).length;
+  const upcomingTomorrowCount = upcomingBookedAppts.filter(
+    (a) => a.startsAt >= tomorrowStartUtc && a.startsAt <= tomorrowEndUtc
+  ).length;
+  const upcomingFutureCount = upcomingBookedAppts.filter((a) => a.startsAt > todayEndUtc).length;
+
   const gstSummary = await getGstSummaryReport(
     {
       startDate: startIstDate,
@@ -1842,6 +1870,12 @@ export async function getReportsLandingStats(
       taxableAmount: gstSummary.summary.taxableAmount,
       totalTax: gstSummary.summary.totalTax,
       totalAmount: gstSummary.summary.totalAmount,
+    },
+    dailyBookings: {
+      upcomingTotal,
+      todayCount: upcomingTodayCount,
+      tomorrowCount: upcomingTomorrowCount,
+      futureCount: upcomingFutureCount,
     },
   };
 }
@@ -2170,5 +2204,225 @@ export async function getGstSummaryReport(
       totalAmount: r2(h.totalAmount),
     })),
     invoices,
+  };
+}
+
+/**
+ * 10. UPCOMING & DAILY BOOKINGS SCHEDULE REPORT
+ * Shows patients booked to visit on today and future dates (filtered by Appointment.startsAt in Asia/Kolkata).
+ */
+export async function getDailyBookingsReport(
+  params: BusinessReportDateParams & { telecallerId?: number },
+  user: UserContext
+) {
+  const nowZoned = toZonedTime(new Date(), TIMEZONE);
+  const todayStr = format(nowZoned, 'yyyy-MM-dd');
+
+  const start = params.startDate
+    ? parseBoundaryInTz(params.startDate, false, TIMEZONE)
+    : parseBoundaryInTz(todayStr, false, TIMEZONE);
+  const end = params.endDate
+    ? parseBoundaryInTz(params.endDate, true, TIMEZONE)
+    : null;
+
+  const where: any = {
+    startsAt: end ? { gte: start, lte: end } : { gte: start },
+  };
+
+  const roleCode = String(user.roleCode || '').toLowerCase();
+  if (!['owner', 'admin', 'super_admin'].includes(roleCode)) {
+    if (user.branchIds && user.branchIds.length > 0) {
+      where.branchId = { in: user.branchIds };
+    }
+  }
+  if (params.branchId) {
+    where.branchId = params.branchId;
+  }
+  if (params.status === 'active') {
+    where.status = { not: 'cancelled' };
+  } else if (params.status && params.status !== 'all') {
+    where.status = params.status;
+  }
+
+  const appointments = await prisma.appointment.findMany({
+    where,
+    orderBy: { startsAt: 'asc' },
+    include: {
+      branch: { select: { id: true, name: true } },
+      lead: {
+        select: {
+          id: true,
+          name: true,
+          mobileNorm: true,
+          ownerId: true,
+          owner: { select: { id: true, name: true } },
+          source: { select: { id: true, labelEn: true } },
+        },
+      },
+      case: {
+        select: {
+          id: true,
+          stage: true,
+          patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+        },
+      },
+    },
+  });
+
+  // Resolve Appointment.createdBy user names in one batch query
+  const creatorIds = Array.from(
+    new Set(appointments.map((a: any) => a.createdBy).filter((id: any): id is number => typeof id === 'number'))
+  );
+  const creators = creatorIds.length > 0
+    ? await prisma.user.findMany({
+        where: { id: { in: creatorIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const creatorMap = new Map<number, string>(creators.map((u: any) => [u.id, u.name]));
+
+  const mapped = appointments.map((a: any) => {
+    const bookedZoned = toZonedTime(a.createdAt, TIMEZONE);
+    const apptZoned = toZonedTime(a.startsAt, TIMEZONE);
+    const visitDateKey = format(apptZoned, 'yyyy-MM-dd');
+    const visitDateLabel = format(apptZoned, 'dd MMM yyyy (EEE)');
+    const bookedAt = format(bookedZoned, 'dd MMM yyyy, hh:mm a');
+    const appointmentDate = format(apptZoned, 'dd MMM yyyy, hh:mm a');
+
+    const telecallerId: number | null = a.createdBy ?? a.lead?.ownerId ?? null;
+    const telecallerName: string =
+      (a.createdBy && creatorMap.get(a.createdBy)) ||
+      a.lead?.owner?.name ||
+      'System / Direct';
+
+    const rawPhone = a.case?.patient?.mobileNorm || a.lead?.mobileNorm || '';
+    const phone = rawPhone ? (user.maskPhone ? maskPhoneNumber(rawPhone) : rawPhone) : '-';
+
+    return {
+      id: a.id,
+      leadId: a.leadId,
+      caseId: a.caseId,
+      bookedDateKey: visitDateKey,
+      bookedDateLabel: visitDateLabel,
+      bookedAt,
+      appointmentDate,
+      patientName: a.case?.patient?.name || a.lead?.name || 'Unknown Patient',
+      patientCode: a.case?.patient?.patientCode || null,
+      phone,
+      telecallerId,
+      telecallerName,
+      doctorName: a.doctorName || 'Unspecified',
+      status: a.status,
+      source: a.lead?.source?.labelEn || 'Direct / Walk-in',
+      branchName: a.branch?.name || '-',
+    };
+  });
+
+  // Distinct telecallers list (from all bookings in date range before telecaller filter)
+  const telecallerOptionsMap = new Map<number, string>();
+  for (const b of mapped) {
+    if (b.telecallerId) {
+      telecallerOptionsMap.set(b.telecallerId, b.telecallerName);
+    }
+  }
+  const telecallers = Array.from(telecallerOptionsMap.entries())
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const bookings = params.telecallerId
+    ? mapped.filter((b) => b.telecallerId === params.telecallerId)
+    : mapped;
+
+  // Day-by-Day summary (by scheduled visit date)
+  const dailyMap = new Map<
+    string,
+    {
+      dateKey: string;
+      dateLabel: string;
+      totalBookings: number;
+      booked: number;
+      visited: number;
+      missed: number;
+      cancelled: number;
+    }
+  >();
+
+  // Telecaller summary
+  const tcMap = new Map<
+    string,
+    {
+      telecallerId: number | null;
+      telecallerName: string;
+      totalBookings: number;
+      booked: number;
+      visited: number;
+      missed: number;
+      cancelled: number;
+    }
+  >();
+
+  let visitedCount = 0;
+  let bookedCount = 0;
+  let missedCount = 0;
+  let cancelledCount = 0;
+
+  for (const b of bookings) {
+    if (b.status === 'visited') visitedCount++;
+    else if (b.status === 'booked') bookedCount++;
+    else if (b.status === 'missed') missedCount++;
+    else if (b.status === 'cancelled') cancelledCount++;
+
+    const dayCur = dailyMap.get(b.bookedDateKey) || {
+      dateKey: b.bookedDateKey,
+      dateLabel: b.bookedDateLabel,
+      totalBookings: 0,
+      booked: 0,
+      visited: 0,
+      missed: 0,
+      cancelled: 0,
+    };
+    dayCur.totalBookings++;
+    if (b.status === 'visited') dayCur.visited++;
+    else if (b.status === 'booked') dayCur.booked++;
+    else if (b.status === 'missed') dayCur.missed++;
+    else if (b.status === 'cancelled') dayCur.cancelled++;
+    dailyMap.set(b.bookedDateKey, dayCur);
+
+    const tcKey = `${b.telecallerId ?? 'none'}:${b.telecallerName}`;
+    const tcCur = tcMap.get(tcKey) || {
+      telecallerId: b.telecallerId,
+      telecallerName: b.telecallerName,
+      totalBookings: 0,
+      booked: 0,
+      visited: 0,
+      missed: 0,
+      cancelled: 0,
+    };
+    tcCur.totalBookings++;
+    if (b.status === 'visited') tcCur.visited++;
+    else if (b.status === 'booked') tcCur.booked++;
+    else if (b.status === 'missed') tcCur.missed++;
+    else if (b.status === 'cancelled') tcCur.cancelled++;
+    tcMap.set(tcKey, tcCur);
+  }
+
+  // Sort upcoming visit days chronologically (earliest/today first)
+  const dailySummary = Array.from(dailyMap.values()).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+  const telecallerSummary = Array.from(tcMap.values()).sort((a, b) => b.totalBookings - a.totalBookings);
+
+  return {
+    summary: {
+      totalBookings: bookings.length,
+      activeBookings: bookedCount + visitedCount,
+      bookedCount,
+      visitedCount,
+      missedCount,
+      cancelledCount,
+      uniqueTelecallers: telecallerSummary.length,
+    },
+    dailySummary,
+    telecallerSummary,
+    telecallers,
+    bookings,
   };
 }

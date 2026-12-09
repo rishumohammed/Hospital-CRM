@@ -32,9 +32,9 @@ describe('Locales configuration (English-Only Indian Hospital Standard)', () => 
   });
 
   it('contains standard care types and pathway keys', () => {
-    expect(en.cases.opd_course).toBe('OPD Therapy Course (Day Care)');
-    expect(en.cases.in_patient).toBe('IPD Inpatient Admission');
-    expect(en.cases.consultation_only).toBe('OPD Consultation');
+    expect(en.cases.opd_course).toBe('Periodic Treatment');
+    expect(en.cases.in_patient).toBe('IPD');
+    expect(en.cases.consultation_only).toBe('Consultation Only');
     expect(en.cases.ipd_pathway).toBe('IPD Admissions (Inpatient)');
   });
 });

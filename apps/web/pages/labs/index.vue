@@ -780,7 +780,13 @@
               </div>
               <!-- Search dropdown results -->
               <div
-                v-if="caseSearchResults.length > 0"
+                v-if="isSearchingCases"
+                class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-500"
+              >
+                Searching patient cases...
+              </div>
+              <div
+                v-else-if="caseSearchResults.length > 0"
                 class="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg divide-y divide-slate-100 dark:divide-slate-700/60"
               >
                 <button
@@ -798,6 +804,12 @@
                     Case #{{ c.id }}
                   </span>
                 </button>
+              </div>
+              <div
+                v-else-if="hasSearchedCases && caseSearchQuery.trim().length >= 2"
+                class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-500"
+              >
+                No matching patient cases found.
               </div>
               <div class="flex items-center gap-1.5 pt-1 text-[11px] text-slate-400">
                 <span>Or enter numeric Case ID:</span>
@@ -1110,6 +1122,8 @@ const savingOrder = ref(false);
 const caseSearchQuery = ref('');
 const caseSearchResults = ref<any[]>([]);
 const selectedCaseInfo = ref<any>(null);
+const isSearchingCases = ref(false);
+const hasSearchedCases = ref(false);
 let caseSearchTimer: any = null;
 
 const labTestsCatalog = ref<any[]>([]);
@@ -1200,19 +1214,27 @@ function handleFileUpload(e: Event) {
 
 function searchCasesForOrder() {
   if (caseSearchTimer) clearTimeout(caseSearchTimer);
+  const q = caseSearchQuery.value.trim();
+  if (q.length < 2) {
+    caseSearchResults.value = [];
+    hasSearchedCases.value = false;
+    isSearchingCases.value = false;
+    return;
+  }
+  isSearchingCases.value = true;
   caseSearchTimer = setTimeout(async () => {
-    if (!caseSearchQuery.value || caseSearchQuery.value.trim().length < 2) {
-      caseSearchResults.value = [];
-      return;
-    }
     try {
       const res = await $fetch<any>(`${apiBase}/cases`, {
-        params: { search: caseSearchQuery.value.trim(), pageSize: 6 },
+        params: { search: q, pageSize: 10 },
         headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       });
-      caseSearchResults.value = res?.items || [];
+      caseSearchResults.value = res?.cases || res?.items || [];
+      hasSearchedCases.value = true;
     } catch {
       caseSearchResults.value = [];
+      hasSearchedCases.value = true;
+    } finally {
+      isSearchingCases.value = false;
     }
   }, 250);
 }
@@ -1221,12 +1243,14 @@ function selectCaseForOrder(c: any) {
   selectedCaseInfo.value = c;
   orderForm.value.caseId = String(c.id);
   caseSearchResults.value = [];
+  hasSearchedCases.value = false;
   caseSearchQuery.value = '';
 }
 
 function clearSelectedCase() {
   selectedCaseInfo.value = null;
   orderForm.value.caseId = '';
+  hasSearchedCases.value = false;
   caseSearchQuery.value = '';
 }
 

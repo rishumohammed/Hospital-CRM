@@ -167,6 +167,12 @@ const stats = ref({
     totalTax: 0,
     totalAmount: 0,
   },
+  dailyBookings: {
+    upcomingTotal: 0,
+    todayCount: 0,
+    tomorrowCount: 0,
+    futureCount: 0,
+  },
 });
 
 const userRole = computed(() => {
@@ -207,6 +213,16 @@ const reportsList = [
     iconBg: 'bg-teal-50 dark:bg-teal-950/40 text-teal-600',
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
     route: '/reports/telecaller-audit',
+  },
+  {
+    id: 'daily-bookings',
+    title: 'Upcoming & Daily Bookings Schedule',
+    category: 'telecaller',
+    categoryLabel: 'Bookings',
+    icon: 'i-heroicons-calendar-days',
+    iconBg: 'bg-sky-50 dark:bg-sky-950/40 text-sky-600',
+    badgeClass: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300',
+    route: '/reports/daily-bookings',
   },
   {
     id: 'therapy-adherence',
@@ -339,6 +355,16 @@ function getReportCells(id: string) {
       { label: 'Follow-ups', value: stats.value.telecaller.followUpLogs ?? 0, subtext: 'Log entries', colorClass: 'text-indigo-600 dark:text-indigo-400' },
       { label: 'Booked', value: stats.value.telecaller.appointmentsBooked ?? 0, subtext: 'Confirmed', colorClass: 'text-emerald-600 dark:text-emerald-400' },
       { label: 'Visited', value: stats.value.telecaller.visited ?? 0, subtext: 'Consulted', colorClass: 'text-teal-600 dark:text-teal-400' },
+    ];
+  }
+
+  if (id === 'daily-bookings') {
+    const db = stats.value.dailyBookings || { upcomingTotal: 0, todayCount: 0, tomorrowCount: 0, futureCount: 0 };
+    return [
+      { label: 'All Upcoming', value: db.upcomingTotal, subtext: 'Today & future', colorClass: 'text-sky-600 dark:text-sky-400' },
+      { label: 'Today', value: db.todayCount, subtext: 'Pending arrival', colorClass: 'text-blue-600 dark:text-blue-400' },
+      { label: 'Tomorrow', value: db.tomorrowCount, subtext: 'Scheduled', colorClass: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'Future Days', value: db.futureCount, subtext: 'After today', colorClass: 'text-teal-600 dark:text-teal-400' },
     ];
   }
 

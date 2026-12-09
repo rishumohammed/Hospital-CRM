@@ -26,6 +26,7 @@ import {
   getReportsLandingStats,
   getTherapistPerformanceReport,
   getGstSummaryReport,
+  getDailyBookingsReport,
 } from './business-reports.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 
@@ -741,6 +742,39 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
             startDate: query.startDate,
             endDate: query.endDate,
             branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 10. Daily Bookings & Telecaller Log Report
+    authGroup.get(
+      '/reports/business/daily-bookings',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.INTERACTION_CREATE, Permissions.LEAD_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          startDate?: string;
+          endDate?: string;
+          branchId?: string;
+          telecallerId?: string;
+          status?: string;
+        };
+        const result = await getDailyBookingsReport(
+          {
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
+            telecallerId: query.telecallerId ? parseInt(query.telecallerId, 10) : undefined,
+            status: query.status,
           },
           req.user!
         );
