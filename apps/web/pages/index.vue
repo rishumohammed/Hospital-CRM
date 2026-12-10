@@ -313,11 +313,11 @@
         </div>
         <div class="flex items-center gap-2">
           <NuxtLink
-            to="/doctor"
+            to="/consultation"
             class="px-4 py-2.5 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2 whitespace-nowrap"
           >
             <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-teal-700" />
-            <span>Open {{ t('nav.doctor_view') }}</span>
+            <span>Open Consultation</span>
             <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
           </NuxtLink>
         </div>
