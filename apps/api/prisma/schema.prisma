@@ -34,6 +34,7 @@ model Branch {
   payments      Payment[]
   expenses      AccountExpense[]
   therapySessions TherapySession[]
+  camps         Camp[]
 
   @@map("branches")
 }
@@ -106,6 +107,8 @@ model User {
   therapistVisits    ScheduledVisit[]  @relation("VisitTherapist")
   createdInvoices    Invoice[]         @relation("InvoiceCreator")
   recordedPayments   Payment[]         @relation("PaymentRecorder")
+  createdCamps       Camp[]            @relation("CampCreator")
+  campRegistrations  CampRegistration[] @relation("CampTelecaller")
   recordedExpenses   AccountExpense[]  @relation("ExpenseRecorder")
   assignedTherapySessions TherapySession[] @relation("TherapySessionTherapist")
   createdTherapySessions  TherapySession[] @relation("TherapySessionCreator")
@@ -364,6 +367,7 @@ model Lead {
   productInterests    LeadProductInterest[]
   waitlistEntries     ProductWaitlist[]
   orders              Order[]
+  campRegistrations   CampRegistration[]
 
   @@index([mobileNorm])
   @@index([altMobileNorm])
@@ -1911,4 +1915,59 @@ model LabTest {
 
   @@index([isActive])
   @@map("lab_tests")
+}
+
+// ============================================================
+// MEDICAL CAMPS & EVENTS MODULE
+// ============================================================
+
+model Camp {
+  id           Int       @id @default(autoincrement()) @db.UnsignedInt
+  name         String    @db.VarChar(150)
+  campDate     DateTime  @map("camp_date")
+  location     String?   @db.VarChar(200)
+  guest        String?   @db.VarChar(200)
+  programs     String?   @db.Text
+  branchId     Int?      @map("branch_id") @db.UnsignedInt
+  notes        String?   @db.Text
+  isActive     Boolean   @default(false) @map("is_active")
+  createdById  Int?      @map("created_by_id") @db.UnsignedInt
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  archivedAt   DateTime? @map("archived_at")
+
+  branch       Branch?   @relation(fields: [branchId], references: [id])
+  createdBy    User?     @relation("CampCreator", fields: [createdById], references: [id])
+  registrations CampRegistration[]
+
+  @@index([isActive])
+  @@index([campDate])
+  @@index([branchId])
+  @@map("camps")
+}
+
+model CampRegistration {
+  id                 Int       @id @default(autoincrement()) @db.UnsignedInt
+  campId             Int       @map("camp_id") @db.UnsignedInt
+  leadId             Int       @map("lead_id") @db.UnsignedInt
+  telecallerId       Int?      @map("telecaller_id") @db.UnsignedInt
+  attendanceStatus   String    @default("registered") @map("attendance_status") @db.VarChar(20) // registered | attended | absent
+  attendedAt         DateTime? @map("attended_at")
+  movedToFollowup    Boolean   @default(false) @map("moved_to_followup")
+  movedToFollowupAt  DateTime? @map("moved_to_followup_at")
+  followupTaskId     Int?      @map("followup_task_id") @db.UnsignedInt
+  notes              String?   @db.Text
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  camp               Camp      @relation(fields: [campId], references: [id], onDelete: Cascade)
+  lead               Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  telecaller         User?     @relation("CampTelecaller", fields: [telecallerId], references: [id])
+
+  @@unique([campId, leadId])
+  @@index([campId])
+  @@index([leadId])
+  @@index([telecallerId])
+  @@index([attendanceStatus])
+  @@map("camp_registrations")
 }

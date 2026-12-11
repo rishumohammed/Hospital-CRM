@@ -12,6 +12,7 @@ export default defineNuxtRouteMiddleware((to) => {
   const routeRules: Array<{ prefix: string; check: () => boolean }> = [
     { prefix: '/leads', check: () => hasAny(['lead.view', 'product_lead.view']) },
     { prefix: '/follow-ups', check: () => hasAny(['task.view']) },
+    { prefix: '/camps', check: () => hasAny(['lead.view', 'task.view']) },
     { prefix: '/reception', check: () => hasAny(['visit.view', 'visit.mark']) },
     { prefix: '/consultation', check: () => hasAny(['case.view', 'opd.view']) },
     { prefix: '/cases/', check: () => hasAny(['case.view', 'opd.view', 'ipd.view', 'aftercare.view', 'pathway.opd_therapy.view']) },

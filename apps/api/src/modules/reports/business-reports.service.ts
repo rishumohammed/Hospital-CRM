@@ -2426,3 +2426,188 @@ export async function getDailyBookingsReport(
     bookings,
   };
 }
+
+/**
+ * 11. CAMP & EVENT ATTENDANCE REPORT
+ * Supports per-camp attendance export and repeat attendee lookup by mobile number across multiple camps.
+ */
+export async function getCampReport(
+  params: {
+    campId?: number;
+    attendanceStatus?: string;
+    search?: string;
+  },
+  user: UserContext
+) {
+  const campWhere: any = { archivedAt: null };
+  const roleCode = String(user.roleCode || '').toLowerCase();
+  if (!['owner', 'admin', 'super_admin'].includes(roleCode) && user.branchIds?.length) {
+    campWhere.OR = [{ branchId: null }, { branchId: { in: user.branchIds } }];
+  }
+
+  const camps = await prisma.camp.findMany({
+    where: campWhere,
+    orderBy: [{ isActive: 'desc' }, { campDate: 'desc' }],
+    select: {
+      id: true,
+      name: true,
+      campDate: true,
+      location: true,
+      guest: true,
+      programs: true,
+      isActive: true,
+    },
+  });
+
+  const regWhere: any = {
+    camp: campWhere,
+  };
+  if (params.campId) {
+    regWhere.campId = params.campId;
+  }
+  if (params.attendanceStatus && params.attendanceStatus !== 'all') {
+    regWhere.attendanceStatus = params.attendanceStatus;
+  }
+
+  const rawRegs = await prisma.campRegistration.findMany({
+    where: regWhere,
+    orderBy: [{ camp: { campDate: 'desc' } }, { createdAt: 'desc' }],
+    include: {
+      camp: { select: { id: true, name: true, campDate: true, location: true } },
+      telecaller: { select: { id: true, name: true } },
+      lead: {
+        select: {
+          id: true,
+          name: true,
+          mobile: true,
+          mobileNorm: true,
+          concern: true,
+          status: true,
+          owner: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+
+  const searchQ = (params.search || '').trim().toLowerCase();
+  const digitsQ = (params.search || '').replace(/\D/g, '');
+
+  const registrations = rawRegs
+    .map((r: any) => {
+      const rawPhone = r.lead?.mobileNorm || r.lead?.mobile || '';
+      const maskedPhone = rawPhone ? (user.maskPhone ? maskPhoneNumber(rawPhone) : rawPhone) : '-';
+      return {
+        id: r.id,
+        campId: r.campId,
+        campName: r.camp?.name || '-',
+        campDate: r.camp?.campDate ? format(toZonedTime(r.camp.campDate, TIMEZONE), 'dd MMM yyyy') : '-',
+        campLocation: r.camp?.location || '-',
+        leadId: r.leadId,
+        patientName: r.lead?.name || 'Unknown',
+        rawPhone,
+        phone: maskedPhone,
+        telecallerName: r.telecaller?.name || r.lead?.owner?.name || 'Unassigned',
+        attendanceStatus: r.attendanceStatus,
+        attendedAt: r.attendedAt ? format(toZonedTime(r.attendedAt, TIMEZONE), 'dd MMM yyyy, hh:mm a') : '-',
+        movedToFollowup: Boolean(r.movedToFollowup),
+        concern: r.lead?.concern || '',
+        leadStatus: r.lead?.status || '',
+      };
+    })
+    .filter((row: any) => {
+      if (!searchQ && !digitsQ) return true;
+      const hay = `${row.patientName} ${row.rawPhone} ${row.telecallerName} ${row.campName}`.toLowerCase();
+      if (hay.includes(searchQ)) return true;
+      if (digitsQ && row.rawPhone.replace(/\D/g, '').includes(digitsQ)) return true;
+      return false;
+    });
+
+  // Compute Repeat Camp Attendees across ALL camps (grouped by normalized mobile number)
+  const allAttendedRegs = await prisma.campRegistration.findMany({
+    where: {
+      camp: campWhere,
+      attendanceStatus: 'attended',
+    },
+    orderBy: [{ camp: { campDate: 'desc' } }],
+    include: {
+      camp: { select: { id: true, name: true, campDate: true, location: true } },
+      lead: { select: { id: true, name: true, mobileNorm: true, mobile: true } },
+    },
+  });
+
+  const byMobile = new Map<
+    string,
+    {
+      mobileNorm: string;
+      phone: string;
+      patientName: string;
+      leadIds: number[];
+      camps: Array<{ campId: number; campName: string; campDate: string; location: string }>;
+    }
+  >();
+
+  for (const r of allAttendedRegs) {
+    const raw = (r.lead?.mobileNorm || r.lead?.mobile || '').trim();
+    if (!raw) continue;
+    const key = raw.replace(/\D/g, '').slice(-10) || raw;
+    const existing = byMobile.get(key) || {
+      mobileNorm: raw,
+      phone: user.maskPhone ? maskPhoneNumber(raw) : raw,
+      patientName: r.lead?.name || 'Unknown',
+      leadIds: [],
+      camps: [],
+    };
+    if (r.leadId && !existing.leadIds.includes(r.leadId)) {
+      existing.leadIds.push(r.leadId);
+    }
+    if (!existing.camps.some((c) => c.campId === r.campId)) {
+      existing.camps.push({
+        campId: r.campId,
+        campName: r.camp?.name || '-',
+        campDate: r.camp?.campDate ? format(toZonedTime(r.camp.campDate, TIMEZONE), 'dd MMM yyyy') : '-',
+        location: r.camp?.location || '-',
+      });
+    }
+    byMobile.set(key, existing);
+  }
+
+  let repeatAttendees = Array.from(byMobile.values())
+    .map((entry) => ({
+      ...entry,
+      campsAttendedCount: entry.camps.length,
+      campsSummary: entry.camps.map((c) => `${c.campName} (${c.campDate})`).join(', '),
+    }))
+    .sort((a, b) => b.campsAttendedCount - a.campsAttendedCount);
+
+  if (searchQ || digitsQ) {
+    // When searching by mobile/name, show any matching person who attended >= 1 camp; otherwise >= 2 camps
+    repeatAttendees = repeatAttendees.filter((entry) => {
+      const hay = `${entry.patientName} ${entry.mobileNorm} ${entry.campsSummary}`.toLowerCase();
+      if (searchQ && hay.includes(searchQ)) return true;
+      if (digitsQ && entry.mobileNorm.replace(/\D/g, '').includes(digitsQ)) return true;
+      return false;
+    });
+  } else {
+    repeatAttendees = repeatAttendees.filter((entry) => entry.campsAttendedCount >= 2);
+  }
+
+  const totalRegistered = registrations.length;
+  const attendedCount = registrations.filter((r: any) => r.attendanceStatus === 'attended').length;
+  const absentCount = registrations.filter((r: any) => r.attendanceStatus === 'absent').length;
+  const pendingCount = registrations.filter((r: any) => r.attendanceStatus === 'registered').length;
+  const movedToFollowupCount = registrations.filter((r: any) => r.movedToFollowup).length;
+
+  return {
+    camps,
+    summary: {
+      totalRegistered,
+      attendedCount,
+      absentCount,
+      pendingCount,
+      movedToFollowupCount,
+      repeatAttendeesCount: repeatAttendees.length,
+    },
+    registrations: registrations.map(({ rawPhone: _r, ...rest }: any) => rest),
+    repeatAttendees: repeatAttendees.map(({ mobileNorm: _m, ...rest }: any) => rest),
+  };
+}

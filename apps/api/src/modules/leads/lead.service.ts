@@ -611,6 +611,26 @@ export async function quickCreateLead(
     }
   }
 
+  // Auto-link CAMP_EVENT leads into the currently Active Camp on behalf of the telecaller
+  if (normSource === 'CAMP_EVENT' || normSource.includes('CAMP')) {
+    const activeCamp = await prisma.camp.findFirst({
+      where: { isActive: true, archivedAt: null },
+      orderBy: { campDate: 'desc' },
+    });
+    if (activeCamp) {
+      await prisma.campRegistration.upsert({
+        where: { campId_leadId: { campId: activeCamp.id, leadId: lead.id } },
+        create: {
+          campId: activeCamp.id,
+          leadId: lead.id,
+          telecallerId: lead.ownerId ?? user.id,
+          attendanceStatus: 'registered',
+        },
+        update: {},
+      });
+    }
+  }
+
   // Add short note if provided
   if (input.note && input.note.trim()) {
     await prisma.interaction.create({

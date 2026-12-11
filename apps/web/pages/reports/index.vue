@@ -225,6 +225,16 @@ const reportsList = [
     route: '/reports/daily-bookings',
   },
   {
+    id: 'camps',
+    title: 'Camp & Event Attendance Report',
+    category: 'telecaller',
+    categoryLabel: 'Camps',
+    icon: 'i-heroicons-megaphone',
+    iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600',
+    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    route: '/reports/camps',
+  },
+  {
     id: 'therapy-adherence',
     title: 'IPD & Therapy Course Adherence',
     category: 'therapy',
@@ -365,6 +375,15 @@ function getReportCells(id: string) {
       { label: 'Today', value: db.todayCount, subtext: 'Pending arrival', colorClass: 'text-blue-600 dark:text-blue-400' },
       { label: 'Tomorrow', value: db.tomorrowCount, subtext: 'Scheduled', colorClass: 'text-indigo-600 dark:text-indigo-400' },
       { label: 'Future Days', value: db.futureCount, subtext: 'After today', colorClass: 'text-teal-600 dark:text-teal-400' },
+    ];
+  }
+
+  if (id === 'camps') {
+    return [
+      { label: 'Scope', value: 'All Camps', subtext: 'Active & past camps', colorClass: 'text-emerald-600 dark:text-emerald-400' },
+      { label: 'Attendance', value: 'Came / Absent', subtext: 'Per-camp export' },
+      { label: 'Repeat Lookup', value: 'By Mobile', subtext: 'Multi-camp attendees', colorClass: 'text-violet-600 dark:text-violet-400' },
+      { label: 'Follow-up', value: 'Tracked', subtext: 'Treatment conversions', colorClass: 'text-sky-600 dark:text-sky-400' },
     ];
   }
 

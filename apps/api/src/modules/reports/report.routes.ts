@@ -27,6 +27,7 @@ import {
   getTherapistPerformanceReport,
   getGstSummaryReport,
   getDailyBookingsReport,
+  getCampReport,
 } from './business-reports.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 
@@ -775,6 +776,35 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
             branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
             telecallerId: query.telecallerId ? parseInt(query.telecallerId, 10) : undefined,
             status: query.status,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 11. Camp & Event Attendance Report
+    authGroup.get(
+      '/reports/business/camps',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.LEAD_VIEW, Permissions.TASK_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          campId?: string;
+          attendanceStatus?: string;
+          search?: string;
+        };
+        const result = await getCampReport(
+          {
+            campId: query.campId ? parseInt(query.campId, 10) : undefined,
+            attendanceStatus: query.attendanceStatus,
+            search: query.search,
           },
           req.user!
         );

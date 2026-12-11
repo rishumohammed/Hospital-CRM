@@ -574,6 +574,10 @@ const coreNavItems = computed(() => {
     items.push({ to: '/follow-ups', label: t('nav.dues_followup') || 'Follow-up', icon: 'i-heroicons-clock' });
   }
 
+  if (authStore.hasPermission('lead.view') || authStore.hasPermission('task.view')) {
+    items.push({ to: '/camps', label: 'Camp', icon: 'i-heroicons-megaphone' });
+  }
+
   if (authStore.hasPermission('visit.view') || authStore.hasPermission('visit.mark')) {
     const label = t('nav.reception');
     items.push({ to: '/reception', label: label === 'nav.reception' ? 'Reception' : label, icon: 'i-heroicons-clipboard-document-check' });

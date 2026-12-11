@@ -42,6 +42,7 @@ import { roomRoutes } from './modules/rooms/room.routes';
 import { receptionRoutes } from './modules/reception/reception.routes';
 import { financeRoutes } from './modules/finance/finance.routes';
 import { therapyRoutes } from './modules/therapy/therapy.routes';
+import { campRoutes } from './modules/camps/camp.routes';
 
 export async function buildApp() {
   const isTest = process.env.NODE_ENV === 'test';
@@ -212,6 +213,7 @@ export async function buildApp() {
   await fastify.register(receptionRoutes, { prefix: '/api/v1' });
   await fastify.register(financeRoutes, { prefix: '/api/v1' });
   await fastify.register(therapyRoutes, { prefix: '/api/v1' });
+  await fastify.register(campRoutes, { prefix: '/api/v1' });
 
   return fastify;
 }
