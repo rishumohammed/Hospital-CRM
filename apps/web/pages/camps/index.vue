@@ -565,7 +565,16 @@ const derivedCampYear = computed(() => {
 });
 
 const campStats = computed(() => {
-  const list = registrations.value;
+  const q = searchQuery.value.trim().toLowerCase();
+  const list = registrations.value.filter((r) => {
+    const tcId = r.telecaller?.id || r.lead?.owner?.id;
+    if (telecallerFilter.value && tcId !== telecallerFilter.value) return false;
+    if (q) {
+      const hay = `${r.lead?.name || ''} ${r.lead?.mobileNorm || ''} ${r.telecaller?.name || ''} ${r.lead?.concern || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
   return {
     total: list.length,
     attended: list.filter((r) => r.attendanceStatus === 'attended').length,
