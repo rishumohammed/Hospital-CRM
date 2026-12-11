@@ -15,7 +15,7 @@
         </UButton>
 
         <UButton
-          v-else
+          v-else-if="authStore.hasPermission('interaction.create')"
           @click="showLogCall = true"
           color="teal"
           icon="i-heroicons-phone"
