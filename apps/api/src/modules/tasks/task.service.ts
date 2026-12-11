@@ -1,5 +1,5 @@
 import { prisma } from '../../database/client';
-import { UserContext, scopeWhere } from '../rbac/scope';
+import { UserContext, scopeWhere, getEffectiveScope } from '../rbac/scope';
 import { Permissions, maskPhoneNumber, normalizePhoneNumber } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay } from 'date-fns';
@@ -86,13 +86,22 @@ export async function listTasks(filter: TaskFilterOptions, user: UserContext) {
           { OR: [{ leadId: null }, { lead: { leadType: { not: 'product' } } }] },
         ];
 
-    const effectiveOwnerId = filter.ownerId || (scopedFilter as any).ownerId;
+    const taskScope = getEffectiveScope(user, Permissions.TASK_VIEW);
+    if (!taskScope || taskScope === 'none') {
+      return {
+        tasks: [],
+        meta: { total: 0, page: filter.page || 1, pageSize: filter.pageSize || 20, totalPages: 0 },
+      };
+    }
+
+    const effectiveOwnerId = taskScope === 'own' ? user.id : filter.ownerId;
     if (effectiveOwnerId) {
       apptAnd.push({
         OR: [
           { lead: { ownerId: effectiveOwnerId } },
-          { case: { ownerId: effectiveOwnerId } },
-          { createdBy: effectiveOwnerId },
+          { AND: [{ lead: { ownerId: null } }, { createdBy: effectiveOwnerId }] },
+          { AND: [{ leadId: null }, { case: { ownerId: effectiveOwnerId } }] },
+          { AND: [{ leadId: null }, { createdBy: effectiveOwnerId }] },
         ],
       });
     }

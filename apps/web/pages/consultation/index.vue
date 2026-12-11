@@ -21,20 +21,88 @@
       </div>
     </div>
 
-    <!-- Search -->
-    <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-wrap items-center gap-3">
-      <div class="relative flex-1 min-w-[220px]">
-        <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          v-model="searchQuery"
-          @keyup.enter="page = 1; fetchCases()"
-          type="text"
-          placeholder="Search patient name, phone, or UHID..."
-          class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[40px]"
-        />
+    <!-- Doctor KPI Cards -->
+    <div v-if="isDoctor" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div
+        @click="doctorStatusTab = 'all'"
+        :class="[
+          'bg-white dark:bg-slate-800 p-5 rounded-2xl border transition-all cursor-pointer shadow-sm',
+          doctorStatusTab === 'all' ? 'border-teal-400 ring-2 ring-teal-500/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">All Patients</p>
+        <p class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{{ doctorAllCount }}</p>
+      </div>
+      <div
+        @click="doctorStatusTab = 'pending'"
+        :class="[
+          'bg-white dark:bg-slate-800 p-5 rounded-2xl border transition-all cursor-pointer shadow-sm',
+          doctorStatusTab === 'pending' ? 'border-amber-400 ring-2 ring-amber-500/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Waiting / Pending</p>
+        <p class="text-2xl font-bold text-amber-600 mt-1">{{ doctorPendingCount }}</p>
+      </div>
+      <div
+        @click="doctorStatusTab = 'completed'"
+        :class="[
+          'bg-white dark:bg-slate-800 p-5 rounded-2xl border transition-all cursor-pointer shadow-sm',
+          doctorStatusTab === 'completed' ? 'border-emerald-400 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Completed</p>
+        <p class="text-2xl font-bold text-emerald-600 mt-1">{{ doctorCompletedCount }}</p>
+      </div>
+    </div>
+
+    <!-- Queue Tabs & Search -->
+    <div class="bg-white dark:bg-slate-800 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div v-if="isDoctor" class="flex items-center gap-1.5 flex-wrap">
+        <button
+          v-for="tab in doctorTabs"
+          :key="tab.key"
+          type="button"
+          @click="doctorStatusTab = tab.key"
+          :class="[
+            'px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer',
+            doctorStatusTab === tab.key
+              ? 'bg-teal-600 text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+          ]"
+        >
+          {{ tab.label }} ({{ tab.count }})
+        </button>
+      </div>
+      <div v-else class="flex items-center gap-1.5 flex-wrap">
+        <button
+          v-for="tab in layerTabs"
+          :key="tab.key"
+          type="button"
+          @click="selectedLayer = tab.key"
+          :class="[
+            'px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer',
+            selectedLayer === tab.key
+              ? 'bg-teal-600 text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+          ]"
+        >
+          {{ tab.label }} ({{ tab.count }})
+        </button>
       </div>
 
-      <UButton @click="page = 1; fetchCases()" color="teal" class="min-h-[40px]">Search</UButton>
+      <div class="flex items-center gap-2 flex-1 min-w-[240px] max-w-md">
+        <div class="relative flex-1">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            v-model="searchQuery"
+            @keyup.enter="page = 1; fetchCases()"
+            type="text"
+            placeholder="Search patient name, phone, or UHID..."
+            class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[40px]"
+          />
+        </div>
+        <UButton @click="page = 1; fetchCases()" color="teal" class="min-h-[40px]">Search</UButton>
+      </div>
     </div>
 
     <!-- Loading -->
@@ -43,7 +111,7 @@
     </div>
 
     <!-- Empty -->
-    <div v-else-if="cases.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
+    <div v-else-if="filteredLayerCases.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-12 text-center border border-slate-200 dark:border-slate-700 shadow-sm">
       <UIcon name="i-heroicons-heart" class="w-10 h-10 text-slate-300 mx-auto mb-3" />
       <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">
         No patients waiting for consultation
@@ -56,7 +124,7 @@
     <!-- Cases List -->
     <div v-else class="space-y-3">
       <div
-        v-for="c in cases"
+        v-for="c in filteredLayerCases"
         :key="c.id"
         class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
@@ -81,10 +149,23 @@
                   'text-xs font-semibold px-2.5 py-0.5 rounded-full',
                   c.stage === 'missed'
                     ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+                    : c.stage === 'visited'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
                 ]"
               >
-                {{ c.stage === 'missed' ? 'Missed · Sent to Follow-up' : 'Waiting for Consultation' }}
+                {{ c.stage === 'missed' ? 'Missed · Sent to Follow-up' : c.stage === 'visited' ? 'Waiting for Consultation' : 'Completed' }}
+              </span>
+              <span
+                v-if="!isDoctor"
+                :class="[
+                  'text-[11px] font-semibold px-2.5 py-0.5 rounded-full',
+                  c.consultationLayer === 'specialist'
+                    ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300'
+                    : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+                ]"
+              >
+                {{ c.consultationLayer === 'specialist' ? 'Layer 2 · Specialist' : 'Layer 1 · Normal / Duty' }}
               </span>
             </div>
 
@@ -334,6 +415,70 @@
       default-context="consultation"
       @saved="fetchCases"
     />
+
+    <!-- Refer to Specialist Modal (Layer 1 -> Layer 2) -->
+    <UModal v-model="showReferModal">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Refer to Specialist Doctor
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Patient: {{ referCase?.patient?.name }} • Moves case to Layer 2 (Specialist Queue)
+            </p>
+          </div>
+          <button type="button" @click="showReferModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitReferToSpecialist" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Specialist Doctor *</label>
+            <select
+              v-model="referForm.specialistDoctorId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            >
+              <option :value="null">-- Select Specialist Doctor --</option>
+              <option v-for="doc in specialistDoctors" :key="doc.id" :value="doc.id">
+                Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}{{ doc.doctorTier === 'specialist' ? ' (Specialist)' : '' }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Preliminary Diagnosis</label>
+            <input
+              v-model="referForm.diagnosis"
+              type="text"
+              placeholder="Primary findings / provisional diagnosis..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Handover / Referral Notes</label>
+            <textarea
+              v-model="referForm.notes"
+              rows="3"
+              placeholder="Notes for the specialist doctor..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            ></textarea>
+          </div>
+
+          <div v-if="referError" class="text-xs text-rose-600 font-medium">{{ referError }}</div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton type="button" @click="showReferModal = false" color="gray" variant="ghost">Cancel</UButton>
+            <UButton type="submit" color="violet" :loading="submittingRefer" :disabled="!referForm.specialistDoctorId">
+              Refer to Specialist
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -348,6 +493,52 @@ const config = useRuntimeConfig();
 const cases = ref<any[]>([]);
 const loading = ref(false);
 const searchQuery = ref('');
+const selectedLayer = ref<'all' | 'normal' | 'specialist'>('all');
+const doctorStatusTab = ref<'all' | 'pending' | 'completed'>('all');
+
+const doctorAllCases = computed(() => cases.value.filter((c) => c.stage !== 'missed'));
+const doctorAllCount = computed(() => doctorAllCases.value.length);
+const doctorPendingCount = computed(() => doctorAllCases.value.filter((c) => c.stage === 'visited').length);
+const doctorCompletedCount = computed(() => doctorAllCases.value.filter((c) => c.stage !== 'visited').length);
+
+const doctorTabs = computed(() => [
+  { key: 'all' as const, label: 'All', count: doctorAllCount.value },
+  { key: 'pending' as const, label: 'Waiting / Pending', count: doctorPendingCount.value },
+  { key: 'completed' as const, label: 'Completed', count: doctorCompletedCount.value },
+]);
+
+const layerTabs = computed(() => [
+  { key: 'all' as const, label: 'All Waiting', count: cases.value.length },
+  {
+    key: 'normal' as const,
+    label: 'Normal / Duty Doctor',
+    count: cases.value.filter((c) => c.consultationLayer !== 'specialist').length,
+  },
+  {
+    key: 'specialist' as const,
+    label: 'Specialist Doctor',
+    count: cases.value.filter((c) => c.consultationLayer === 'specialist').length,
+  },
+]);
+
+const filteredLayerCases = computed(() => {
+  if (isDoctor.value) {
+    if (doctorStatusTab.value === 'pending') {
+      return doctorAllCases.value.filter((c) => c.stage === 'visited');
+    }
+    if (doctorStatusTab.value === 'completed') {
+      return doctorAllCases.value.filter((c) => c.stage !== 'visited');
+    }
+    return doctorAllCases.value;
+  }
+  if (selectedLayer.value === 'normal') {
+    return cases.value.filter((c) => c.consultationLayer !== 'specialist');
+  }
+  if (selectedLayer.value === 'specialist') {
+    return cases.value.filter((c) => c.consultationLayer === 'specialist');
+  }
+  return cases.value;
+});
 
 const page = ref(1);
 const pageSize = ref(20);
@@ -375,6 +566,11 @@ const outcomeForm = ref({
 const showBpModal = ref(false);
 const bpCase = ref<any>(null);
 
+const isDoctor = computed(() => {
+  const u = authStore.user as any;
+  const code = (typeof u?.role === 'object' && u?.role?.code) ? u.role.code : (u?.roleCode || String(u?.role || ''));
+  return code === 'doctor';
+});
 const canEditCase = computed(() => authStore.hasPermission('case.edit'));
 const canRecordBp = computed(() =>
   ['doctor', 'owner', 'admin', 'center_head', 'front_office'].includes(authStore.user?.roleCode || '') ||
@@ -403,8 +599,10 @@ async function fetchCases() {
   try {
     const params = new URLSearchParams();
     params.append('page', page.value.toString());
-    params.append('pageSize', pageSize.value.toString());
-    params.append('stage', 'visited');
+    params.append('pageSize', isDoctor.value ? '100' : pageSize.value.toString());
+    if (!isDoctor.value) {
+      params.append('stage', 'visited');
+    }
     if (searchQuery.value.trim()) {
       params.append('search', searchQuery.value.trim());
     }
@@ -429,10 +627,66 @@ async function fetchCases() {
 async function fetchDoctors() {
   const headers: Record<string, string> = authStore.token ? { authorization: `Bearer ${authStore.token}` } : {};
   try {
+    const staffRes = await $fetch<any>(`${config.public.apiBase}/users/staff?roleCode=doctor`, { headers, credentials: 'include' }).catch(() => null);
+    const staffList = staffRes?.items || [];
+    if (staffList.length > 0) {
+      doctors.value = staffList;
+      return;
+    }
     const docRes = await $fetch<any>(`${config.public.apiBase}/doctors`, { headers, credentials: 'include' }).catch(() => []);
     doctors.value = Array.isArray(docRes) ? docRes : docRes?.doctors || docRes?.data || [];
   } catch {
     // ignore
+  }
+}
+
+const specialistDoctors = computed(() => {
+  const specs = doctors.value.filter((d: any) => d.doctorTier === 'specialist');
+  return specs.length > 0 ? specs : doctors.value;
+});
+
+const showReferModal = ref(false);
+const referCase = ref<any>(null);
+const submittingRefer = ref(false);
+const referError = ref('');
+const referForm = ref({
+  specialistDoctorId: null as number | null,
+  diagnosis: '',
+  notes: '',
+});
+
+function openReferModal(c: any) {
+  referCase.value = c;
+  referForm.value = {
+    specialistDoctorId: specialistDoctors.value[0]?.id ?? null,
+    diagnosis: c.diagnosis || '',
+    notes: '',
+  };
+  referError.value = '';
+  showReferModal.value = true;
+}
+
+async function submitReferToSpecialist() {
+  if (!referCase.value || !referForm.value.specialistDoctorId) return;
+  submittingRefer.value = true;
+  referError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${referCase.value.id}/refer-specialist`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        specialistDoctorId: referForm.value.specialistDoctorId,
+        diagnosis: referForm.value.diagnosis.trim() || null,
+        notes: referForm.value.notes.trim() || null,
+      },
+    });
+    showReferModal.value = false;
+    await fetchCases();
+  } catch (err: any) {
+    referError.value = err?.data?.error?.message || 'Failed to refer to specialist';
+  } finally {
+    submittingRefer.value = false;
   }
 }
 

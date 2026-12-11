@@ -176,21 +176,34 @@
             Check-In to Consultation
           </UButton>
 
+          <button
+            v-if="canMarkVisit && (appt.status === 'booked' || appt.status === 'visited')"
+            type="button"
+            @click="openReassignDoctorModal(appt)"
+            title="Reassign Doctor"
+            aria-label="Reassign Doctor"
+            class="w-[42px] h-[42px] rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <UIcon name="i-heroicons-arrows-right-left" class="w-4 h-4" />
+          </button>
+
           <NuxtLink
             v-if="appt.case?.id"
             :to="`/cases/${appt.case.id}?from=reception`"
-            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center gap-1 min-h-[42px]"
+            title="View Detail"
+            aria-label="View Detail"
+            class="w-[42px] h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors"
           >
-            <span>View Detail</span>
-            <UIcon name="i-heroicons-chevron-right" class="w-4 h-4" />
+            <UIcon name="i-heroicons-eye" class="w-4 h-4" />
           </NuxtLink>
           <NuxtLink
             v-else-if="appt.lead?.id"
             :to="`/leads/${appt.lead.id}?from=reception`"
-            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center gap-1 min-h-[42px]"
+            title="View Detail"
+            aria-label="View Detail"
+            class="w-[42px] h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors"
           >
-            <span>View Detail</span>
-            <UIcon name="i-heroicons-chevron-right" class="w-4 h-4" />
+            <UIcon name="i-heroicons-eye" class="w-4 h-4" />
           </NuxtLink>
         </div>
       </div>
@@ -375,6 +388,48 @@
         </form>
       </div>
     </UModal>
+
+    <!-- Reassign Doctor Modal -->
+    <UModal v-model="showReassignDocModal">
+      <div class="p-6 space-y-5 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Reassign Doctor</h3>
+            <p v-if="reassignDocAppt" class="text-xs text-slate-500 mt-0.5">
+              {{ getApptName(reassignDocAppt) }} · Current: {{ reassignDocAppt.doctorName || 'Not assigned' }}
+            </p>
+          </div>
+          <button @click="showReassignDocModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-6 h-6" />
+          </button>
+        </div>
+
+        <form @submit.prevent="confirmReassignDoctor" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Select Doctor *</label>
+            <select
+              v-model="reassignDocId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            >
+              <option :value="null">-- Select Doctor --</option>
+              <option v-for="doc in doctors" :key="doc.id" :value="doc.id">
+                Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}
+              </option>
+            </select>
+          </div>
+
+          <div v-if="reassignDocError" class="text-xs text-rose-600 font-medium">{{ reassignDocError }}</div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton type="button" @click="showReassignDocModal = false" color="gray" variant="ghost">Cancel</UButton>
+            <UButton type="submit" color="violet" :loading="submittingReassignDoc" :disabled="!reassignDocId" class="min-h-[42px]">
+              Save Doctor
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -483,14 +538,20 @@ async function fetchQueue() {
 async function fetchLookups() {
   const headers: Record<string, string> = authStore.token ? { authorization: `Bearer ${authStore.token}` } : {};
   try {
-    const [bRes, dRes, docRes] = await Promise.all([
+    const [bRes, dRes, staffDocRes] = await Promise.all([
       $fetch<any>(`${config.public.apiBase}/branches`, { headers, credentials: 'include' }),
       $fetch<any>(`${config.public.apiBase}/picklists/departments`, { headers, credentials: 'include' }),
-      $fetch<any>(`${config.public.apiBase}/doctors`, { headers, credentials: 'include' }).catch(() => []),
+      $fetch<any>(`${config.public.apiBase}/users/staff?roleCode=doctor`, { headers, credentials: 'include' }).catch(() => null),
     ]);
     branches.value = Array.isArray(bRes) ? bRes : bRes?.branches || bRes?.data || [];
     departments.value = Array.isArray(dRes) ? dRes : dRes?.data || [];
-    doctors.value = Array.isArray(docRes) ? docRes : docRes?.doctors || docRes?.data || [];
+    const staffDocs = staffDocRes?.items || [];
+    if (staffDocs.length > 0) {
+      doctors.value = staffDocs;
+    } else {
+      const docRes = await $fetch<any>(`${config.public.apiBase}/doctors`, { headers, credentials: 'include' }).catch(() => []);
+      doctors.value = Array.isArray(docRes) ? docRes : docRes?.doctors || docRes?.data || [];
+    }
   } catch (err) {
     console.error('Failed to load reception lookups:', err);
   }
@@ -527,6 +588,49 @@ async function confirmCheckIn() {
     checkInError.value = err?.data?.error?.message || 'Failed to check in patient';
   } finally {
     checkingInId.value = null;
+  }
+}
+
+const showReassignDocModal = ref(false);
+const reassignDocAppt = ref<any>(null);
+const reassignDocId = ref<number | null>(null);
+const submittingReassignDoc = ref(false);
+const reassignDocError = ref('');
+
+function openReassignDoctorModal(appt: any) {
+  reassignDocAppt.value = appt;
+  reassignDocError.value = '';
+  const currentCaseDocId = appt.case?.treatingDoctor?.id ?? null;
+  if (currentCaseDocId) {
+    reassignDocId.value = currentCaseDocId;
+  } else {
+    const cleanBooked = String(appt.doctorName || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+    const matched = doctors.value.find(
+      (d: any) => String(d.name || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === cleanBooked
+    );
+    reassignDocId.value = matched ? matched.id : (doctors.value[0]?.id ?? null);
+  }
+  showReassignDocModal.value = true;
+}
+
+async function confirmReassignDoctor() {
+  if (!reassignDocAppt.value || !reassignDocId.value) return;
+  submittingReassignDoc.value = true;
+  reassignDocError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/reception/appointments/${reassignDocAppt.value.id}/reassign-doctor`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: { doctorId: reassignDocId.value },
+    });
+    showReassignDocModal.value = false;
+    reassignDocAppt.value = null;
+    await fetchQueue();
+  } catch (err: any) {
+    reassignDocError.value = err?.data?.error?.message || 'Failed to reassign doctor';
+  } finally {
+    submittingReassignDoc.value = false;
   }
 }
 

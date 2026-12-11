@@ -101,9 +101,9 @@ export function hasPermission(user: UserContext, permission: string): boolean {
 export function scopeWhere(
   user: UserContext,
   resource: ResourceType,
-  requestedPermission?: string
+  requestedPermission?: string | string[]
 ): Record<string, any> {
-  let permission = requestedPermission;
+  let permission: string | string[] | undefined = requestedPermission;
 
   if (!permission) {
     switch (resource) {
@@ -160,7 +160,20 @@ export function scopeWhere(
     }
   }
 
-  const scope = getEffectiveScope(user, permission || `${resource}.view`);
+  let scope = 'none';
+  if (Array.isArray(permission)) {
+    let bestLevel = 0;
+    for (const p of permission) {
+      const s = getEffectiveScope(user, p);
+      const lvl = SCOPE_HIERARCHY[s] || 0;
+      if (lvl > bestLevel) {
+        bestLevel = lvl;
+        scope = s;
+      }
+    }
+  } else {
+    scope = getEffectiveScope(user, permission || `${resource}.view`);
+  }
 
   // If no permission or scope is none, match nothing
   if (!scope || scope === 'none') {
@@ -454,7 +467,12 @@ export function scopeWhere(
       // Treating doctors see cases where they are the treating doctor or owner
       if (user.roleCode === 'doctor') {
         return {
-          OR: [{ ownerId: user.id }, { treatingDoctorId: user.id }],
+          OR: [
+            { ownerId: user.id },
+            { treatingDoctorId: user.id },
+            { dutyDoctorId: user.id },
+            { specialistDoctorId: user.id },
+          ],
           archivedAt: null,
         };
       }
@@ -491,7 +509,10 @@ export function scopeWhere(
     if (resource === 'schedule') {
       if (user.roleCode === 'doctor') {
         return {
-          OR: [{ doctorId: user.id }, { case: { treatingDoctorId: user.id } }],
+          OR: [
+            { doctorId: user.id },
+            { case: { OR: [{ treatingDoctorId: user.id }, { dutyDoctorId: user.id }, { specialistDoctorId: user.id }] } },
+          ],
         };
       }
       return {
@@ -502,7 +523,10 @@ export function scopeWhere(
     if (resource === 'visit') {
       if (user.roleCode === 'doctor') {
         return {
-          OR: [{ schedule: { doctorId: user.id } }, { case: { treatingDoctorId: user.id } }],
+          OR: [
+            { schedule: { doctorId: user.id } },
+            { case: { OR: [{ treatingDoctorId: user.id }, { dutyDoctorId: user.id }, { specialistDoctorId: user.id }] } },
+          ],
         };
       }
       return {
@@ -513,7 +537,7 @@ export function scopeWhere(
     if (resource === 'checkin') {
       if (user.roleCode === 'doctor') {
         return {
-          case: { treatingDoctorId: user.id },
+          case: { OR: [{ treatingDoctorId: user.id }, { dutyDoctorId: user.id }, { specialistDoctorId: user.id }] },
         };
       }
       return {

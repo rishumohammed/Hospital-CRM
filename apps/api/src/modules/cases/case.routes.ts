@@ -17,6 +17,7 @@ import {
   updateCase,
   recordConsultationOutcome,
   markConsultationMissed,
+  referCaseToSpecialist,
   advanceCaseStage,
   markTreatmentCompleted,
   closeCase,
@@ -40,7 +41,7 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 1. List Cases
     authGroup.get(
       '/cases',
-      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW], 'case')] },
       async (req, reply) => {
         const parseResult = caseFilterSchema.safeParse(req.query);
         if (!parseResult.success) {
@@ -61,7 +62,7 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 2. Get Case By ID
     authGroup.get(
       '/cases/:id',
-      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW], 'case')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const caseId = parseInt(id, 10);
@@ -141,6 +142,46 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         }
 
         const result = await recordConsultationOutcome(
+          caseId,
+          parseResult.data,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 4c. Refer Case from Normal / Duty Doctor to Specialist Doctor
+    authGroup.post(
+      '/cases/:id/refer-specialist',
+      { preHandler: [requirePermission(Permissions.CASE_EDIT, 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const caseId = parseInt(id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Case ID must be an integer' },
+          });
+        }
+
+        const bodySchema = z.object({
+          specialistDoctorId: z.number().int().positive(),
+          diagnosis: z.string().optional().nullable(),
+          notes: z.string().optional().nullable(),
+        });
+        const parseResult = bodySchema.safeParse(req.body);
+        if (!parseResult.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'specialistDoctorId is required',
+              details: parseResult.error.format(),
+            },
+          });
+        }
+
+        const result = await referCaseToSpecialist(
           caseId,
           parseResult.data,
           req.user!,

@@ -87,28 +87,28 @@
               >
                 <option :value="null" disabled>-- Choose Doctor --</option>
                 <option v-for="doc in departmentDoctors" :key="doc.id" :value="doc.id">
-                  {{ doc.name }} &bull; {{ doc.qualification }} ({{ doc.opdTiming }})
+                  Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}
                 </option>
               </select>
 
               <!-- Selected Doctor Info Card -->
               <div
-                v-if="selectedDoctor"
+                v-if="selectedDoctor && (selectedDoctor.qualification || selectedDoctor.roomNo || selectedDoctor.opdTiming)"
                 class="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-900/60 text-xs space-y-1.5"
               >
                 <div class="flex items-center justify-between">
                   <div class="font-semibold text-teal-900 dark:text-teal-200 flex items-center gap-1.5">
                     <span>👨‍⚕️</span>
-                    <span>{{ selectedDoctor.name }}</span>
-                    <span class="text-[11px] font-normal text-teal-700 dark:text-teal-300">
+                    <span>Dr. {{ selectedDoctor.name.replace(/^Dr\.?\s*/i, '') }}</span>
+                    <span v-if="selectedDoctor.designation" class="text-[11px] font-normal text-teal-700 dark:text-teal-300">
                       ({{ selectedDoctor.designation }})
                     </span>
                   </div>
                 </div>
                 <div class="text-slate-600 dark:text-slate-300 text-[11px] flex flex-wrap gap-x-3 gap-y-1">
-                  <span>🎓 {{ selectedDoctor.qualification }}</span>
+                  <span v-if="selectedDoctor.qualification">🎓 {{ selectedDoctor.qualification }}</span>
                   <span v-if="selectedDoctor.roomNo">📍 {{ selectedDoctor.roomNo }}</span>
-                  <span>🕒 {{ selectedDoctor.opdTiming }}</span>
+                  <span v-if="selectedDoctor.opdTiming">🕒 {{ selectedDoctor.opdTiming }}</span>
                 </div>
               </div>
 
@@ -264,7 +264,7 @@ const departmentDoctors = computed(() => {
     return allDoctors.value.filter((d) => d.active !== false);
   }
   return allDoctors.value.filter(
-    (d) => d.departmentId === selectedDepartmentId.value && d.active !== false
+    (d) => (!d.departmentId || d.departmentId === selectedDepartmentId.value) && d.active !== false
   );
 });
 
@@ -304,19 +304,28 @@ const fetchInitialData = async () => {
     const token = authStore.token || authStore.accessToken;
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const [deptRes, docRes] = await Promise.all([
+    const [deptRes, staffRes] = await Promise.all([
       fetch(`${apiBase}/picklists/departments`, { headers, credentials: 'include' }),
-      fetch(`${apiBase}/doctors?activeOnly=true`, { headers, credentials: 'include' }),
+      fetch(`${apiBase}/users/staff?roleCode=doctor`, { headers, credentials: 'include' }),
     ]);
 
     if (deptRes.ok) {
       const data = await deptRes.json();
       departments.value = Array.isArray(data) ? data : (data.departments || []);
     }
-    if (docRes.ok) {
-      const docData = await docRes.json();
-      allDoctors.value = Array.isArray(docData) ? docData : (docData.doctors || []);
+    let loadedDoctors: any[] = [];
+    if (staffRes.ok) {
+      const staffData = await staffRes.json();
+      loadedDoctors = Array.isArray(staffData?.items) ? staffData.items : [];
     }
+    if (loadedDoctors.length === 0) {
+      const docRes = await fetch(`${apiBase}/doctors?activeOnly=true`, { headers, credentials: 'include' });
+      if (docRes.ok) {
+        const docData = await docRes.json();
+        loadedDoctors = Array.isArray(docData) ? docData : (docData.doctors || []);
+      }
+    }
+    allDoctors.value = loadedDoctors;
   } catch (err) {
     console.error('Error fetching departments or doctors:', err);
   }

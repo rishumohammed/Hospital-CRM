@@ -52,6 +52,7 @@ model User {
   workingHours   Json?             @map("working_hours")
   dutyNurse      Boolean           @default(false) @map("duty_nurse")
   dutyDoctor     Boolean           @default(false) @map("duty_doctor")
+  doctorTier     String?           @default("normal") @map("doctor_tier") @db.VarChar(20) // normal | specialist
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
   archivedAt     DateTime?         @map("archived_at")
@@ -64,6 +65,8 @@ model User {
   ownedLeads     Lead[]            @relation("LeadOwner")
   ownedCases     Case[]            @relation("CaseOwner")
   doctorCases    Case[]            @relation("DoctorTreating")
+  dutyDoctorCases Case[]           @relation("DutyDoctorCases")
+  specialistCases Case[]           @relation("SpecialistDoctorCases")
   tasks          Task[]            @relation("TaskOwner")
   completedTasks Task[]            @relation("TaskCompletedBy")
   interactions   Interaction[]
@@ -411,6 +414,9 @@ model Case {
   careType               String         @default("consultation_only") @map("care_type") @db.VarChar(30)
   departmentId           Int            @map("department_id") @db.UnsignedInt
   treatingDoctorId       Int?           @map("treating_doctor_id") @db.UnsignedInt
+  dutyDoctorId           Int?           @map("duty_doctor_id") @db.UnsignedInt
+  specialistDoctorId     Int?           @map("specialist_doctor_id") @db.UnsignedInt
+  consultationLayer      String         @default("normal") @map("consultation_layer") @db.VarChar(20) // normal | specialist | done
   consultationCompletedAt DateTime?     @map("consultation_completed_at")
   advisedAdmission       Boolean        @default(false) @map("advised_admission")
   estimatedAmount        Decimal?       @map("estimated_amount") @db.Decimal(12, 2)
@@ -457,6 +463,8 @@ model Case {
   branch                 Branch         @relation(fields: [branchId], references: [id])
   department             Department     @relation(fields: [departmentId], references: [id])
   treatingDoctor         User?          @relation("DoctorTreating", fields: [treatingDoctorId], references: [id])
+  dutyDoctor             User?          @relation("DutyDoctorCases", fields: [dutyDoctorId], references: [id])
+  specialistDoctor       User?          @relation("SpecialistDoctorCases", fields: [specialistDoctorId], references: [id])
   owner                  User?          @relation("CaseOwner", fields: [ownerId], references: [id])
   notStartedReason       DeclineReason? @relation(fields: [notStartedReasonId], references: [id])
   closureCode            ClosureCode?   @relation(fields: [closureCodeId], references: [id])

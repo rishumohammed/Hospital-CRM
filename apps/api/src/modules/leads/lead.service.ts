@@ -2508,8 +2508,8 @@ export async function reassignLeadDoctor(
         leadId,
         caseId: latestCase?.id ?? null,
         userId: user.id,
-        channel: 'note',
-        notes: `Doctor reassigned to ${formattedDoctorName}.`,
+        type: 'note',
+        note: `Doctor reassigned to ${formattedDoctorName}.`,
         occurredAt: now,
       },
     });

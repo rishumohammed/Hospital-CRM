@@ -192,28 +192,31 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         const result = await prisma.$transaction(async (tx: any) => {
           let resolvedDoctorId: number | null = null;
           let resolvedDoctorName = appointment.doctorName;
+          let resolvedDoctorTier: 'normal' | 'specialist' = 'normal';
 
           if (requestedDoctorId) {
             const doc = await tx.user.findUnique({
               where: { id: requestedDoctorId },
-              select: { id: true, name: true },
+              select: { id: true, name: true, doctorTier: true },
             });
             if (doc) {
               resolvedDoctorId = doc.id;
               resolvedDoctorName = doc.name.startsWith('Dr.') ? doc.name : `Dr. ${doc.name}`;
+              resolvedDoctorTier = doc.doctorTier === 'specialist' ? 'specialist' : 'normal';
             }
           } else if (appointment.doctorName) {
             const cleanBookedName = appointment.doctorName.replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
             if (cleanBookedName) {
               const docs = await tx.user.findMany({
                 where: { status: 'active', role: { code: 'doctor' } },
-                select: { id: true, name: true },
+                select: { id: true, name: true, doctorTier: true },
               });
               const matched = docs.find(
                 (d: any) => d.name.replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === cleanBookedName
               );
               if (matched) {
                 resolvedDoctorId = matched.id;
+                resolvedDoctorTier = matched.doctorTier === 'specialist' ? 'specialist' : 'normal';
               }
             }
           }
@@ -229,10 +232,22 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
 
             if (existingCase) {
               caseId = existingCase.id;
-              if (resolvedDoctorId && !existingCase.treatingDoctorId) {
+              const caseUpdateData: any = {};
+              if (existingCase.stage === 'missed') {
+                caseUpdateData.stage = CaseStages.VISITED;
+                caseUpdateData.consultationLayer = resolvedDoctorTier;
+              }
+              if (resolvedDoctorId && (requestedDoctorId || !existingCase.treatingDoctorId)) {
+                caseUpdateData.treatingDoctorId = resolvedDoctorId;
+                caseUpdateData.consultationLayer = resolvedDoctorTier;
+                if (resolvedDoctorTier === 'normal') caseUpdateData.dutyDoctorId = resolvedDoctorId;
+                if (resolvedDoctorTier === 'specialist') caseUpdateData.specialistDoctorId = resolvedDoctorId;
+              }
+              if (Object.keys(caseUpdateData).length > 0) {
+                caseUpdateData.updatedAt = now;
                 await tx.case.update({
                   where: { id: existingCase.id },
-                  data: { treatingDoctorId: resolvedDoctorId, updatedAt: now },
+                  data: caseUpdateData,
                 });
               }
             } else {
@@ -276,6 +291,9 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
                   branchId: lead.branchId,
                   departmentId: deptId,
                   treatingDoctorId: resolvedDoctorId,
+                  dutyDoctorId: resolvedDoctorTier === 'normal' ? resolvedDoctorId : null,
+                  specialistDoctorId: resolvedDoctorTier === 'specialist' ? resolvedDoctorId : null,
+                  consultationLayer: resolvedDoctorTier,
                   stage: CaseStages.VISITED,
                   setting: 'opd',
                   team: 'treatment_followup',
@@ -345,6 +363,95 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         });
 
         return reply.send(result);
+      }
+    );
+
+    // 2b. Reassign Doctor directly from Reception appointment row
+    authGroup.post(
+      '/reception/appointments/:id/reassign-doctor',
+      { preHandler: [requirePermission([Permissions.VISIT_MARK, Permissions.CASE_EDIT])] },
+      async (req, reply) => {
+        const id = parseInt((req.params as any).id, 10);
+        if (isNaN(id)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid appointment ID' } });
+        }
+
+        const bodySchema = z.object({
+          doctorId: z.number().int().positive(),
+        });
+        const parsed = bodySchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'doctorId is required' },
+          });
+        }
+
+        const appointment = await prisma.appointment.findUnique({
+          where: { id },
+          include: { case: true },
+        });
+        if (!appointment) {
+          return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Appointment not found' } });
+        }
+
+        const doctor = await prisma.user.findFirst({
+          where: { id: parsed.data.doctorId, status: 'active' },
+          select: { id: true, name: true, doctorTier: true },
+        });
+        if (!doctor) {
+          return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Doctor not found or inactive' } });
+        }
+
+        const formattedDoctorName = doctor.name.startsWith('Dr.') ? doctor.name : `Dr. ${doctor.name}`;
+        const doctorTier = doctor.doctorTier === 'specialist' ? 'specialist' : 'normal';
+        const now = new Date();
+
+        await prisma.$transaction(async (tx: any) => {
+          await tx.appointment.update({
+            where: { id },
+            data: { doctorName: formattedDoctorName, updatedAt: now },
+          });
+
+          if (appointment.caseId) {
+            await tx.case.update({
+              where: { id: appointment.caseId },
+              data: {
+                treatingDoctorId: doctor.id,
+                consultationLayer: appointment.case?.stage === 'visited' ? doctorTier : appointment.case?.consultationLayer,
+                dutyDoctorId: doctorTier === 'normal' ? doctor.id : appointment.case?.dutyDoctorId,
+                specialistDoctorId: doctorTier === 'specialist' ? doctor.id : appointment.case?.specialistDoctorId,
+                updatedAt: now,
+              },
+            });
+          }
+
+          await tx.interaction.create({
+            data: {
+              leadId: appointment.leadId ?? null,
+              caseId: appointment.caseId ?? null,
+              userId: req.user!.id,
+              type: 'note',
+              note: `Doctor reassigned from Reception to ${formattedDoctorName}.`,
+              occurredAt: now,
+            },
+          });
+        });
+
+        await recordAuditLog({
+          userId: req.user!.id,
+          action: 'RECEPTION_DOCTOR_REASSIGNED',
+          entity: 'appointment',
+          entityId: id,
+          after: {
+            doctorId: doctor.id,
+            doctorName: formattedDoctorName,
+            caseId: appointment.caseId,
+          },
+          ip: req.ip,
+          userAgent: req.headers['user-agent'],
+        });
+
+        return reply.send({ ok: true, doctorId: doctor.id, doctorName: formattedDoctorName });
       }
     );
 
@@ -625,9 +732,11 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
         const now = new Date();
 
         let doctorName = 'OPD Doctor';
+        let doctorTier: 'normal' | 'specialist' = 'normal';
         if (data.treatingDoctorId) {
-          const doc = await prisma.user.findUnique({ where: { id: data.treatingDoctorId }, select: { name: true } });
+          const doc = await prisma.user.findUnique({ where: { id: data.treatingDoctorId }, select: { name: true, doctorTier: true } });
           if (doc?.name) doctorName = doc.name;
+          if (doc?.doctorTier === 'specialist') doctorTier = 'specialist';
         }
 
         const result = await prisma.$transaction(async (tx: any) => {
@@ -655,6 +764,9 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
               branchId: data.branchId,
               departmentId: data.departmentId,
               treatingDoctorId: data.treatingDoctorId ?? null,
+              dutyDoctorId: doctorTier === 'normal' ? (data.treatingDoctorId ?? null) : null,
+              specialistDoctorId: doctorTier === 'specialist' ? (data.treatingDoctorId ?? null) : null,
+              consultationLayer: doctorTier,
               stage: CaseStages.VISITED,
               setting: 'opd',
               team: 'treatment_followup',

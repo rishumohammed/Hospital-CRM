@@ -36,6 +36,17 @@
         </UButton>
 
         <UButton
+          v-if="canRecordOutcome && caseData && caseData.stage === 'visited' && caseData.consultationLayer !== 'specialist'"
+          @click="openReferSpecialistModal"
+          color="violet"
+          variant="soft"
+          icon="i-heroicons-arrow-up-right"
+          class="min-h-[44px]"
+        >
+          Refer to Specialist
+        </UButton>
+
+        <UButton
           v-if="caseData && caseData.stage !== 'visited' && caseData.stage !== 'completed' && caseData.stage !== 'aftercare_follow_up' && caseData.stage !== 'not_started'"
           @click="openAdvanceModal"
           color="primary"
@@ -137,6 +148,20 @@
                 <span class="flex items-center gap-1.5">
                   <UIcon name="i-heroicons-user" class="w-4 h-4 text-slate-400" />
                   Treating: {{ caseData.treatingDoctor ? formatDoctorDisplay(caseData.treatingDoctor) : 'Not assigned' }}
+                </span>
+                <span
+                  v-if="caseData.stage === 'visited'"
+                  :class="[
+                    'text-[11px] font-semibold px-2.5 py-0.5 rounded-full',
+                    caseData.consultationLayer === 'specialist'
+                      ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300'
+                      : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+                  ]"
+                >
+                  {{ caseData.consultationLayer === 'specialist' ? 'Layer 2 · Specialist' : 'Layer 1 · Normal / Duty' }}
+                </span>
+                <span v-if="caseData.dutyDoctor && caseData.consultationLayer === 'specialist'" class="text-xs text-slate-500">
+                  (Initial: {{ formatDoctorDisplay(caseData.dutyDoctor) }})
                 </span>
                 <span v-if="caseData.owner">•</span>
                 <span v-if="caseData.owner" class="flex items-center gap-1.5">
@@ -1010,6 +1035,61 @@
               class="min-h-[44px]"
             >
               {{ t('common.save') }}
+            </UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- Refer to Specialist Modal -->
+    <UModal v-model="showReferSpecialistModal">
+      <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Refer to Specialist Doctor</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Moves this case from Layer 1 (Normal / Duty) to Layer 2 (Specialist).</p>
+          </div>
+          <button type="button" @click="showReferSpecialistModal = false" class="text-slate-400 hover:text-slate-600">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+        <form @submit.prevent="submitReferSpecialist" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Specialist Doctor *</label>
+            <select
+              v-model="referSpecialistForm.specialistDoctorId"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            >
+              <option :value="null">-- Select Specialist Doctor --</option>
+              <option v-for="doc in specialistDoctors" :key="doc.id" :value="doc.id">
+                Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}{{ doc.doctorTier === 'specialist' ? ' (Specialist)' : '' }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Preliminary Diagnosis</label>
+            <input
+              v-model="referSpecialistForm.diagnosis"
+              type="text"
+              placeholder="Primary findings / provisional diagnosis..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Handover / Referral Notes</label>
+            <textarea
+              v-model="referSpecialistForm.notes"
+              rows="3"
+              placeholder="Notes for the specialist doctor..."
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm"
+            ></textarea>
+          </div>
+          <div v-if="referSpecialistError" class="text-xs text-rose-600 font-medium">{{ referSpecialistError }}</div>
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton type="button" @click="showReferSpecialistModal = false" color="gray" variant="soft">Cancel</UButton>
+            <UButton type="submit" color="violet" :loading="submittingReferSpecialist" :disabled="!referSpecialistForm.specialistDoctorId">
+              Refer to Specialist
             </UButton>
           </div>
         </form>
@@ -2169,6 +2249,57 @@ const outcomeForm = ref({
 
 const casePrescriptions = ref<any[]>([]);
 const staffList = ref<any[]>([]);
+
+const specialistDoctors = computed(() => {
+  const allDocs = staffList.value.filter(
+    (u: any) => u.role?.code === 'doctor' || u.roleCode === 'doctor' || u.dutyDoctor || (u.role?.name || '').toLowerCase().includes('doctor')
+  );
+  const specs = allDocs.filter((d: any) => d.doctorTier === 'specialist');
+  return specs.length > 0 ? specs : (allDocs.length > 0 ? allDocs : staffList.value);
+});
+
+const showReferSpecialistModal = ref(false);
+const submittingReferSpecialist = ref(false);
+const referSpecialistError = ref('');
+const referSpecialistForm = ref({
+  specialistDoctorId: null as number | null,
+  diagnosis: '',
+  notes: '',
+});
+
+function openReferSpecialistModal() {
+  referSpecialistForm.value = {
+    specialistDoctorId: specialistDoctors.value[0]?.id ?? null,
+    diagnosis: caseData.value?.diagnosis || '',
+    notes: '',
+  };
+  referSpecialistError.value = '';
+  showReferSpecialistModal.value = true;
+}
+
+async function submitReferSpecialist() {
+  if (!caseData.value || !referSpecialistForm.value.specialistDoctorId) return;
+  submittingReferSpecialist.value = true;
+  referSpecialistError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${caseData.value.id}/refer-specialist`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        specialistDoctorId: referSpecialistForm.value.specialistDoctorId,
+        diagnosis: referSpecialistForm.value.diagnosis.trim() || null,
+        notes: referSpecialistForm.value.notes.trim() || null,
+      },
+    });
+    showReferSpecialistModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    referSpecialistError.value = err?.data?.error?.message || 'Failed to refer to specialist';
+  } finally {
+    submittingReferSpecialist.value = false;
+  }
+}
 const missedReasons = ref<any[]>([]);
 const availableProducts = ref<any[]>([]);
 
@@ -2781,7 +2912,7 @@ async function fetchStaff() {
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
     });
-    staffList.value = res.staff || res.users || res || [];
+    staffList.value = res.items || res.staff || res.users || res || [];
   } catch (err) {
     console.error('Failed to load staff list:', err);
   }

@@ -36,8 +36,14 @@ until npx prisma db push --skip-generate; do
 done
 echo "✓ Database schema synchronized successfully!"
 
-echo "==> Seeding initial demo users and hospital data..."
-pnpm seed || true
+echo "==> Checking if initial database seed is needed..."
+USER_COUNT=$(node -e "const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient(); p.user.count().then(c => { console.log(c); return p.\$disconnect(); }).catch(() => { console.log(0); });" 2>/dev/null || echo "0")
+if [ "$USER_COUNT" = "0" ]; then
+  echo "==> Empty database detected — running initial seed..."
+  pnpm seed || true
+else
+  echo "==> Existing database ($USER_COUNT user(s)) — preserving roles, permissions & data."
+fi
 
 echo "==> Sanitizing legacy date formats in database..."
 node -e "

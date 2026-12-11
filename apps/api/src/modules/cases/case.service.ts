@@ -102,7 +102,7 @@ export async function listCases(
 
   const where: any = {
     archivedAt: null,
-    ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+    ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
   };
 
   if (params.stage) {
@@ -215,7 +215,9 @@ export async function listCases(
         department: { select: { id: true, code: true, labelEn: true, labelMl: true } },
         branch: { select: { id: true, code: true, name: true, timezone: true } },
         owner: { select: { id: true, name: true, email: true } },
-        treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { id: true, code: true, name: true } } } },
+        treatingDoctor: { select: { id: true, name: true, email: true, doctorTier: true, role: { select: { id: true, code: true, name: true } } } },
+        dutyDoctor: { select: { id: true, name: true } },
+        specialistDoctor: { select: { id: true, name: true } },
         diagnosisUpdatedBy: { select: { id: true, name: true } },
         vitals: {
           orderBy: { recordedAt: 'desc' },
@@ -313,14 +315,16 @@ export async function getCaseById(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
     },
     include: {
       patient: true,
       department: true,
       branch: true,
       owner: { select: { id: true, name: true, email: true } },
-      treatingDoctor: { select: { id: true, name: true, email: true, role: { select: { id: true, code: true, name: true } } } },
+      treatingDoctor: { select: { id: true, name: true, email: true, doctorTier: true, role: { select: { id: true, code: true, name: true } } } },
+      dutyDoctor: { select: { id: true, name: true } },
+      specialistDoctor: { select: { id: true, name: true } },
       diagnosisUpdatedBy: { select: { id: true, name: true } },
       diagnoses: {
         orderBy: { recordedAt: 'desc' },
@@ -607,6 +611,7 @@ export async function recordConsultationOutcome(
         careType: input.careType,
         departmentId: input.departmentId ?? patientCase.departmentId,
         treatingDoctorId: resolvedTreatingDoctorId,
+        consultationLayer: 'done',
         estimatedAmount: input.estimatedAmount !== undefined ? input.estimatedAmount : patientCase.estimatedAmount,
         consultationCompletedAt: now,
         advisedAdmission,
@@ -1401,7 +1406,7 @@ export async function getCaseHandovers(caseId: number, user: UserContext): Promi
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
     },
   });
 
@@ -1442,7 +1447,7 @@ export async function getCaseClinicalData(caseId: number, user: UserContext): Pr
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
     },
     select: {
       id: true,
@@ -1621,7 +1626,7 @@ export async function recordCaseVital(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
     },
   });
 
@@ -1687,7 +1692,7 @@ export async function getCaseDischargeSummary(caseId: number, user: UserContext)
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
     },
     include: {
       patient: true,
@@ -1899,4 +1904,131 @@ export async function markConsultationMissed(
     movedToFollowUp: Boolean(patientCase.leadId),
     followUpTaskId: result.followUpTaskId,
   };
+}
+
+/**
+ * Refers a case from Layer 1 (Normal / Duty Doctor) to Layer 2 (Specialist Doctor).
+ * Keeps stage = 'visited' so it stays in the Consultation queue under the Specialist layer.
+ */
+export async function referCaseToSpecialist(
+  caseId: number,
+  input: {
+    specialistDoctorId: number;
+    diagnosis?: string | null;
+    notes?: string | null;
+  },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+    },
+    include: {
+      treatingDoctor: { select: { id: true, name: true } },
+      dutyDoctor: { select: { id: true, name: true } },
+    },
+  });
+
+  if (!patientCase) {
+    const err: any = new Error('Case not found or access denied');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const specialist = await prisma.user.findFirst({
+    where: { id: input.specialistDoctorId, status: 'active' },
+    select: { id: true, name: true, doctorTier: true },
+  });
+  if (!specialist) {
+    const err: any = new Error('Selected specialist doctor not found or inactive');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const now = new Date();
+  const trimmedDiagnosis = input.diagnosis?.trim() || null;
+  const trimmedNotes = input.notes?.trim() || null;
+  const specLabel = specialist.name.startsWith('Dr.') ? specialist.name : `Dr. ${specialist.name}`;
+  const dutyDocId = patientCase.dutyDoctorId ?? patientCase.treatingDoctorId ?? user.id;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const u = await tx.case.update({
+      where: { id: caseId },
+      data: {
+        dutyDoctorId: dutyDocId,
+        specialistDoctorId: specialist.id,
+        treatingDoctorId: specialist.id,
+        consultationLayer: 'specialist',
+        ...(trimmedDiagnosis
+          ? {
+              diagnosis: trimmedDiagnosis,
+              diagnosisUpdatedAt: now,
+              diagnosisUpdatedById: user.id,
+            }
+          : {}),
+        updatedAt: now,
+      },
+      include: {
+        patient: true,
+        department: true,
+        branch: true,
+        treatingDoctor: { select: { id: true, name: true, doctorTier: true } },
+        dutyDoctor: { select: { id: true, name: true } },
+        specialistDoctor: { select: { id: true, name: true } },
+      },
+    });
+
+    if (trimmedDiagnosis) {
+      await tx.caseDiagnosis.create({
+        data: {
+          caseId,
+          patientId: patientCase.patientId,
+          diagnosis: trimmedDiagnosis,
+          diagnosisType: 'provisional',
+          notes: trimmedNotes,
+          recordedById: user.id,
+          recordedAt: now,
+        },
+      });
+    }
+
+    await tx.interaction.create({
+      data: {
+        caseId,
+        leadId: patientCase.leadId ?? null,
+        userId: user.id,
+        type: 'note',
+        note: `Referred to Specialist ${specLabel} by ${user.name || 'Duty Doctor'}.${trimmedNotes ? ` Notes: ${trimmedNotes}` : ''}`,
+        occurredAt: now,
+      },
+    });
+
+    return u;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'CASE_REFERRED_SPECIALIST',
+    entity: 'case',
+    entityId: caseId,
+    before: {
+      consultationLayer: patientCase.consultationLayer,
+      treatingDoctorId: patientCase.treatingDoctorId,
+    },
+    after: {
+      consultationLayer: 'specialist',
+      dutyDoctorId: dutyDocId,
+      specialistDoctorId: specialist.id,
+    },
+    ip,
+    userAgent,
+  });
+
+  return updated;
 }

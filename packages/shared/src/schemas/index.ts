@@ -493,6 +493,7 @@ export const createUserSchema = z.object({
   language: z.enum(['en', 'ml']).default('en'),
   dutyNurse: z.boolean().default(false),
   dutyDoctor: z.boolean().default(false),
+  doctorTier: z.enum(['normal', 'specialist']).default('normal'),
 });
 
 export const updateUserSchema = createUserSchema.partial().omit({ password: true }).extend({

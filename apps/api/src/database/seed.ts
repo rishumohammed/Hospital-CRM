@@ -77,10 +77,10 @@ export async function seedDatabase() {
     });
   }
 
-  // Clear existing role permissions to apply clean starter matrix
-  await prisma.rolePermission.deleteMany({});
-
-  // Define Starter Permissions Matrix
+  // Only seed starter role permissions on a fresh database (never overwrite admin-configured permissions)
+  const existingPermsCount = await prisma.rolePermission.count();
+  if (existingPermsCount === 0) {
+    // Define Starter Permissions Matrix
   const matrix: Array<{ roleCode: string; permissions: Array<{ permission: string; scope: string }> }> = [
     // 1. Owner: all permissions with scope 'all'
     {
@@ -485,19 +485,22 @@ export async function seedDatabase() {
     },
   ];
 
-  for (const item of matrix) {
-    const role = seededRoles[item.roleCode];
-    if (role && item.permissions.length > 0) {
-      await prisma.rolePermission.createMany({
-        data: item.permissions.map((p) => ({
-          roleId: role.id,
-          permission: p.permission,
-          scope: p.scope,
-        })),
-      });
+    for (const item of matrix) {
+      const role = seededRoles[item.roleCode];
+      if (role && item.permissions.length > 0) {
+        await prisma.rolePermission.createMany({
+          data: item.permissions.map((p) => ({
+            roleId: role.id,
+            permission: p.permission,
+            scope: p.scope,
+          })),
+        });
+      }
     }
+    console.log('✓ Roles & Permissions Matrix successfully seeded');
+  } else {
+    console.log(`==> Preserving existing ${existingPermsCount} role permission(s). Skipping starter matrix reset.`);
   }
-  console.log('✓ Roles & Permissions Matrix successfully seeded');
 
   // 4. Seed Demo Users (Skipped if database already has users/production account)
   const userCount = await prisma.user.count();

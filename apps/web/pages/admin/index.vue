@@ -3447,18 +3447,19 @@
             </div>
           </div>
 
-          <!-- Clinical Toggles & Language -->
-          <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700 text-xs">
-            <div class="flex items-center gap-4">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" v-model="userForm.dutyDoctor" class="rounded text-teal-600 focus:ring-teal-500" />
-                <span class="text-slate-700 dark:text-slate-300 font-medium">Duty Doctor</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" v-model="userForm.dutyNurse" class="rounded text-teal-600 focus:ring-teal-500" />
-                <span class="text-slate-700 dark:text-slate-300 font-medium">Duty Nurse</span>
-              </label>
+          <!-- Doctor Layer & Language -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-700 text-xs">
+            <div v-if="isDoctorRoleSelected" class="flex items-center gap-2">
+              <label class="font-semibold text-slate-500 uppercase text-[11px]">Doctor Layer:</label>
+              <select
+                v-model="userForm.doctorTier"
+                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-medium"
+              >
+                <option value="normal">Normal / Duty Doctor</option>
+                <option value="specialist">Specialist Doctor</option>
+              </select>
             </div>
+            <div v-else></div>
 
             <div class="flex items-center gap-2">
               <label class="font-semibold text-slate-500 uppercase text-[11px]">Lang:</label>
@@ -4627,6 +4628,12 @@ const userForm = ref({
   password: '',
   dutyNurse: false,
   dutyDoctor: false,
+  doctorTier: 'normal' as 'normal' | 'specialist',
+});
+
+const isDoctorRoleSelected = computed(() => {
+  const role = roles.value.find((r: any) => r.id === userForm.value.roleId);
+  return role?.code === 'doctor';
 });
 
 const DEFAULT_PIPELINE_CONFIG = [
@@ -5056,10 +5063,14 @@ const therapistStatusFilter = ref('all');
 
 const isTherapistUser = (u: any) => {
   const roleCode = u.role?.code || '';
+  if (['doctor', 'owner', 'admin', 'super_admin', 'center_head'].includes(roleCode)) {
+    return false;
+  }
   const teamCodes = (u.teams || []).map((t: any) => t.code || t.name);
   return (
     roleCode === 'treatment_followup_executive' ||
     roleCode === 'therapist' ||
+    roleCode === 'physiotherapist' ||
     teamCodes.includes('treatment_followup') ||
     teamCodes.includes('therapy') ||
     (u.name && u.name.toLowerCase().includes('therapist'))
@@ -5456,6 +5467,7 @@ function openCreateUserModal() {
     password: '',
     dutyNurse: false,
     dutyDoctor: false,
+    doctorTier: 'normal',
   };
   showUserModal.value = true;
 }
@@ -5477,6 +5489,7 @@ function openEditUserModal(user: any) {
     password: '',
     dutyNurse: Boolean(user.dutyNurse),
     dutyDoctor: Boolean(user.dutyDoctor),
+    doctorTier: user.doctorTier === 'specialist' ? 'specialist' : 'normal',
   };
   showUserModal.value = true;
 }
@@ -5522,6 +5535,7 @@ async function saveUser() {
         status: userForm.value.status,
         dutyNurse: userForm.value.dutyNurse,
         dutyDoctor: userForm.value.dutyDoctor,
+        doctorTier: userForm.value.doctorTier,
       };
       if (userForm.value.password && userForm.value.password.trim().length >= 8) {
         payload.password = userForm.value.password.trim();
@@ -5545,6 +5559,7 @@ async function saveUser() {
         language: userForm.value.language,
         dutyNurse: userForm.value.dutyNurse,
         dutyDoctor: userForm.value.dutyDoctor,
+        doctorTier: userForm.value.doctorTier,
       };
 
       await $fetch(`${apiBase}/users`, {

@@ -65,6 +65,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         available: u.available,
         dutyNurse: u.dutyNurse,
         dutyDoctor: u.dutyDoctor,
+        doctorTier: u.doctorTier || 'normal',
         role: {
           id: u.role.id,
           code: u.role.code,
@@ -87,7 +88,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
   // List Staff / Assignees (Accessible to staff with lead/product/case view or user manage permissions)
   fastify.get(
     '/users/staff',
-    { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.USER_MANAGE])] },
+    { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.VISIT_VIEW, Permissions.VISIT_MARK, Permissions.USER_MANAGE])] },
     async (request, reply) => {
       const query = request.query as any;
       const where: any = { status: 'active', archivedAt: null };
@@ -112,6 +113,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         email: u.email,
         mobile: u.mobile,
         status: u.status,
+        doctorTier: u.doctorTier || 'normal',
         role: u.role,
         teams: u.userTeams.map((ut) => ut.team),
         branches: u.userBranches.map((ub) => ub.branch),
@@ -169,6 +171,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
           language: data.language,
           dutyNurse: data.dutyNurse,
           dutyDoctor: data.dutyDoctor,
+          doctorTier: data.doctorTier || 'normal',
           userBranches: {
             create: data.branchIds.map((branchId) => ({ branchId })),
           },
@@ -238,6 +241,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
         available: user.available,
         dutyNurse: user.dutyNurse,
         dutyDoctor: user.dutyDoctor,
+        doctorTier: user.doctorTier || 'normal',
         role: user.role,
         branches: user.userBranches.map((ub) => ub.branch),
         teams: user.userTeams.map((ut) => ut.team),
@@ -309,6 +313,7 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (data.status) updatePayload.status = data.status;
       if (data.dutyNurse !== undefined) updatePayload.dutyNurse = data.dutyNurse;
       if (data.dutyDoctor !== undefined) updatePayload.dutyDoctor = data.dutyDoctor;
+      if (data.doctorTier !== undefined) updatePayload.doctorTier = data.doctorTier;
       if (data.password && data.password.trim().length >= 8) {
         updatePayload.passwordHash = await hashPassword(data.password.trim());
       }

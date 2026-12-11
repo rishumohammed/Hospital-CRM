@@ -295,12 +295,8 @@
               <span>Dept: {{ c.department?.labelEn || 'Ayurveda' }}</span>
             </div>
 
-            <div v-if="c.diagnosis || (c.vitals && c.vitals.length > 0)" class="flex flex-wrap items-center gap-2 mt-2">
-              <span v-if="c.diagnosis" class="text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
-                Dx: {{ c.diagnosis }}
-              </span>
+            <div v-if="c.vitals && c.vitals.length > 0" class="flex flex-wrap items-center gap-2 mt-2">
               <span
-                v-if="c.vitals && c.vitals.length > 0"
                 :class="['text-xs px-2.5 py-0.5 rounded-lg font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
               >
                 BP: {{ c.vitals[0].systolic }}/{{ c.vitals[0].diastolic }} mmHg
