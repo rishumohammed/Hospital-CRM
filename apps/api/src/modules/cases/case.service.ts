@@ -1961,6 +1961,7 @@ export async function referCaseToSpecialist(
     const u = await tx.case.update({
       where: { id: caseId },
       data: {
+        stage: CaseStages.VISITED,
         dutyDoctorId: dutyDocId,
         specialistDoctorId: specialist.id,
         treatingDoctorId: specialist.id,

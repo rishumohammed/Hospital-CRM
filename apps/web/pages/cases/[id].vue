@@ -36,7 +36,7 @@
         </UButton>
 
         <UButton
-          v-if="canRecordOutcome && caseData && caseData.stage === 'visited' && caseData.consultationLayer !== 'specialist'"
+          v-if="canRecordOutcome && caseData && caseData.consultationLayer !== 'specialist' && ['visited', 'completed', 'plan_given', 'counseling_estimate'].includes(caseData.stage)"
           @click="openReferSpecialistModal"
           color="violet"
           variant="soft"
