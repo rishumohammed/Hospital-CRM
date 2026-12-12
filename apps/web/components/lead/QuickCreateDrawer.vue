@@ -446,9 +446,10 @@
                     >
                       No matching products found.
                     </div>
-                    <label
+                    <div
                       v-for="p in filteredProducts"
                       :key="p.id"
+                      @click="toggleProductSelection(p)"
                       class="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-teal-50/50 dark:hover:bg-slate-800 cursor-pointer select-none"
                     >
                       <div class="min-w-0 flex-1">
@@ -468,13 +469,40 @@
                           </span>
                         </div>
                       </div>
-                      <input
-                        type="checkbox"
-                        :checked="isProductSelected(p.id)"
-                        @change="toggleProductSelection(p)"
-                        class="rounded text-teal-600 focus:ring-teal-500 border-slate-300 shrink-0"
-                      />
-                    </label>
+                      <div class="flex items-center gap-2 shrink-0" @click.stop>
+                        <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden">
+                          <button
+                            type="button"
+                            @click="adjustDropdownProductQuantity(p, -1)"
+                            class="w-6 h-6 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold cursor-pointer"
+                            title="Decrease quantity"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min="0"
+                            :value="getProductQuantity(p.id)"
+                            @input="setDropdownProductQuantity(p, Number(($event.target as HTMLInputElement).value))"
+                            class="w-9 h-6 text-center text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-x border-slate-200 dark:border-slate-700 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <button
+                            type="button"
+                            @click="adjustDropdownProductQuantity(p, 1)"
+                            class="w-6 h-6 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold cursor-pointer"
+                            title="Increase quantity"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <input
+                          type="checkbox"
+                          :checked="isProductSelected(p.id)"
+                          @change="toggleProductSelection(p)"
+                          class="rounded text-teal-600 focus:ring-teal-500 border-slate-300 shrink-0 cursor-pointer"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -740,7 +768,39 @@ function toggleProductSelection(product: any) {
     });
   }
   syncProductIds();
-  productDropdownOpen.value = false;
+}
+
+function getProductQuantity(productId: number): number {
+  const entry = selectedProductEntries.value.find((e) => e.productId === productId);
+  return entry ? entry.quantity : 0;
+}
+
+function setDropdownProductQuantity(product: any, rawQty: number) {
+  const qty = Math.max(0, Math.floor(Number.isFinite(rawQty) ? rawQty : 0));
+  const idx = selectedProductEntries.value.findIndex((e) => e.productId === product.id);
+  if (qty <= 0) {
+    if (idx >= 0) {
+      selectedProductEntries.value.splice(idx, 1);
+      syncProductIds();
+    }
+    return;
+  }
+  if (idx >= 0) {
+    selectedProductEntries.value[idx].quantity = qty;
+  } else {
+    selectedProductEntries.value.push({
+      productId: product.id,
+      product,
+      quantity: qty,
+      origin: 'selected',
+    });
+  }
+  syncProductIds();
+}
+
+function adjustDropdownProductQuantity(product: any, delta: number) {
+  const current = getProductQuantity(product.id);
+  setDropdownProductQuantity(product, current + delta);
 }
 
 function removeSelectedProduct(productId: number) {
@@ -902,7 +962,7 @@ const fetchPicklists = async () => {
       fetch(`${apiBase}/picklists/departments`, { headers, credentials: 'include' }),
       fetch(`${apiBase}/picklists/sources`, { headers, credentials: 'include' }),
       fetch(`${apiBase}/product-campaigns`, { headers, credentials: 'include' }),
-      fetch(`${apiBase}/products?pageSize=50`, { headers, credentials: 'include' }),
+      fetch(`${apiBase}/products?pageSize=1000`, { headers, credentials: 'include' }),
     ]);
 
     if (deptRes.ok) {

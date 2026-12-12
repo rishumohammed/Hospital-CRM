@@ -10,7 +10,7 @@
     <!-- Side Navigation Sidebar -->
     <aside
       :class="[
-        'fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out shadow-lg lg:shadow-none',
+        'fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transition-all duration-300 ease-in-out shadow-lg lg:shadow-none print:hidden',
         // Desktop sizing
         isCollapsed ? 'lg:w-20' : 'lg:w-56',
         // Mobile visibility
@@ -334,12 +334,12 @@
     <!-- Main App Column -->
     <div
       :class="[
-        'flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out',
+        'flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out print:pl-0',
         isCollapsed ? 'lg:pl-20' : 'lg:pl-56'
       ]"
     >
       <!-- Top Action Bar -->
-      <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header class="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-4 sm:px-6 lg:px-8 print:hidden">
         <!-- Left: Mobile Menu Toggle -->
         <div class="flex items-center gap-3">
           <button

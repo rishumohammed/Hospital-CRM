@@ -6,6 +6,8 @@ import {
   Permissions,
   ProductStatuses,
   StockStatuses,
+  calculateLineGst,
+  summarizeDocumentGst,
 } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
 import { getSetting } from '../settings/settings.service';
@@ -2416,6 +2418,22 @@ export async function confirmLeadSale(
       }
 
       const orderPaymentMethod = paymentMethod === 'upi' ? 'upi' : paymentMethod === 'bank_transfer' ? 'prepaid' : 'cod';
+      const orderLinesWithGst = acceptedLines.map((l) => {
+        const unitPrice = Number(l.unitPriceAtTime);
+        const gstRate = Number(l.product?.gstRate || 0);
+        const taxInclusive = l.product?.taxInclusive !== false;
+        const gst = calculateLineGst({
+          unitPrice,
+          quantity: l.quantity,
+          discount: 0,
+          gstRate,
+          taxInclusive,
+          isInterState: false,
+        });
+        return { l, unitPrice, gstRate, taxInclusive, gst };
+      });
+      const orderGstSummary = summarizeDocumentGst(orderLinesWithGst.map((x) => x.gst), 0);
+
       await tx.order.create({
         data: {
           orderNumber: orderReference,
@@ -2426,6 +2444,11 @@ export async function confirmLeadSale(
           paymentMethod: orderPaymentMethod,
           paymentStatus: orderPaymentMethod === 'cod' ? 'cod_pending' : 'pending',
           subtotal: saleAmount,
+          taxableAmount: orderGstSummary.taxableAmount,
+          cgstAmount: orderGstSummary.cgstAmount,
+          sgstAmount: orderGstSummary.sgstAmount,
+          igstAmount: orderGstSummary.igstAmount,
+          totalTax: orderGstSummary.totalTax,
           totalAmount: saleAmount,
           recipientName: lead.name,
           phoneNumber: lead.mobile,
@@ -2433,12 +2456,20 @@ export async function confirmLeadSale(
           pincode: lead.pincode || null,
           customerNotes: `Product Lead Order (${orderReference})`,
           items: {
-            create: acceptedLines.map((l) => ({
+            create: orderLinesWithGst.map(({ l, unitPrice, gstRate, taxInclusive, gst }) => ({
               productId: l.productId,
               quantity: l.quantity,
               unit: l.product?.unit || 'pcs',
-              unitPrice: Number(l.unitPriceAtTime),
-              totalPrice: Number(l.unitPriceAtTime) * l.quantity,
+              unitPrice,
+              totalPrice: gst.lineTotal,
+              hsnCode: l.product?.hsnCode || null,
+              gstRate,
+              taxInclusive,
+              taxableAmount: gst.taxableAmount,
+              cgstAmount: gst.cgstAmount,
+              sgstAmount: gst.sgstAmount,
+              igstAmount: gst.igstAmount,
+              totalTax: gst.totalTax,
             })),
           },
         },

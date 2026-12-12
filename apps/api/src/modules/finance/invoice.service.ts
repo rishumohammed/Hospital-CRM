@@ -29,8 +29,9 @@ async function generateInvoiceNumber(tx: any): Promise<string> {
   let padLength = 4;
 
   const settingRow = await tx.setting.findUnique({ where: { key: 'invoice_numbering' } });
-  if (settingRow?.valueJson && typeof settingRow.valueJson === 'object') {
-    const cfg = settingRow.valueJson as any;
+  const rawCfg = settingRow?.value;
+  if (rawCfg && typeof rawCfg === 'object') {
+    const cfg = rawCfg as any;
     if (typeof cfg.format === 'string' && cfg.format.trim()) formatPattern = cfg.format.trim();
     if (Number(cfg.nextNumber) >= 1) configuredNext = Math.floor(Number(cfg.nextNumber));
     if (Number(cfg.padLength) >= 1 && Number(cfg.padLength) <= 10) padLength = Math.floor(Number(cfg.padLength));
@@ -65,22 +66,20 @@ async function generateInvoiceNumber(tx: any): Promise<string> {
   const seqStr = String(nextSeq).padStart(padLength, '0');
   const generated = hasSeqToken ? withDate.replace(/\{SEQ\}/gi, seqStr) : `${withDate}-${seqStr}`;
 
+  const numberingConfig = {
+    format: formatPattern,
+    nextNumber: nextSeq + 1,
+    padLength,
+  };
+
   await tx.setting.upsert({
     where: { key: 'invoice_numbering' },
     update: {
-      valueJson: {
-        format: formatPattern,
-        nextNumber: nextSeq + 1,
-        padLength,
-      },
+      value: numberingConfig,
     },
     create: {
       key: 'invoice_numbering',
-      valueJson: {
-        format: formatPattern,
-        nextNumber: nextSeq + 1,
-        padLength,
-      },
+      value: numberingConfig,
     },
   });
 
@@ -409,7 +408,11 @@ export async function createInvoice(input: CreateInvoiceInput, user: FinanceUser
         where: { id: input.orderId },
         include: {
           customer: true,
-          items: { include: { product: { select: { id: true, name: true, hsnCode: true } } } },
+          items: {
+            include: {
+              product: { select: { id: true, name: true, hsnCode: true, gstRate: true, taxInclusive: true } },
+            },
+          },
         },
       });
       if (!order) {
@@ -427,16 +430,22 @@ export async function createInvoice(input: CreateInvoiceInput, user: FinanceUser
       placeOfSupply = order.placeOfSupply || placeOfSupply;
 
       if (rawItems.length === 0) {
-        rawItems = order.items.map((item) => ({
-          productId: item.productId,
-          description: item.product?.name || `Product #${item.productId}`,
-          hsnSac: item.hsnCode || item.product?.hsnCode || null,
-          quantity: item.quantity,
-          unitPrice: Number(item.unitPrice),
-          discount: 0,
-          gstRate: Number(item.gstRate || 0),
-          taxInclusive: item.taxInclusive,
-        }));
+        rawItems = order.items.map((item) => {
+          const itemGstRate = Number(item.gstRate || 0);
+          const effectiveGstRate = itemGstRate > 0 ? itemGstRate : Number(item.product?.gstRate || 0);
+          const effectiveTaxInclusive =
+            itemGstRate > 0 ? item.taxInclusive : (item.product?.taxInclusive ?? item.taxInclusive ?? true);
+          return {
+            productId: item.productId,
+            description: item.product?.name || `Product #${item.productId}`,
+            hsnSac: item.hsnCode || item.product?.hsnCode || null,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            discount: 0,
+            gstRate: effectiveGstRate,
+            taxInclusive: effectiveTaxInclusive,
+          };
+        });
         if (Number(order.shippingCharge || 0) > 0) {
           rawItems.push({
             productId: null,

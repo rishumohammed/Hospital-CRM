@@ -2932,7 +2932,7 @@ async function fetchMissedReasons() {
 
 async function fetchProducts() {
   try {
-    const res = await $fetch<any>(`${config.public.apiBase}/products?pageSize=100`, {
+    const res = await $fetch<any>(`${config.public.apiBase}/products?pageSize=1000`, {
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
     });

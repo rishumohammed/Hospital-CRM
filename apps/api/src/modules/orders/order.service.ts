@@ -850,6 +850,12 @@ export async function getOrderDetails(orderId: number, user: UserContext) {
       packedBy: { select: { id: true, name: true } },
       dispatchedBy: { select: { id: true, name: true } },
       deliveredBy: { select: { id: true, name: true } },
+      invoices: {
+        where: { status: { not: 'void' } },
+        orderBy: { id: 'desc' },
+        take: 1,
+        select: { id: true, invoiceNumber: true, status: true },
+      },
     },
   });
 

@@ -870,7 +870,7 @@ const fetchProduct = async () => {
 
 const fetchAllProducts = async () => {
   try {
-    const res = await fetch(`${apiBase}/products?pageSize=100`, {
+    const res = await fetch(`${apiBase}/products?pageSize=1000`, {
       headers: { Authorization: `Bearer ${authStore.token}` },
     });
     if (res.ok) {

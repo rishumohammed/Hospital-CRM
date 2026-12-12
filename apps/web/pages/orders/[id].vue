@@ -22,6 +22,16 @@
         </button>
 
         <button
+          type="button"
+          :disabled="printingInvoice"
+          @click="printOrderInvoice"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-60"
+        >
+          <UIcon name="i-heroicons-document-text" class="w-4 h-4 text-indigo-600" />
+          <span>{{ printingInvoice ? 'Preparing Invoice...' : 'Print Invoice' }}</span>
+        </button>
+
+        <button
           v-if="order.status === 'order_received'"
           @click="showPackModal = true"
           class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs"
@@ -421,16 +431,18 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
 
 const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
 
 const orderId = route.params.id as string;
 const loading = ref(false);
+const printingInvoice = ref(false);
 const order = ref<any>(null);
 const couriers = ref<any[]>([]);
 
@@ -482,6 +494,38 @@ const fetchCouriers = async () => {
     }
   } catch (err) {
     console.error('Failed to load couriers:', err);
+  }
+};
+
+const printOrderInvoice = async () => {
+  if (!order.value) return;
+  const existingInv = order.value.invoices?.[0];
+  if (existingInv?.id) {
+    await router.push(`/invoices/${existingInv.id}?print=1`);
+    return;
+  }
+
+  printingInvoice.value = true;
+  try {
+    const created = await $fetch<any>(`${apiBase}/invoices`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        invoiceType: 'order',
+        orderId: order.value.id,
+      }),
+    });
+    const createdId = created?.data?.id || created?.id;
+    if (createdId) {
+      await router.push(`/invoices/${createdId}?print=1`);
+    } else {
+      await router.push('/invoices/new');
+    }
+  } catch (err: any) {
+    alert(err?.data?.error?.message || err?.message || 'Failed to generate invoice for printing');
+  } finally {
+    printingInvoice.value = false;
   }
 };
 

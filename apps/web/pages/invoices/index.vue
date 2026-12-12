@@ -237,6 +237,7 @@
               <option value="card">Card</option>
               <option value="bank_transfer">Bank Transfer</option>
               <option value="cheque">Cheque</option>
+              <option value="cod">COD (Cash on Delivery)</option>
             </select>
           </div>
           <div>

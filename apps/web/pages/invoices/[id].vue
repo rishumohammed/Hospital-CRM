@@ -46,25 +46,37 @@
     <!-- Printable Tax Invoice Card -->
     <div v-else-if="invoice" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 sm:p-8 shadow-sm space-y-6 print:border-none print:shadow-none print:p-0">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-700 pb-6">
-        <div>
+      <div class="flex flex-col sm:flex-row print:flex-row sm:justify-between print:justify-between sm:items-start print:items-start gap-4 border-b border-slate-200 dark:border-slate-700 pb-6">
+        <div class="space-y-1">
           <p class="text-[11px] font-bold uppercase tracking-widest text-teal-600">Tax Invoice</p>
-          <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">{{ invoice.branch?.legalName || invoice.branch?.name || "Samad's Elements" }}</h1>
-          <p v-if="invoice.branch?.address" class="text-xs text-slate-500 mt-1 max-w-md">{{ invoice.branch.address }}</p>
-          <p v-if="invoice.branch?.gstin" class="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1">
-            GSTIN: {{ invoice.branch.gstin }}
-          </p>
-        </div>
-
-        <div class="sm:text-right space-y-1">
-          <div class="text-lg font-bold text-slate-900 dark:text-white">{{ invoice.invoiceNumber }}</div>
+          <div class="text-xl font-bold text-slate-900 dark:text-white">{{ invoice.invoiceNumber }}</div>
           <div class="text-xs text-slate-500">Issue Date: {{ formatDate(invoice.issueDate) }}</div>
           <div v-if="invoice.dueDate" class="text-xs text-slate-500">Due Date: {{ formatDate(invoice.dueDate) }}</div>
-          <div class="pt-1">
+          <div class="pt-1 print:hidden">
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase" :class="statusBadgeClass(invoice.status)">
               {{ invoice.status.replace('_', ' ') }}
             </span>
           </div>
+        </div>
+
+        <div class="sm:text-right print:text-right flex flex-col sm:items-end print:items-end">
+          <img
+            src="/logo.webp"
+            alt="Samad's Elements"
+            class="h-11 w-auto object-contain mb-2"
+          />
+          <h1 class="text-base font-bold text-slate-900 dark:text-white">
+            {{ invoice.branch?.legalName || invoice.branch?.name || "Samad's Elements" }}
+          </h1>
+          <p v-if="invoice.branch?.address" class="text-xs text-slate-500 mt-1 max-w-xs whitespace-pre-line">
+            {{ invoice.branch.address }}
+          </p>
+          <p v-if="invoice.branch?.state" class="text-xs text-slate-500">
+            {{ invoice.branch.state }}
+          </p>
+          <p v-if="invoice.branch?.gstin" class="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1">
+            GSTIN: {{ invoice.branch.gstin }}
+          </p>
         </div>
       </div>
 
@@ -107,7 +119,7 @@
               <td class="px-4 py-3 font-medium text-slate-900 dark:text-white">{{ item.description }}</td>
               <td class="px-4 py-3 text-xs text-slate-500">{{ item.hsnSac || '—' }}</td>
               <td class="px-4 py-3 text-right">{{ item.quantity }}</td>
-              <td class="px-4 py-3 text-right">₹{{ formatMoney(item.unitPrice) }}</td>
+              <td class="px-4 py-3 text-right">₹{{ formatMoney(getBaseUnitRate(item)) }}</td>
               <td class="px-4 py-3 text-right">₹{{ formatMoney(item.taxableAmount) }}</td>
               <td class="px-4 py-3 text-right text-xs text-slate-500">
                 ₹{{ formatMoney(item.totalTax) }} ({{ Number(item.gstRate) }}%)
@@ -203,6 +215,7 @@
               <option value="card">Card</option>
               <option value="bank_transfer">Bank Transfer</option>
               <option value="cheque">Cheque</option>
+              <option value="cod">COD (Cash on Delivery)</option>
             </select>
           </div>
           <div>
@@ -346,5 +359,25 @@ const printInvoice = () => {
   window.print();
 };
 
-onMounted(fetchInvoice);
+const getBaseUnitRate = (item: any) => {
+  const qty = Number(item.quantity || 1);
+  if (qty > 0 && Number(item.taxableAmount) > 0) {
+    return Number(item.taxableAmount) / qty;
+  }
+  const unitPrice = Number(item.unitPrice || 0);
+  const gstRate = Number(item.gstRate || 0);
+  if (item.taxInclusive && gstRate > 0) {
+    return unitPrice / (1 + gstRate / 100);
+  }
+  return unitPrice;
+};
+
+onMounted(async () => {
+  await fetchInvoice();
+  if (route.query.print === '1' && invoice.value) {
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  }
+});
 </script>

@@ -769,7 +769,7 @@ const formatRelationTier = (tier: string) => {
 
 const fetchCatalog = async () => {
   try {
-    const res = await apiRequest(`${apiBase}/products?pageSize=100`);
+    const res = await apiRequest(`${apiBase}/products?pageSize=1000`);
     if (res.ok) {
       const data = await res.json();
       catalog.value = data.products || [];

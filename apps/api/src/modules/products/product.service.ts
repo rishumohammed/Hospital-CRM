@@ -27,7 +27,7 @@ export interface ListProductsParams {
 
 export async function listProducts(params: ListProductsParams, user: UserContext) {
   const page = Math.max(1, params.page || 1);
-  const pageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+  const pageSize = Math.min(1000, Math.max(1, params.pageSize || 20));
   const skip = (page - 1) * pageSize;
 
   const canManageCatalog =

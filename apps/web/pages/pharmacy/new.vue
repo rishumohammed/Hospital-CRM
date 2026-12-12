@@ -411,7 +411,7 @@ const cartGstSummary = computed(() => {
 
 async function loadProducts() {
   try {
-    const res: any = await api.get('/products?pageSize=100');
+    const res: any = await api.get('/products?pageSize=1000');
     products.value = res?.products || [];
     if (!pickerProductId.value && products.value.length > 0) {
       pickerProductId.value = products.value[0].id;
