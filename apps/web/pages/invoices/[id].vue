@@ -108,7 +108,6 @@
               <th class="px-4 py-2.5">HSN/SAC</th>
               <th class="px-4 py-2.5 text-right">Qty</th>
               <th class="px-4 py-2.5 text-right">Rate</th>
-              <th class="px-4 py-2.5 text-right">Taxable</th>
               <th class="px-4 py-2.5 text-right">GST</th>
               <th class="px-4 py-2.5 text-right">Total</th>
             </tr>
@@ -119,12 +118,11 @@
               <td class="px-4 py-3 font-medium text-slate-900 dark:text-white">{{ item.description }}</td>
               <td class="px-4 py-3 text-xs text-slate-500">{{ item.hsnSac || '—' }}</td>
               <td class="px-4 py-3 text-right">{{ item.quantity }}</td>
-              <td class="px-4 py-3 text-right">₹{{ formatMoney(getBaseUnitRate(item)) }}</td>
-              <td class="px-4 py-3 text-right">₹{{ formatMoney(item.taxableAmount) }}</td>
-              <td class="px-4 py-3 text-right text-xs text-slate-500">
+              <td class="px-4 py-3 text-right whitespace-nowrap">₹{{ formatMoney(getBaseUnitRate(item)) }}</td>
+              <td class="px-4 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
                 ₹{{ formatMoney(item.totalTax) }} ({{ Number(item.gstRate) }}%)
               </td>
-              <td class="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">₹{{ formatMoney(item.lineTotal) }}</td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white whitespace-nowrap">₹{{ formatMoney(item.lineTotal) }}</td>
             </tr>
           </tbody>
         </table>

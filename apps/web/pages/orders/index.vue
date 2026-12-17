@@ -24,7 +24,7 @@
     </div>
 
     <!-- Status KPI Metrics Banner -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-3">
       <div
         @click="filterStatus = 'all'"
         :class="[
@@ -116,6 +116,54 @@
           <span>Out of Stock</span>
         </div>
         <div class="text-xl font-bold text-rose-700 dark:text-rose-300 mt-1">{{ counters.out_of_stock || 0 }}</div>
+      </div>
+
+      <div
+        @click="filterStatus = 'returned'"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          filterStatus === 'returned'
+            ? 'bg-orange-50/70 dark:bg-orange-950/40 border-orange-500 ring-2 ring-orange-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-arrow-uturn-left" class="w-3.5 h-3.5" />
+          <span>Returned</span>
+        </div>
+        <div class="text-xl font-bold text-orange-700 dark:text-orange-300 mt-1">{{ counters.returned || 0 }}</div>
+      </div>
+
+      <div
+        @click="filterStatus = 'refund_pending'"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          filterStatus === 'refund_pending'
+            ? 'bg-purple-50/70 dark:bg-purple-950/40 border-purple-500 ring-2 ring-purple-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-banknotes" class="w-3.5 h-3.5" />
+          <span>Refund Pending</span>
+        </div>
+        <div class="text-xl font-bold text-purple-700 dark:text-purple-300 mt-1">{{ counters.refund_pending || 0 }}</div>
+      </div>
+
+      <div
+        @click="filterStatus = 'cancelled'"
+        :class="[
+          'p-3.5 rounded-2xl border transition-all cursor-pointer shadow-2xs',
+          filterStatus === 'cancelled'
+            ? 'bg-slate-100 dark:bg-slate-700/60 border-slate-500 ring-2 ring-slate-500/20'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        ]"
+      >
+        <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+          <UIcon name="i-heroicons-x-circle" class="w-3.5 h-3.5" />
+          <span>Cancelled</span>
+        </div>
+        <div class="text-xl font-bold text-slate-700 dark:text-slate-300 mt-1">{{ counters.cancelled || 0 }}</div>
       </div>
     </div>
 
@@ -406,9 +454,49 @@
                     v-if="order.status === 'dispatched'"
                     type="button"
                     @click="openDeliverModal(order)"
-                    class="min-h-[32px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1"
+                    class="min-h-[32px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <span>✅ Deliver</span>
+                  </button>
+
+                  <!-- Action: Returned (RTO) for dispatched orders -->
+                  <button
+                    v-if="order.status === 'dispatched'"
+                    type="button"
+                    @click="exceptionModalsRef?.openReturn(order)"
+                    class="min-h-[28px] px-2.5 py-1 rounded-lg text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>↩ Returned</span>
+                  </button>
+
+                  <!-- Action: Complete Refund -->
+                  <button
+                    v-if="order.status === 'refund_pending' || order.paymentStatus === 'refund_pending'"
+                    type="button"
+                    @click="exceptionModalsRef?.openRefund(order)"
+                    class="min-h-[32px] px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>💸 Complete Refund</span>
+                  </button>
+
+                  <!-- Action: Change Product & Adjust Price -->
+                  <button
+                    v-if="['order_received', 'packed', 'out_of_stock', 'returned', 'refund_pending'].includes(order.status)"
+                    type="button"
+                    @click="exceptionModalsRef?.openExchange(order)"
+                    class="min-h-[28px] px-2.5 py-1 rounded-lg text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>🔄 Change Product</span>
+                  </button>
+
+                  <!-- Action: Cancel Order (Pre-dispatch only) -->
+                  <button
+                    v-if="['order_received', 'packed', 'out_of_stock'].includes(order.status)"
+                    type="button"
+                    @click="exceptionModalsRef?.openCancel(order)"
+                    class="min-h-[28px] px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>✕ Cancel</span>
                   </button>
 
                   <!-- Action: Back in Stock (for OOS orders) -->
@@ -709,12 +797,16 @@
       </div>
     </div>
 
+    <OrderExceptionModals ref="exceptionModalsRef" @updated="fetchOrders" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
+import OrderExceptionModals from '../../components/orders/OrderExceptionModals.vue';
+
+const exceptionModalsRef = ref<any>(null);
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -1083,6 +1175,8 @@ const formatStatusLabel = (st: string) => {
     case 'dispatched': return 'Dispatched';
     case 'delivered': return 'Delivered';
     case 'out_of_stock': return 'Out of Stock';
+    case 'returned': return 'Returned';
+    case 'refund_pending': return 'Refund Pending';
     case 'cancelled': return 'Cancelled';
     default: return st;
   }
@@ -1095,6 +1189,8 @@ const getStatusBadgeClass = (st: string) => {
     case 'dispatched': return 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300';
     case 'delivered': return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300';
     case 'out_of_stock': return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300';
+    case 'returned': return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300';
+    case 'refund_pending': return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300';
     case 'cancelled': return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-400';
     default: return 'bg-slate-100 text-slate-700 border-slate-200';
   }
@@ -1107,6 +1203,8 @@ const getStatusDotClass = (st: string) => {
     case 'dispatched': return 'bg-indigo-500';
     case 'delivered': return 'bg-emerald-500';
     case 'out_of_stock': return 'bg-rose-500';
+    case 'returned': return 'bg-orange-500';
+    case 'refund_pending': return 'bg-purple-500';
     default: return 'bg-slate-400';
   }
 };

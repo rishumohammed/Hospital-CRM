@@ -146,6 +146,8 @@ export const OrderStatuses = {
   DISPATCHED: 'dispatched',
   DELIVERED: 'delivered',
   OUT_OF_STOCK: 'out_of_stock',
+  RETURNED: 'returned',
+  REFUND_PENDING: 'refund_pending',
   CANCELLED: 'cancelled',
 } as const;
 
@@ -162,7 +164,10 @@ export type PaymentMethod = (typeof PaymentMethods)[keyof typeof PaymentMethods]
 export const PaymentStatuses = {
   PENDING: 'pending',
   PAID: 'paid',
+  PARTIALLY_PAID: 'partially_paid',
   COD_PENDING: 'cod_pending',
+  REFUND_PENDING: 'refund_pending',
+  REFUND_COMPLETED: 'refund_completed',
   FAILED: 'failed',
 } as const;
 

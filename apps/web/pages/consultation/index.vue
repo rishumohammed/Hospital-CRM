@@ -22,17 +22,7 @@
     </div>
 
     <!-- Doctor KPI Cards -->
-    <div v-if="isDoctor" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div
-        @click="doctorStatusTab = 'all'"
-        :class="[
-          'bg-white dark:bg-slate-800 p-5 rounded-2xl border transition-all cursor-pointer shadow-sm',
-          doctorStatusTab === 'all' ? 'border-teal-400 ring-2 ring-teal-500/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
-        ]"
-      >
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">All Patients</p>
-        <p class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{{ doctorAllCount }}</p>
-      </div>
+    <div v-if="isDoctor" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div
         @click="doctorStatusTab = 'pending'"
         :class="[
@@ -494,15 +484,13 @@ const cases = ref<any[]>([]);
 const loading = ref(false);
 const searchQuery = ref('');
 const selectedLayer = ref<'all' | 'normal' | 'specialist'>('all');
-const doctorStatusTab = ref<'all' | 'pending' | 'completed'>('all');
+const doctorStatusTab = ref<'pending' | 'completed'>('pending');
 
 const doctorAllCases = computed(() => cases.value.filter((c) => c.stage !== 'missed'));
-const doctorAllCount = computed(() => doctorAllCases.value.length);
 const doctorPendingCount = computed(() => doctorAllCases.value.filter((c) => c.stage === 'visited').length);
 const doctorCompletedCount = computed(() => doctorAllCases.value.filter((c) => c.stage !== 'visited').length);
 
 const doctorTabs = computed(() => [
-  { key: 'all' as const, label: 'All', count: doctorAllCount.value },
   { key: 'pending' as const, label: 'Waiting / Pending', count: doctorPendingCount.value },
   { key: 'completed' as const, label: 'Completed', count: doctorCompletedCount.value },
 ]);
@@ -523,13 +511,10 @@ const layerTabs = computed(() => [
 
 const filteredLayerCases = computed(() => {
   if (isDoctor.value) {
-    if (doctorStatusTab.value === 'pending') {
-      return doctorAllCases.value.filter((c) => c.stage === 'visited');
-    }
     if (doctorStatusTab.value === 'completed') {
       return doctorAllCases.value.filter((c) => c.stage !== 'visited');
     }
-    return doctorAllCases.value;
+    return doctorAllCases.value.filter((c) => c.stage === 'visited');
   }
   if (selectedLayer.value === 'normal') {
     return cases.value.filter((c) => c.consultationLayer !== 'specialist');

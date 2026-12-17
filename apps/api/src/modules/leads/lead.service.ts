@@ -1342,9 +1342,9 @@ export async function bookAppointmentForLead(
   const branchId = input.branchId || lead.branchId;
 
   const result = await prisma.$transaction(async (tx) => {
-    // 1. Supersede any previous open 'booked' appointments on this lead so only 1 active booking exists
+    // 1. Supersede any previous open 'booked' or 'missed' appointments on this lead so only 1 active booking exists
     await tx.appointment.updateMany({
-      where: { leadId: lead.id, status: 'booked' },
+      where: { leadId: lead.id, status: { in: ['booked', 'missed'] } },
       data: { status: 'cancelled' },
     });
 

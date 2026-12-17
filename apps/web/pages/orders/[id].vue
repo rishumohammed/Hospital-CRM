@@ -58,9 +58,45 @@
         <button
           v-if="order.status === 'dispatched'"
           @click="showDeliverModal = true"
-          class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
         >
           <span>✅ Mark as Delivered</span>
+        </button>
+
+        <button
+          v-if="order.status === 'dispatched'"
+          type="button"
+          @click="exceptionModalsRef?.openReturn(order)"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-orange-300 text-orange-700 hover:bg-orange-50 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <span>↩ Mark Returned</span>
+        </button>
+
+        <button
+          v-if="order.status === 'refund_pending' || order.paymentStatus === 'refund_pending'"
+          type="button"
+          @click="exceptionModalsRef?.openRefund(order)"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
+        >
+          <span>💸 Complete Refund</span>
+        </button>
+
+        <button
+          v-if="['order_received', 'packed', 'out_of_stock', 'returned', 'refund_pending'].includes(order.status)"
+          type="button"
+          @click="exceptionModalsRef?.openExchange(order)"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-teal-300 text-teal-700 hover:bg-teal-50 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <span>🔄 Change Product</span>
+        </button>
+
+        <button
+          v-if="['order_received', 'packed', 'out_of_stock'].includes(order.status)"
+          type="button"
+          @click="exceptionModalsRef?.openCancel(order)"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <span>✕ Cancel Order</span>
         </button>
 
         <button
@@ -118,6 +154,39 @@
               {{ order.paymentMethod }} • {{ order.paymentStatus }}
             </div>
           </div>
+        </div>
+
+        <!-- Exception / Return / Refund Banners -->
+        <div
+          v-if="order.status === 'refund_pending' || order.paymentStatus === 'refund_pending'"
+          class="p-3.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-xs text-purple-900 dark:text-purple-200 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div>
+            <strong>Refund Pending:</strong>
+            <span v-if="order.cancelReason"> Cancellation reason: {{ order.cancelReason }}.</span>
+            <span v-else-if="order.returnReason"> Return reason: {{ order.returnReason }}.</span>
+            <span> Complete the refund to finalize cancellation/closure.</span>
+          </div>
+        </div>
+
+        <div
+          v-else-if="order.status === 'returned'"
+          class="p-3.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-xs text-orange-900 dark:text-orange-200"
+        >
+          <strong>Order Returned (Undelivered):</strong> {{ order.returnReason || 'Returned without delivery' }}
+          <span v-if="order.returnedAt"> • {{ formatDate(order.returnedAt) }}</span>
+          <span v-if="order.returnedBy"> by {{ order.returnedBy.name }}</span>
+        </div>
+
+        <div
+          v-else-if="order.status === 'cancelled'"
+          class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-200"
+        >
+          <strong>Order Cancelled:</strong> {{ order.cancelReason || 'Cancelled' }}
+          <span v-if="order.cancelledAt"> • {{ formatDate(order.cancelledAt) }}</span>
+          <span v-if="order.paymentStatus === 'refund_completed'" class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+            Refund Completed (₹{{ formatCurrency(order.refundAmount) }})
+          </span>
         </div>
 
         <!-- Fulfillment Stepper -->
@@ -426,6 +495,8 @@
         </div>
       </div>
     </div>
+
+    <OrderExceptionModals ref="exceptionModalsRef" @updated="fetchOrderDetails" />
   </div>
 </template>
 
@@ -433,6 +504,9 @@
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../../stores/auth';
+import OrderExceptionModals from '../../components/orders/OrderExceptionModals.vue';
+
+const exceptionModalsRef = ref<any>(null);
 
 const route = useRoute();
 const router = useRouter();
@@ -445,6 +519,13 @@ const loading = ref(false);
 const printingInvoice = ref(false);
 const order = ref<any>(null);
 const couriers = ref<any[]>([]);
+const shippingLabelSettings = ref({
+  senderName: "Samad's Elements Traditional Treatment Centre & Research Institute Private Limited",
+  senderAddress: 'Karimpurvila, Poonthura P.O, Thiruvananthapuram',
+  senderPin: '695026',
+  senderPhone: '9740056005',
+  postOfficeId: '1942804804',
+});
 
 // Modals
 const showPackModal = ref(false);
@@ -497,33 +578,190 @@ const fetchCouriers = async () => {
   }
 };
 
-const printOrderInvoice = async () => {
-  if (!order.value) return;
-  const existingInv = order.value.invoices?.[0];
-  if (existingInv?.id) {
-    await router.push(`/invoices/${existingInv.id}?print=1`);
+const getInvoiceItemBaseRate = (item: any) => {
+  const qty = Number(item.quantity || 1);
+  if (qty > 0 && Number(item.taxableAmount) > 0) {
+    return Number(item.taxableAmount) / qty;
+  }
+  const unitPrice = Number(item.unitPrice || 0);
+  const gstRate = Number(item.gstRate || 0);
+  if (item.taxInclusive && gstRate > 0) {
+    return unitPrice / (1 + gstRate / 100);
+  }
+  return unitPrice;
+};
+
+const triggerInvoicePrintIframe = (inv: any) => {
+  const branchName = inv.branch?.legalName || inv.branch?.name || "Samad's Elements";
+  const itemRows = (inv.items || [])
+    .map(
+      (item: any, idx: number) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><strong>${escapeHtml(item.description)}</strong></td>
+        <td>${escapeHtml(item.hsnSac || '—')}</td>
+        <td class="num">${item.quantity}</td>
+        <td class="num">₹${formatCurrency(getInvoiceItemBaseRate(item))}</td>
+        <td class="num">₹${formatCurrency(item.totalTax)} (${Number(item.gstRate || 0)}%)</td>
+        <td class="num"><strong>₹${formatCurrency(item.lineTotal)}</strong></td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Tax Invoice - ${escapeHtml(inv.invoiceNumber)}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; background: #fff; font-size: 12px; line-height: 1.45; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 16px; margin-bottom: 18px; }
+    .kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: #0d9488; text-transform: uppercase; }
+    .inv-num { font-size: 20px; font-weight: 800; margin-top: 2px; }
+    .meta { font-size: 11px; color: #475569; margin-top: 2px; }
+    .right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+    .logo { height: 42px; width: auto; object-fit: contain; margin-bottom: 6px; }
+    .branch-name { font-size: 14px; font-weight: 800; }
+    .branch-addr { font-size: 11px; color: #475569; max-width: 280px; white-space: pre-line; margin-top: 2px; }
+    .bill-row { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+    .label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 3px; }
+    .party-name { font-size: 14px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; margin-bottom: 18px; }
+    th { background: #f8fafc; font-size: 10px; text-transform: uppercase; color: #475569; padding: 8px 10px; text-align: left; border-bottom: 1px solid #cbd5e1; }
+    th.num, td.num { text-align: right; white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; }
+    .totals-wrap { display: flex; justify-content: flex-end; }
+    .totals { width: 260px; font-size: 12px; }
+    .t-row { display: flex; justify-content: space-between; padding: 4px 0; color: #334155; }
+    .t-grand { display: flex; justify-content: space-between; padding: 8px 0 4px; margin-top: 4px; border-top: 1px solid #cbd5e1; font-size: 14px; font-weight: 800; color: #0f172a; }
+    .t-paid { color: #059669; }
+    .t-due { color: #d97706; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="kicker">Tax Invoice</div>
+      <div class="inv-num">${escapeHtml(inv.invoiceNumber)}</div>
+      <div class="meta">Issue Date: ${escapeHtml(formatDateOnly(inv.issueDate))}</div>
+      ${inv.dueDate ? `<div class="meta">Due Date: ${escapeHtml(formatDateOnly(inv.dueDate))}</div>` : ''}
+    </div>
+    <div class="right">
+      <img src="${window.location.origin}/logo.webp" alt="Samad's Elements" class="logo" />
+      <div class="branch-name">${escapeHtml(branchName)}</div>
+      ${inv.branch?.address ? `<div class="branch-addr">${escapeHtml(inv.branch.address)}</div>` : ''}
+      ${inv.branch?.state ? `<div class="meta">${escapeHtml(inv.branch.state)}</div>` : ''}
+      ${inv.branch?.gstin ? `<div class="meta"><strong>GSTIN:</strong> ${escapeHtml(inv.branch.gstin)}</div>` : ''}
+    </div>
+  </div>
+
+  <div class="bill-row">
+    <div>
+      <div class="label">Bill To</div>
+      <div class="party-name">${escapeHtml(inv.partyName)}</div>
+      ${inv.partyPhone ? `<div class="meta">${escapeHtml(inv.partyPhone)}</div>` : ''}
+      ${inv.partyAddress ? `<div class="meta">${escapeHtml(inv.partyAddress)}</div>` : ''}
+      ${inv.partyGstin ? `<div class="meta">GSTIN: ${escapeHtml(inv.partyGstin)}</div>` : ''}
+    </div>
+    <div style="text-align: right;">
+      <div class="label">Place of Supply</div>
+      <div style="font-weight: 700;">${escapeHtml(inv.placeOfSupply || (inv.isInterState ? 'Inter-State' : 'Intra-State'))}</div>
+      <div class="meta">Source: ${escapeHtml(inv.invoiceType)}</div>
+      ${inv.order?.orderNumber ? `<div class="meta">Order: ${escapeHtml(inv.order.orderNumber)}</div>` : ''}
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Description</th>
+        <th>HSN/SAC</th>
+        <th class="num">Qty</th>
+        <th class="num">Rate</th>
+        <th class="num">GST</th>
+        <th class="num">Total</th>
+      </tr>
+    </thead>
+    <tbody>${itemRows}</tbody>
+  </table>
+
+  <div class="totals-wrap">
+    <div class="totals">
+      <div class="t-row"><span>Taxable Amount</span><span>₹${formatCurrency(inv.taxableAmount)}</span></div>
+      ${Number(inv.cgstAmount) > 0 ? `<div class="t-row"><span>CGST</span><span>₹${formatCurrency(inv.cgstAmount)}</span></div>` : ''}
+      ${Number(inv.sgstAmount) > 0 ? `<div class="t-row"><span>SGST</span><span>₹${formatCurrency(inv.sgstAmount)}</span></div>` : ''}
+      ${Number(inv.igstAmount) > 0 ? `<div class="t-row"><span>IGST</span><span>₹${formatCurrency(inv.igstAmount)}</span></div>` : ''}
+      <div class="t-grand"><span>Grand Total</span><span>₹${formatCurrency(inv.totalAmount)}</span></div>
+      <div class="t-row t-paid"><span>Paid</span><span>₹${formatCurrency(inv.paidAmount)}</span></div>
+      <div class="t-row t-due"><span>Balance Due</span><span>₹${formatCurrency(inv.balanceDue)}</span></div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
     return;
   }
+  doc.open();
+  doc.write(html);
+  doc.close();
 
+  setTimeout(() => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 1500);
+  }, 300);
+};
+
+const printOrderInvoice = async () => {
+  if (!order.value) return;
   printingInvoice.value = true;
   try {
-    const created = await $fetch<any>(`${apiBase}/invoices`, {
-      method: 'POST',
-      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        invoiceType: 'order',
-        orderId: order.value.id,
-      }),
-    });
-    const createdId = created?.data?.id || created?.id;
-    if (createdId) {
-      await router.push(`/invoices/${createdId}?print=1`);
-    } else {
-      await router.push('/invoices/new');
+    let invId = order.value.invoices?.[0]?.id;
+    if (!invId) {
+      const created = await $fetch<any>(`${apiBase}/invoices`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          invoiceType: 'order',
+          orderId: order.value.id,
+        }),
+      });
+      const invObj = created?.data || created;
+      invId = invObj?.id;
+      if (invId) {
+        order.value.invoices = [invObj];
+      }
     }
+    if (!invId) {
+      alert('Unable to create invoice for printing.');
+      return;
+    }
+
+    const fullInvoice = await $fetch<any>(`${apiBase}/invoices/${invId}`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    triggerInvoicePrintIframe(fullInvoice);
   } catch (err: any) {
-    alert(err?.data?.error?.message || err?.message || 'Failed to generate invoice for printing');
+    alert(err?.data?.error?.message || err?.message || 'Failed to print invoice');
   } finally {
     printingInvoice.value = false;
   }
@@ -625,6 +863,8 @@ const formatStatusLabel = (st: string) => {
     case 'dispatched': return 'Dispatched';
     case 'delivered': return 'Delivered';
     case 'out_of_stock': return 'Out of Stock';
+    case 'returned': return 'Returned';
+    case 'refund_pending': return 'Refund Pending';
     case 'cancelled': return 'Cancelled';
     default: return st;
   }
@@ -637,6 +877,9 @@ const getStatusBadgeClass = (st: string) => {
     case 'dispatched': return 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300';
     case 'delivered': return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300';
     case 'out_of_stock': return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300';
+    case 'returned': return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300';
+    case 'refund_pending': return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300';
+    case 'cancelled': return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-400';
     default: return 'bg-slate-100 text-slate-700 border-slate-200';
   }
 };
@@ -648,6 +891,8 @@ const getStatusDotClass = (st: string) => {
     case 'dispatched': return 'bg-indigo-500';
     case 'delivered': return 'bg-emerald-500';
     case 'out_of_stock': return 'bg-rose-500';
+    case 'returned': return 'bg-orange-500';
+    case 'refund_pending': return 'bg-purple-500';
     default: return 'bg-slate-400';
   }
 };
@@ -660,9 +905,50 @@ const escapeHtml = (val: any) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const fetchShippingLabelSettings = async () => {
+  try {
+    const res = await $fetch<any>(`${apiBase}/settings/shipping_label`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    if (res?.value && typeof res.value === 'object') {
+      shippingLabelSettings.value = { ...shippingLabelSettings.value, ...res.value };
+    }
+  } catch {
+    // fallback to defaults
+  }
+};
+
+const wrapSvgLines = (text: string, maxChars: number, maxLines = 6): string[] => {
+  const paragraphs = String(text || '')
+    .split(/\r?\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/);
+    let current = '';
+    for (const w of words) {
+      if (!current) {
+        current = w;
+      } else if ((current + ' ' + w).length <= maxChars) {
+        current += ' ' + w;
+      } else {
+        lines.push(current);
+        current = w;
+      }
+      if (lines.length >= maxLines) break;
+    }
+    if (current && lines.length < maxLines) lines.push(current);
+    if (lines.length >= maxLines) break;
+  }
+  return lines.slice(0, maxLines);
+};
+
 const printAddressSticker = () => {
   if (!order.value) return;
   const o = order.value;
+  const lbl = shippingLabelSettings.value;
   const cityState = [o.city, o.state].filter(Boolean).join(', ');
   const pin = o.pincode ? String(o.pincode).trim() : '';
   const phones = [o.phoneNumber, o.secondaryPhone].filter(Boolean).join(' / ');
@@ -671,6 +957,25 @@ const printAddressSticker = () => {
       ? `COD: ₹${formatCurrency(o.totalAmount)}`
       : 'PREPAID';
 
+  const fromNameLines = wrapSvgLines(lbl.senderName, 48, 2);
+  const fromAddrLines = wrapSvgLines(lbl.senderAddress, 56, 2);
+  const toNameLines = wrapSvgLines(o.recipientName, 44, 1);
+  const toAddrText = [o.shippingAddress, o.state].filter(Boolean).join(', ');
+  const toAddrLines = wrapSvgLines(toAddrText, 56, 3);
+
+  const renderLines = (lines: string[], x: number, startY: number, lineHeight: number, cls: string) =>
+    lines
+      .map((ln, idx) => `<text x="${x}" y="${startY + idx * lineHeight}" class="${cls}">${escapeHtml(ln)}</text>`)
+      .join('');
+
+  const fromAddrStartY = 52 + fromNameLines.length * 16 + 4;
+  const fromRuleY = fromAddrStartY + fromAddrLines.length * 14 + 4;
+  const fromMetaY = fromRuleY + 15;
+
+  const toAddrStartY = 216 + toNameLines.length * 16 + 4;
+  const toRuleY = Math.min(282, toAddrStartY + toAddrLines.length * 14 + 4);
+  const toMetaY = toRuleY + 16;
+
   const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -678,119 +983,62 @@ const printAddressSticker = () => {
   <title>Address Sticker - ${escapeHtml(o.orderNumber)}</title>
   <style>
     @page {
-      size: 100mm 75mm;
-      margin: 3mm;
+      size: 4.5in 3.5in;
+      margin: 1.5mm;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      color: #000;
       background: #fff;
-      width: 94mm;
-      min-height: 69mm;
-      padding: 2mm;
-    }
-    .sticker {
-      border: 1.5px solid #000;
-      border-radius: 4px;
-      padding: 3.5mm 4mm;
-      width: 100%;
-      min-height: 65mm;
       display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      border-bottom: 1px dashed #444;
-      padding-bottom: 2mm;
-      margin-bottom: 2.5mm;
-      font-size: 9pt;
+      justify-content: center;
+      width: 4.38in;
+      height: 3.38in;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     }
-    .to-badge {
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      font-size: 9pt;
-      background: #000;
-      color: #fff;
-      padding: 0.6mm 2mm;
-      border-radius: 2px;
+    svg {
+      width: 4.36in;
+      height: 3.36in;
+      display: block;
     }
-    .order-meta {
-      font-family: monospace;
-      font-weight: 700;
-      font-size: 8.5pt;
-    }
-    .name {
-      font-size: 13pt;
-      font-weight: 800;
-      line-height: 1.2;
-      margin-bottom: 1.5mm;
-    }
-    .address {
-      font-size: 10pt;
-      line-height: 1.35;
-      margin-bottom: 2mm;
-      word-break: break-word;
-    }
-    .pin-phone {
-      border-top: 1px solid #000;
-      padding-top: 2mm;
-      margin-top: 1.5mm;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 2mm;
-      font-size: 10.5pt;
-      font-weight: 800;
-    }
-    .pin-box {
-      border: 1.5px solid #000;
-      padding: 0.8mm 2mm;
-      border-radius: 3px;
-      font-family: monospace;
-      letter-spacing: 0.05em;
-    }
-    .footer {
-      margin-top: 2mm;
-      padding-top: 1.5mm;
-      border-top: 1px dashed #666;
-      display: flex;
-      justify-content: space-between;
-      font-size: 7.5pt;
-      font-weight: 600;
-      color: #222;
-    }
+    .badge-txt { font-size: 12px; font-weight: 800; fill: #ffffff; letter-spacing: 1px; }
+    .sender-name { font-size: 13px; font-weight: 800; fill: #0b2447; }
+    .to-name { font-size: 13.5px; font-weight: 800; fill: #0b2447; }
+    .addr { font-size: 11px; fill: #1e293b; }
+    .meta-bold { font-size: 11.5px; font-weight: 800; fill: #0b2447; }
+    .post-id { font-size: 11.5px; font-weight: 800; fill: #0b2447; font-family: monospace; }
+    .footer-txt { font-size: 9px; font-weight: 700; fill: #475569; font-family: monospace; }
     @media print {
-      body { width: auto; min-height: auto; padding: 0; }
+      body { margin: 0; width: 4.38in; height: 3.38in; }
     }
   </style>
 </head>
 <body>
-  <div class="sticker">
-    <div>
-      <div class="top-bar">
-        <span class="to-badge">DELIVER TO</span>
-        <span class="order-meta">${escapeHtml(o.orderNumber)} &bull; ${escapeHtml(paymentLine)}</span>
-      </div>
-      <div class="name">${escapeHtml(o.recipientName)}</div>
-      <div class="address">
-        ${escapeHtml(o.shippingAddress)}${cityState ? '<br />' + escapeHtml(cityState) : ''}
-      </div>
-    </div>
-    <div>
-      <div class="pin-phone">
-        <span>Ph: ${escapeHtml(phones || 'N/A')}</span>
-        ${pin ? `<span class="pin-box">PIN: ${escapeHtml(pin)}</span>` : ''}
-      </div>
-      <div class="footer">
-        <span>Samad Elements</span>
-        <span>${escapeHtml(formatDateOnly(o.createdAt))}</span>
-      </div>
-    </div>
-  </div>
+  <svg viewBox="0 0 432 336" xmlns="http://www.w3.org/2000/svg">
+    <rect x="3" y="3" width="426" height="330" rx="8" fill="#ffffff" stroke="#0b2447" stroke-width="2" />
+    <line x1="3" y1="168" x2="429" y2="168" stroke="#0b2447" stroke-width="2" />
+
+    <!-- TOP: FROM -->
+    <rect x="14" y="12" width="66" height="22" rx="4" fill="#0b2447" />
+    <text x="47" y="27" text-anchor="middle" class="badge-txt">FROM</text>
+    ${renderLines(fromNameLines, 14, 52, 16, 'sender-name')}
+    ${renderLines(fromAddrLines, 14, fromAddrStartY, 14, 'addr')}
+    <line x1="14" y1="${fromRuleY}" x2="418" y2="${fromRuleY}" stroke="#cbd5e1" stroke-width="1" />
+    <text x="14" y="${fromMetaY}" class="meta-bold">${lbl.senderPin ? `PIN: ${escapeHtml(lbl.senderPin)}` : ''}</text>
+    <text x="130" y="${fromMetaY}" class="meta-bold">${lbl.senderPhone ? `Phone: ${escapeHtml(lbl.senderPhone)}` : ''}</text>
+    ${lbl.postOfficeId ? `<text x="14" y="${fromMetaY + 17}" class="post-id">Post Office ID: ${escapeHtml(lbl.postOfficeId)}</text>` : ''}
+
+    <!-- BOTTOM: TO -->
+    <rect x="14" y="178" width="48" height="22" rx="4" fill="#0b2447" />
+    <text x="38" y="193" text-anchor="middle" class="badge-txt">TO</text>
+    <text x="418" y="193" text-anchor="end" class="footer-txt">${escapeHtml(o.orderNumber)} • ${escapeHtml(paymentLine)}</text>
+    ${renderLines(toNameLines, 14, 216, 16, 'to-name')}
+    ${renderLines(toAddrLines, 14, toAddrStartY, 14, 'addr')}
+    <line x1="14" y1="${toRuleY}" x2="418" y2="${toRuleY}" stroke="#cbd5e1" stroke-width="1" />
+    ${o.city ? `<text x="14" y="${toMetaY}" class="meta-bold">${escapeHtml(o.city)}</text>` : ''}
+    ${pin ? `<text x="${o.city ? 120 : 14}" y="${toMetaY}" class="meta-bold">PIN: ${escapeHtml(pin)}</text>` : ''}
+    <text x="418" y="${toMetaY}" text-anchor="end" class="meta-bold">Mobile: ${escapeHtml(phones || 'N/A')}</text>
+  </svg>
   <script>
     window.onload = function() {
       window.focus();
@@ -800,7 +1048,7 @@ const printAddressSticker = () => {
 </body>
 </html>`;
 
-  const win = window.open('', '_blank', 'width=460,height=380');
+  const win = window.open('', '_blank', 'width=540,height=440');
   if (win) {
     win.document.open();
     win.document.write(html);
@@ -811,6 +1059,7 @@ const printAddressSticker = () => {
 onMounted(() => {
   fetchOrderDetails();
   fetchCouriers();
+  fetchShippingLabelSettings();
 });
 </script>
 

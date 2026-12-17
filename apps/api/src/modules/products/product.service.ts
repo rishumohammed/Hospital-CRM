@@ -948,6 +948,62 @@ export async function deductProductStock(
   }
 }
 
+export async function restoreProductStock(
+  tx: any,
+  items: Array<{ productId: number; quantity: number }>,
+  userId: number,
+  reason: string
+) {
+  for (const item of items) {
+    const qty = Math.max(0, item.quantity || 0);
+    if (qty <= 0) continue;
+
+    const prod = await tx.product.findUnique({
+      where: { id: item.productId },
+      select: { id: true, stockQuantity: true, stockStatus: true },
+    });
+    if (!prod) continue;
+
+    const activeBatches = await tx.productBatch.findMany({
+      where: { productId: item.productId, archivedAt: null },
+      orderBy: [{ expiryDate: 'desc' }, { createdAt: 'desc' }],
+      take: 1,
+    });
+
+    if (activeBatches.length > 0) {
+      const targetBatch = activeBatches[0];
+      await tx.productBatch.update({
+        where: { id: targetBatch.id },
+        data: { stockQuantity: (targetBatch.stockQuantity || 0) + qty },
+      });
+      await syncProductStockFromBatches(tx, item.productId, userId, reason);
+      continue;
+    }
+
+    const prevQty = prod.stockQuantity ?? 0;
+    const nextQty = prevQty + qty;
+    const nextStatus = nextQty > 0 ? StockStatuses.IN_STOCK : StockStatuses.OUT_OF_STOCK;
+    await tx.product.update({
+      where: { id: item.productId },
+      data: {
+        stockQuantity: nextQty,
+        stockStatus: nextStatus,
+        stockUpdatedAt: new Date(),
+        stockUpdatedById: userId,
+        stockNote: reason,
+      },
+    });
+    await tx.productStockHistory.create({
+      data: {
+        productId: item.productId,
+        status: nextStatus,
+        changedById: userId,
+        note: `${reason} (qty: ${prevQty} -> ${nextQty})`,
+      },
+    });
+  }
+}
+
 export async function bulkStockUpdate(
   productIds: number[],
   stockStatus: string,

@@ -1568,6 +1568,65 @@
           </div>
         </div>
 
+        <!-- Shipping & Address Sticker Settings -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+          <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+            <UIcon name="i-heroicons-truck" class="w-5 h-5 text-slate-500" />
+            <div>
+              <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Shipping &amp; Address Sticker (From Address)</h2>
+              <p class="text-xs text-slate-500">Sender details and Post Office ID printed on every order address sticker</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">From Name / Organization</label>
+              <input
+                v-model="settingsForm.shipping_label.senderName"
+                type="text"
+                placeholder="Samad's Elements Traditional Treatment Centre & Research Institute Private Limited"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">From Address</label>
+              <textarea
+                v-model="settingsForm.shipping_label.senderAddress"
+                rows="2"
+                placeholder="Karimpurvila, Poonthura P.O, Thiruvananthapuram"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              ></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">From PIN Code</label>
+              <input
+                v-model="settingsForm.shipping_label.senderPin"
+                type="text"
+                placeholder="695026"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">From Mobile / Phone</label>
+              <input
+                v-model="settingsForm.shipping_label.senderPhone"
+                type="text"
+                placeholder="9740056005"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Post Office ID (Printed on Every Slip)</label>
+              <input
+                v-model="settingsForm.shipping_label.postOfficeId"
+                type="text"
+                placeholder="1942804804"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -2060,12 +2119,6 @@
               Create custom roles (e.g. Dashboard &amp; Reports Only, Product Fulfillment) and configure module-level permissions.
             </p>
           </div>
-          <button
-            @click="openCreateRoleModal"
-            class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-all whitespace-nowrap"
-          >
-            + Create Role
-          </button>
         </div>
 
         <div class="overflow-x-auto">
@@ -4578,6 +4631,13 @@ const settingsForm = ref({
     nextNumber: 1,
     padLength: 4,
   },
+  shipping_label: {
+    senderName: "Samad's Elements Traditional Treatment Centre & Research Institute Private Limited",
+    senderAddress: 'Karimpurvila, Poonthura P.O, Thiruvananthapuram',
+    senderPin: '695026',
+    senderPhone: '9740056005',
+    postOfficeId: '1942804804',
+  },
   testimonial_followup_hours: 24,
 });
 
@@ -5354,6 +5414,7 @@ async function loadData() {
       if (setRes.contact_rules) settingsForm.value.contact_rules = { ...settingsForm.value.contact_rules, ...setRes.contact_rules };
       if (setRes.retention_policies) settingsForm.value.retention_policies = { ...settingsForm.value.retention_policies, ...setRes.retention_policies };
       if (setRes.invoice_numbering) settingsForm.value.invoice_numbering = { ...settingsForm.value.invoice_numbering, ...setRes.invoice_numbering };
+      if (setRes.shipping_label) settingsForm.value.shipping_label = { ...settingsForm.value.shipping_label, ...setRes.shipping_label };
       if (setRes.testimonial_followup_hours !== undefined) settingsForm.value.testimonial_followup_hours = Number(setRes.testimonial_followup_hours);
       if (Array.isArray(setRes.pipeline_config) && setRes.pipeline_config.length > 0) {
         pipelineConfig.value = JSON.parse(JSON.stringify(setRes.pipeline_config));
@@ -5403,6 +5464,12 @@ async function saveSettings() {
         headers,
         credentials: 'include',
         body: { value: settingsForm.value.invoice_numbering },
+      }),
+      $fetch(`${apiBase}/settings/shipping_label`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: { value: settingsForm.value.shipping_label },
       }),
     ]);
 

@@ -253,8 +253,12 @@ export async function logCallInteraction(input: LogCallInput, user: UserContext)
         updates.status = 'not_interested';
         updates.closedReasonId = input.closedReasonId;
         updates.closedAt = new Date();
-        // Cancel all open tasks for this lead
+        // Cancel all open tasks and any pending missed appointments for this lead
         await cancelOpenCadenceTasks(tx, 'lead', lead.id);
+        await tx.appointment.updateMany({
+          where: { leadId: lead.id, status: 'missed' },
+          data: { status: 'cancelled' },
+        });
       }
 
       // Handle Emergency Redirect
@@ -287,6 +291,11 @@ export async function logCallInteraction(input: LogCallInput, user: UserContext)
       if (input.nextAction && !input.closedReasonId) {
         // Cancel existing open tasks on this lead so only the ONE new next follow-up action exists
         await cancelOpenCadenceTasks(tx, 'lead', lead.id);
+        // Resolve any prior missed appointments now that a follow-up for a later date is scheduled
+        await tx.appointment.updateMany({
+          where: { leadId: lead.id, status: 'missed' },
+          data: { status: 'cancelled' },
+        });
 
         let taskTitle = input.nextAction.title?.trim();
         const isGeneric = !taskTitle || taskTitle === 'Follow-up Call' || taskTitle.startsWith('Follow-up with');

@@ -808,6 +808,13 @@ export async function createTask(input: any, user: UserContext) {
     },
   });
 
+  if (input.leadId) {
+    await prisma.appointment.updateMany({
+      where: { leadId: input.leadId, status: 'missed' },
+      data: { status: 'cancelled' },
+    });
+  }
+
   return task;
 }
 

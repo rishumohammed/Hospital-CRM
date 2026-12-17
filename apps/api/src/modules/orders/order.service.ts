@@ -2,11 +2,13 @@ import { prisma } from '../../database/client';
 import { logger } from '../../logger';
 import { recordAuditLog } from '../audit/audit.service';
 import { UserContext, scopeWhere } from '../rbac/scope';
-import { deductProductStock } from '../products/product.service';
+import { deductProductStock, restoreProductStock } from '../products/product.service';
+import { generateReceiptNumber } from '../finance/invoice.service';
 import {
   Permissions,
   OrderStatuses,
   OrderStatus,
+  PaymentStatuses,
   calculateLineGst,
   summarizeDocumentGst,
   isInterStateSupply,
@@ -364,8 +366,8 @@ export async function packOrder(orderId: number, user: UserContext, ip?: string,
   });
 
   if (!order) throw new Error('Order not found.');
-  if (order.status === OrderStatuses.CANCELLED) {
-    throw new Error('Cannot pack a cancelled order.');
+  if (order.status === OrderStatuses.CANCELLED || order.status === OrderStatuses.REFUND_PENDING) {
+    throw new Error('Cannot pack a cancelled or refund-pending order.');
   }
 
   const now = new Date();
@@ -623,7 +625,23 @@ export async function markOutOfStock(
 }
 
 /**
- * Cancel an order with reason
+ * Helper to check if an order has any recorded payment
+ */
+function getOrderPaidAmount(order: any): number {
+  const invoicePaid = (order.invoices || []).reduce(
+    (sum: number, inv: any) => sum + (inv.status !== 'void' ? Number(inv.paidAmount || 0) : 0),
+    0
+  );
+  if (invoicePaid > 0) return round2(invoicePaid);
+  if (order.paymentStatus === PaymentStatuses.PAID) {
+    return round2(Number(order.totalAmount || 0));
+  }
+  return 0;
+}
+
+/**
+ * Cancel an order before dispatch (order_received | packed | out_of_stock).
+ * Paid orders move to refund_pending; unpaid orders become cancelled immediately.
  */
 export async function cancelOrder(
   orderId: number,
@@ -634,33 +652,592 @@ export async function cancelOrder(
 ) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
+    include: {
+      items: true,
+      invoices: { where: { status: { not: 'void' } } },
+    },
   });
 
-  if (!order) throw new Error('Order not found.');
-  if (order.status === OrderStatuses.DELIVERED) {
-    throw new Error('Delivered orders cannot be cancelled.');
+  if (!order) {
+    const err: any = new Error('Order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const cancellableStatuses: string[] = [
+    OrderStatuses.ORDER_RECEIVED,
+    OrderStatuses.PACKED,
+    OrderStatuses.OUT_OF_STOCK,
+  ];
+  if (order.status === OrderStatuses.CANCELLED) {
+    const err: any = new Error('Order is already cancelled.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!cancellableStatuses.includes(order.status)) {
+    const err: any = new Error('Orders cannot be cancelled once dispatched or delivered.');
+    err.statusCode = 400;
+    throw err;
   }
 
   const now = new Date();
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: OrderStatuses.CANCELLED,
-      cancelledAt: now,
-      cancelReason: reason || 'Customer requested cancellation',
-    },
-    include: {
-      items: { include: { product: true } },
-      customer: true,
-    },
+  const cleanReason = reason?.trim() || 'Customer requested cancellation';
+  const paidAmount = getOrderPaidAmount(order);
+  const isPaid = paidAmount > 0;
+  const nextStatus = isPaid ? OrderStatuses.REFUND_PENDING : OrderStatuses.CANCELLED;
+  const nextPaymentStatus = isPaid ? PaymentStatuses.REFUND_PENDING : order.paymentStatus;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: nextStatus,
+        paymentStatus: nextPaymentStatus,
+        cancelledAt: now,
+        cancelReason: cleanReason,
+        stockRestored: true,
+      },
+      include: {
+        items: { include: { product: true } },
+        customer: true,
+      },
+    });
+
+    if (!order.stockRestored && order.items?.length) {
+      await restoreProductStock(
+        tx,
+        order.items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
+        user.id,
+        `Order ${order.orderNumber} cancelled: ${cleanReason}`
+      );
+    }
+
+    if (!isPaid && order.invoices?.length) {
+      for (const inv of order.invoices) {
+        if (Number(inv.paidAmount || 0) === 0) {
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              status: 'void',
+              voidedAt: now,
+              voidReason: `Order cancelled: ${cleanReason}`,
+            },
+          });
+        }
+      }
+    }
+
+    if (order.leadId) {
+      await tx.task.updateMany({
+        where: {
+          leadId: order.leadId,
+          status: 'open',
+          title: { contains: order.orderNumber },
+        },
+        data: { status: 'cancelled', updatedAt: now },
+      });
+
+      await tx.interaction.create({
+        data: {
+          leadId: order.leadId,
+          userId: user.id,
+          type: 'note',
+          note: `Order ${order.orderNumber} ${isPaid ? 'marked Refund Pending' : 'cancelled'}. Reason: ${cleanReason}`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
   });
 
   await recordAuditLog({
     userId: user.id,
     entity: 'order',
     entityId: orderId,
-    action: 'ORDER_CANCELLED',
-    after: { status: OrderStatuses.CANCELLED, cancelReason: reason },
+    action: isPaid ? 'ORDER_REFUND_PENDING' : 'ORDER_CANCELLED',
+    after: { status: nextStatus, paymentStatus: nextPaymentStatus, cancelReason: cleanReason },
+    ip,
+    userAgent,
+  });
+
+  return updated;
+}
+
+/**
+ * Mark a dispatched order as Returned (undelivered / RTO) and restore stock.
+ */
+export async function returnOrder(
+  orderId: number,
+  reason: string,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: true,
+      invoices: { where: { status: { not: 'void' } } },
+    },
+  });
+
+  if (!order) {
+    const err: any = new Error('Order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (order.status !== OrderStatuses.DISPATCHED) {
+    const err: any = new Error('Only dispatched orders can be marked as returned.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const cleanReason = reason?.trim() || 'Returned undelivered';
+  const paidAmount = getOrderPaidAmount(order);
+  const isPaid = paidAmount > 0;
+  const nextPaymentStatus = isPaid ? PaymentStatuses.REFUND_PENDING : order.paymentStatus;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: OrderStatuses.RETURNED,
+        paymentStatus: nextPaymentStatus,
+        returnedAt: now,
+        returnedById: user.id,
+        returnReason: cleanReason,
+        stockRestored: true,
+      },
+      include: {
+        items: { include: { product: true } },
+        customer: true,
+      },
+    });
+
+    if (!order.stockRestored && order.items?.length) {
+      await restoreProductStock(
+        tx,
+        order.items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
+        user.id,
+        `Order ${order.orderNumber} returned (RTO): ${cleanReason}`
+      );
+    }
+
+    if (!isPaid && order.invoices?.length) {
+      for (const inv of order.invoices) {
+        if (Number(inv.paidAmount || 0) === 0) {
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              status: 'void',
+              voidedAt: now,
+              voidReason: `Order returned undelivered: ${cleanReason}`,
+            },
+          });
+        }
+      }
+    }
+
+    if (order.leadId) {
+      await tx.interaction.create({
+        data: {
+          leadId: order.leadId,
+          userId: user.id,
+          type: 'note',
+          note: `Order ${order.orderNumber} returned undelivered (RTO). Reason: ${cleanReason}${isPaid ? ' — Refund Pending' : ''}`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    entity: 'order',
+    entityId: orderId,
+    action: 'ORDER_RETURNED',
+    after: { status: OrderStatuses.RETURNED, paymentStatus: nextPaymentStatus, returnReason: cleanReason },
+    ip,
+    userAgent,
+  });
+
+  return updated;
+}
+
+export interface CompleteRefundInput {
+  refundAmount?: number;
+  paymentMethod: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'cheque' | 'cod';
+  referenceNumber?: string;
+  notes?: string;
+}
+
+/**
+ * Complete refund for a refund_pending or returned order; transitions refund_pending -> cancelled.
+ */
+export async function completeOrderRefund(
+  orderId: number,
+  input: CompleteRefundInput,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      invoices: { where: { status: { not: 'void' } } },
+    },
+  });
+
+  if (!order) {
+    const err: any = new Error('Order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const canRefund =
+    order.status === OrderStatuses.REFUND_PENDING ||
+    order.paymentStatus === PaymentStatuses.REFUND_PENDING;
+
+  if (!canRefund) {
+    const err: any = new Error('Order does not have a pending refund.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const paidAmount = getOrderPaidAmount(order);
+  const refundAmt = round2(
+    input.refundAmount !== undefined && input.refundAmount > 0
+      ? input.refundAmount
+      : paidAmount || Number(order.totalAmount || 0)
+  );
+  const nextStatus =
+    order.status === OrderStatuses.REFUND_PENDING ? OrderStatuses.CANCELLED : order.status;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    if (order.invoices?.length) {
+      for (const inv of order.invoices) {
+        const invPaid = Number(inv.paidAmount || 0);
+        if (invPaid > 0 && refundAmt > 0) {
+          const receiptNumber = await generateReceiptNumber(tx);
+          const appliedRefund = round2(Math.min(invPaid, refundAmt));
+          await tx.payment.create({
+            data: {
+              receiptNumber,
+              invoiceId: inv.id,
+              branchId: inv.branchId,
+              amount: appliedRefund,
+              paymentMethod: input.paymentMethod,
+              paymentType: 'refund',
+              referenceNumber: input.referenceNumber?.trim() || null,
+              notes: input.notes?.trim() || `Order ${order.orderNumber} refund completed`,
+              recordedById: user.id,
+              paymentDate: now,
+            },
+          });
+          const nextInvPaid = round2(Math.max(0, invPaid - appliedRefund));
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              paidAmount: nextInvPaid,
+              status: 'void',
+              voidedAt: now,
+              voidReason: `Refund completed (${input.referenceNumber || input.paymentMethod})`,
+            },
+          });
+        } else if (invPaid === 0) {
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              status: 'void',
+              voidedAt: now,
+              voidReason: 'Order refund completed',
+            },
+          });
+        }
+      }
+    }
+
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: nextStatus,
+        paymentStatus: PaymentStatuses.REFUND_COMPLETED,
+        refundedAt: now,
+        refundedById: user.id,
+        refundAmount: refundAmt,
+        refundReference: input.referenceNumber?.trim() || null,
+        refundNotes: input.notes?.trim() || null,
+      },
+      include: {
+        items: { include: { product: true } },
+        customer: true,
+      },
+    });
+
+    if (order.leadId) {
+      await tx.interaction.create({
+        data: {
+          leadId: order.leadId,
+          userId: user.id,
+          type: 'note',
+          note: `Refund completed for Order ${order.orderNumber}: ₹${refundAmt.toFixed(2)} via ${input.paymentMethod.toUpperCase()}${input.referenceNumber ? ` (Ref: ${input.referenceNumber})` : ''}.`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    entity: 'order',
+    entityId: orderId,
+    action: 'ORDER_REFUND_COMPLETED',
+    after: {
+      status: nextStatus,
+      paymentStatus: PaymentStatuses.REFUND_COMPLETED,
+      refundAmount: refundAmt,
+      refundReference: input.referenceNumber || null,
+    },
+    ip,
+    userAgent,
+  });
+
+  return updated;
+}
+
+export interface ExchangeOrderInput {
+  items: Array<{ productId: number; quantity: number }>;
+  priceAdjustment?: number; // positive = extra charge, negative = discount/waiver
+  adjustmentNote?: string;
+}
+
+/**
+ * Exchange products on an order and adjust price variation; moves order to order_received for re-packing.
+ */
+export async function exchangeOrderProducts(
+  orderId: number,
+  input: ExchangeOrderInput,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: { include: { product: true } },
+      invoices: { where: { status: { not: 'void' } } },
+    },
+  });
+
+  if (!order) {
+    const err: any = new Error('Order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const exchangeableStatuses: string[] = [
+    OrderStatuses.ORDER_RECEIVED,
+    OrderStatuses.PACKED,
+    OrderStatuses.OUT_OF_STOCK,
+    OrderStatuses.RETURNED,
+    OrderStatuses.REFUND_PENDING,
+  ];
+  if (!exchangeableStatuses.includes(order.status)) {
+    const err: any = new Error('Delivered, dispatched, or finalized cancelled orders cannot be exchanged.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!input.items || input.items.length === 0) {
+    const err: any = new Error('At least one replacement product is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const productIds = input.items.map((i) => i.productId);
+  const dbProducts = await prisma.product.findMany({
+    where: { id: { in: productIds }, archivedAt: null },
+  });
+  const productMap = new Map(dbProducts.map((p: any) => [p.id, p]));
+
+  const lineItems: any[] = [];
+  let subtotal = 0;
+
+  for (const item of input.items) {
+    const prod: any = productMap.get(item.productId);
+    if (!prod) {
+      const err: any = new Error(`Product #${item.productId} not found.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const unitPrice = Number(prod.price);
+    const qty = Math.max(1, Math.floor(item.quantity));
+    const gstRate = Number(prod.gstRate || 0);
+    const taxInclusive = prod.taxInclusive !== false;
+
+    const gst = calculateLineGst({
+      unitPrice,
+      quantity: qty,
+      discount: 0,
+      gstRate,
+      taxInclusive,
+      isInterState: order.isInterState,
+    });
+
+    subtotal += unitPrice * qty;
+    lineItems.push({
+      productId: prod.id,
+      quantity: qty,
+      unit: prod.unit || 'pcs',
+      unitPrice,
+      totalPrice: gst.lineTotal,
+      hsnCode: prod.hsnCode || null,
+      gstRate,
+      taxInclusive,
+      taxableAmount: gst.taxableAmount,
+      cgstAmount: gst.cgstAmount,
+      sgstAmount: gst.sgstAmount,
+      igstAmount: gst.igstAmount,
+      totalTax: gst.totalTax,
+      _gst: gst,
+    });
+  }
+
+  const rawAdj = round2(Number(input.priceAdjustment || 0));
+  const discount = rawAdj < 0 ? round2(Math.abs(rawAdj)) : 0;
+  const extraCharge = rawAdj > 0 ? rawAdj : 0;
+  const gstSummary = summarizeDocumentGst(
+    lineItems.map((l) => l._gst),
+    Number(order.shippingCharge || 0) + extraCharge
+  );
+
+  const newTotalAmount = round2(Math.max(0, gstSummary.grandTotal - discount));
+  const alreadyPaid = getOrderPaidAmount(order);
+
+  let nextPaymentStatus = order.paymentStatus;
+  if (alreadyPaid > 0) {
+    if (newTotalAmount > alreadyPaid) {
+      nextPaymentStatus = PaymentStatuses.PARTIALLY_PAID;
+    } else if (newTotalAmount < alreadyPaid) {
+      nextPaymentStatus = PaymentStatuses.REFUND_PENDING;
+    } else {
+      nextPaymentStatus = PaymentStatuses.PAID;
+    }
+  } else if (order.paymentStatus === PaymentStatuses.REFUND_PENDING || order.paymentStatus === PaymentStatuses.REFUND_COMPLETED) {
+    nextPaymentStatus = order.paymentMethod === 'cod' ? PaymentStatuses.COD_PENDING : PaymentStatuses.PENDING;
+  }
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    // 1. Restore previous item stock if not already restored
+    if (!order.stockRestored && order.items?.length) {
+      await restoreProductStock(
+        tx,
+        order.items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
+        user.id,
+        `Product exchange (removed) on ${order.orderNumber}`
+      );
+    }
+
+    // 2. Deduct stock for new items
+    await deductProductStock(
+      tx,
+      lineItems.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+      user.id,
+      `Product exchange (added) on ${order.orderNumber}`
+    );
+
+    // 3. Replace OrderItems
+    await tx.orderItem.deleteMany({ where: { orderId } });
+
+    // 4. Void unpaid linked invoices so a fresh invoice reflects new items/totals
+    if (order.invoices?.length) {
+      for (const inv of order.invoices) {
+        if (Number(inv.paidAmount || 0) === 0) {
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              status: 'void',
+              voidedAt: now,
+              voidReason: `Order ${order.orderNumber} products exchanged`,
+            },
+          });
+        }
+      }
+    }
+
+    const oldTotal = Number(order.totalAmount || 0);
+    const priceDiff = round2(newTotalAmount - oldTotal);
+    const adjNote = input.adjustmentNote?.trim()
+      ? ` | Adjustment: ₹${rawAdj} (${input.adjustmentNote.trim()})`
+      : rawAdj !== 0
+      ? ` | Adjustment: ₹${rawAdj}`
+      : '';
+
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        status: OrderStatuses.ORDER_RECEIVED,
+        paymentStatus: nextPaymentStatus,
+        subtotal: round2(subtotal + extraCharge),
+        discount,
+        taxableAmount: gstSummary.taxableAmount,
+        cgstAmount: gstSummary.cgstAmount,
+        sgstAmount: gstSummary.sgstAmount,
+        igstAmount: gstSummary.igstAmount,
+        totalTax: gstSummary.totalTax,
+        totalAmount: newTotalAmount,
+        stockRestored: false,
+        packedAt: null,
+        packedById: null,
+        cancelledAt: null,
+        cancelReason: null,
+        returnedAt: null,
+        returnedById: null,
+        returnReason: null,
+        customerNotes: `${order.customerNotes ? order.customerNotes + ' | ' : ''}Exchanged on ${now.toISOString().slice(0, 10)}${adjNote}`,
+        items: {
+          create: lineItems.map(({ _gst, ...itemData }) => itemData),
+        },
+      },
+      include: {
+        items: { include: { product: true } },
+        customer: true,
+      },
+    });
+
+    if (order.leadId) {
+      await tx.interaction.create({
+        data: {
+          leadId: order.leadId,
+          userId: user.id,
+          type: 'note',
+          note: `Order ${order.orderNumber} products exchanged. Old Total: ₹${oldTotal.toFixed(2)}, New Total: ₹${newTotalAmount.toFixed(2)} (Variation: ${priceDiff >= 0 ? '+' : ''}₹${priceDiff.toFixed(2)})${adjNote}.`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    entity: 'order',
+    entityId: orderId,
+    action: 'ORDER_PRODUCTS_EXCHANGED',
+    after: {
+      oldTotalAmount: Number(order.totalAmount || 0),
+      newTotalAmount,
+      priceAdjustment: rawAdj,
+      paymentStatus: nextPaymentStatus,
+    },
     ip,
     userAgent,
   });
@@ -792,6 +1369,8 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
     dispatched: 0,
     delivered: 0,
     out_of_stock: 0,
+    returned: 0,
+    refund_pending: 0,
     cancelled: 0,
   };
 
@@ -850,11 +1429,20 @@ export async function getOrderDetails(orderId: number, user: UserContext) {
       packedBy: { select: { id: true, name: true } },
       dispatchedBy: { select: { id: true, name: true } },
       deliveredBy: { select: { id: true, name: true } },
+      returnedBy: { select: { id: true, name: true } },
+      refundedBy: { select: { id: true, name: true } },
       invoices: {
         where: { status: { not: 'void' } },
         orderBy: { id: 'desc' },
         take: 1,
-        select: { id: true, invoiceNumber: true, status: true },
+        select: {
+          id: true,
+          invoiceNumber: true,
+          status: true,
+          totalAmount: true,
+          paidAmount: true,
+          balanceDue: true,
+        },
       },
     },
   });

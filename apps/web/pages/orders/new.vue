@@ -111,7 +111,7 @@
     </div>
 
     <!-- Order Items Table -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-visible">
       <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Order Items</span>
@@ -137,7 +137,7 @@
         </div>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="overflow-x-auto md:overflow-visible">
         <table class="w-full text-left border-collapse min-w-[640px]">
           <thead>
             <tr class="border-b border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -154,16 +154,57 @@
             <tr v-for="(row, idx) in createOrderForm.items" :key="idx" class="hover:bg-slate-50/50 dark:hover:bg-slate-700/20">
               <td class="px-5 py-2.5 font-mono text-slate-400">{{ idx + 1 }}</td>
               <td class="px-3 py-2.5">
-                <select
-                  v-model="row.productId"
-                  @change="onProductSelect(row)"
-                  class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
-                >
-                  <option :value="null">-- Select Product --</option>
-                  <option v-for="p in catalogProducts" :key="p.id" :value="p.id">
-                    {{ p.name }} (₹{{ p.price }})
-                  </option>
-                </select>
+                <div class="relative product-picker-wrap">
+                  <button
+                    type="button"
+                    @click.stop="toggleProductDropdown(idx)"
+                    class="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-left flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span class="truncate font-medium text-slate-800 dark:text-slate-100">
+                      {{ getSelectedProductLabel(row.productId) }}
+                    </span>
+                    <UIcon name="i-heroicons-chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </button>
+
+                  <div
+                    v-if="openProductRowIdx === idx"
+                    @click.stop
+                    class="absolute left-0 right-0 mt-1 z-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl overflow-hidden min-w-[280px]"
+                  >
+                    <div class="p-2 border-b border-slate-100 dark:border-slate-800">
+                      <input
+                        v-model="productSearchQuery"
+                        type="text"
+                        placeholder="Search product by name or SKU..."
+                        autofocus
+                        class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                    </div>
+                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                      <div v-if="filteredCatalogProducts.length === 0" class="p-3 text-center text-xs text-slate-400">
+                        No matching products found
+                      </div>
+                      <button
+                        v-for="p in filteredCatalogProducts"
+                        :key="p.id"
+                        type="button"
+                        @click="selectRowProduct(row, p)"
+                        :class="[
+                          'w-full px-3 py-2 text-left text-xs hover:bg-teal-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer',
+                          row.productId === p.id ? 'bg-teal-50/70 dark:bg-teal-950/40 font-semibold' : ''
+                        ]"
+                      >
+                        <div class="min-w-0">
+                          <div class="text-slate-800 dark:text-slate-100 truncate">{{ p.name }}</div>
+                          <div class="text-[10px] text-slate-400 font-mono">
+                            {{ p.sku }} • {{ p.stockStatus === 'in_stock' ? 'In Stock' : 'Out of Stock' }}
+                          </div>
+                        </div>
+                        <span class="font-mono font-semibold text-teal-600 shrink-0">₹{{ p.price }}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </td>
               <td class="px-3 py-2.5 text-right">
                 <input
@@ -294,6 +335,38 @@ const apiBase = config.public.apiBase;
 
 const actionLoading = ref(false);
 const catalogProducts = ref<any[]>([]);
+const openProductRowIdx = ref<number | null>(null);
+const productSearchQuery = ref('');
+
+const filteredCatalogProducts = computed(() => {
+  const q = productSearchQuery.value.trim().toLowerCase();
+  if (!q) return catalogProducts.value;
+  return catalogProducts.value.filter((p) =>
+    `${p.name || ''} ${p.sku || ''}`.toLowerCase().includes(q)
+  );
+});
+
+const getSelectedProductLabel = (productId: number | null) => {
+  if (!productId) return '-- Select Product --';
+  const prod = catalogProducts.value.find((p) => p.id === productId);
+  return prod ? `${prod.name} (₹${prod.price})` : '-- Select Product --';
+};
+
+const toggleProductDropdown = (idx: number) => {
+  if (openProductRowIdx.value === idx) {
+    openProductRowIdx.value = null;
+  } else {
+    productSearchQuery.value = '';
+    openProductRowIdx.value = idx;
+  }
+};
+
+const selectRowProduct = (row: any, prod: any) => {
+  row.productId = prod.id;
+  row.unit = prod.unit || 'pcs';
+  row.unitPrice = Number(prod.price) || 0;
+  openProductRowIdx.value = null;
+};
 const createOrderError = ref('');
 const customerLookupLoading = ref(false);
 const customerLookupDone = ref(false);
@@ -393,7 +466,7 @@ watch(
 
 const fetchProducts = async () => {
   try {
-    const productRes = await $fetch<any>(`${apiBase}/products?limit=100`, {
+    const productRes = await $fetch<any>(`${apiBase}/products?pageSize=1000`, {
       headers: getAuthHeaders(),
       credentials: 'include',
     });
@@ -515,6 +588,14 @@ onMounted(() => {
     createOrderForm.value.pincode = route.query.pincode;
   }
   fetchProducts();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('.product-picker-wrap')) {
+        openProductRowIdx.value = null;
+      }
+    });
+  }
 });
 </script>
 

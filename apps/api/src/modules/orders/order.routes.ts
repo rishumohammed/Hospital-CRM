@@ -12,6 +12,9 @@ import {
   deliverOrder,
   markOutOfStock,
   cancelOrder,
+  returnOrder,
+  completeOrderRefund,
+  exchangeOrderProducts,
 } from './order.service';
 
 const createOrderSchema = z.object({
@@ -199,27 +202,141 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
   fastify.post('/admin/orders/:id/out-of-stock', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, oosHandler);
 
-  // 8. Cancel Order
+  // 8. Cancel Order (pre-dispatch only)
   const cancelHandler = async (request: any, reply: any) => {
     const { id } = request.params as { id: string };
     const body = cancelOrderSchema.parse(request.body);
-    const order = await cancelOrder(
-      parseInt(id, 10),
-      body.reason,
-      request.user!,
-      request.ip,
-      request.headers['user-agent'] as string
-    );
-    return reply.send({
-      success: true,
-      message: `Order ${order.orderNumber} cancelled.`,
-      order,
-    });
+    try {
+      const order = await cancelOrder(
+        parseInt(id, 10),
+        body.reason,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.send({
+        success: true,
+        message:
+          order.status === 'refund_pending'
+            ? `Order ${order.orderNumber} moved to Refund Pending.`
+            : `Order ${order.orderNumber} cancelled.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({
+        error: { code: 'ORDER_CANCEL_ERROR', message: err.message || 'Unable to cancel order' },
+      });
+    }
   };
   fastify.patch('/orders/:id/cancel', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, cancelHandler);
   fastify.post('/orders/:id/cancel', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, cancelHandler);
   fastify.patch('/admin/orders/:id/cancel', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, cancelHandler);
   fastify.post('/admin/orders/:id/cancel', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, cancelHandler);
+
+  // 8b. Mark Dispatched Order as Returned (Undelivered / RTO)
+  const returnOrderSchema = z.object({
+    reason: z.string().min(1, 'Return reason is required'),
+  });
+  const returnHandler = async (request: any, reply: any) => {
+    const { id } = request.params as { id: string };
+    const body = returnOrderSchema.parse(request.body);
+    try {
+      const order = await returnOrder(
+        parseInt(id, 10),
+        body.reason,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.send({
+        success: true,
+        message: `Order ${order.orderNumber} marked as Returned.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({
+        error: { code: 'ORDER_RETURN_ERROR', message: err.message || 'Unable to mark order as returned' },
+      });
+    }
+  };
+  fastify.patch('/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
+  fastify.post('/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
+  fastify.patch('/admin/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
+  fastify.post('/admin/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
+
+  // 8c. Complete Order Refund (refund_pending -> cancelled + refund_completed)
+  const completeRefundSchema = z.object({
+    refundAmount: z.coerce.number().nonnegative().optional(),
+    paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'cheque', 'cod']).default('upi'),
+    referenceNumber: z.string().max(100).optional(),
+    notes: z.string().max(500).optional(),
+  });
+  const refundHandler = async (request: any, reply: any) => {
+    const { id } = request.params as { id: string };
+    const body = completeRefundSchema.parse(request.body ?? {});
+    try {
+      const order = await completeOrderRefund(
+        parseInt(id, 10),
+        body,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.send({
+        success: true,
+        message: `Refund completed for Order ${order.orderNumber}.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({
+        error: { code: 'ORDER_REFUND_ERROR', message: err.message || 'Unable to complete refund' },
+      });
+    }
+  };
+  fastify.patch('/orders/:id/refund', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, refundHandler);
+  fastify.post('/orders/:id/refund', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, refundHandler);
+  fastify.patch('/admin/orders/:id/refund', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, refundHandler);
+  fastify.post('/admin/orders/:id/refund', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, refundHandler);
+
+  // 8d. Exchange Products & Adjust Price Variation
+  const exchangeOrderSchema = z.object({
+    items: z
+      .array(
+        z.object({
+          productId: z.coerce.number().int().positive(),
+          quantity: z.coerce.number().int().positive().default(1),
+        })
+      )
+      .min(1, 'At least one product is required'),
+    priceAdjustment: z.coerce.number().optional().default(0),
+    adjustmentNote: z.string().max(255).optional(),
+  });
+  const exchangeHandler = async (request: any, reply: any) => {
+    const { id } = request.params as { id: string };
+    const body = exchangeOrderSchema.parse(request.body);
+    try {
+      const order = await exchangeOrderProducts(
+        parseInt(id, 10),
+        body,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.send({
+        success: true,
+        message: `Order ${order.orderNumber} updated with replacement products.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({
+        error: { code: 'ORDER_EXCHANGE_ERROR', message: err.message || 'Unable to exchange products' },
+      });
+    }
+  };
+  fastify.patch('/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
+  fastify.post('/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
+  fastify.patch('/admin/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
+  fastify.post('/admin/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
 
   // 9. Public / Active Courier Partners List
   fastify.get(
