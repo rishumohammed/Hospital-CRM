@@ -833,8 +833,8 @@ const getTodayDateStr = () => {
 
 const searchQuery = ref('');
 const filterPaymentMethod = ref('');
-const filterDateFrom = ref(getTodayDateStr());
-const filterDateTo = ref(getTodayDateStr());
+const filterDateFrom = ref('');
+const filterDateTo = ref('');
 const counters = ref<Record<string, number>>({});
 
 // Modal states

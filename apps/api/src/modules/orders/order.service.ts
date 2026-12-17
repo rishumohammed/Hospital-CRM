@@ -1306,8 +1306,14 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
 
   if (query.dateFrom || query.dateTo) {
     where.createdAt = {};
-    if (query.dateFrom) where.createdAt.gte = new Date(query.dateFrom);
-    if (query.dateTo) where.createdAt.lte = new Date(query.dateTo);
+    if (query.dateFrom) {
+      const df = String(query.dateFrom).trim();
+      where.createdAt.gte = df.length === 10 ? new Date(`${df}T00:00:00.000Z`) : new Date(df);
+    }
+    if (query.dateTo) {
+      const dt = String(query.dateTo).trim();
+      where.createdAt.lte = dt.length === 10 ? new Date(`${dt}T23:59:59.999Z`) : new Date(dt);
+    }
   }
 
   if (query.search) {
@@ -1354,11 +1360,11 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
       },
     }),
     prisma.order.count({ where }),
-    // Summary status counts for tabs
+    // Summary status counts for tabs (respecting date range if active)
     prisma.order.groupBy({
       by: ['status'],
       _count: true,
-      where: baseWhere,
+      where: where.createdAt ? { ...baseWhere, createdAt: where.createdAt } : baseWhere,
     }),
   ]);
 
