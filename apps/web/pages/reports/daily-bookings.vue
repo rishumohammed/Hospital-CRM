@@ -313,18 +313,19 @@
               <th class="py-3 px-3.5">Telecaller</th>
               <th class="py-3 px-3.5">Booked On</th>
               <th class="py-3 px-3.5">Doctor</th>
+              <th class="py-3 px-3.5">Mode</th>
               <th class="py-3 px-3.5">Source</th>
               <th class="py-3 px-3.5">Status</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-750">
             <tr v-if="loading">
-              <td colspan="8" class="py-10 text-center text-slate-400">
+              <td colspan="9" class="py-10 text-center text-slate-400">
                 <span class="inline-block animate-spin mr-2">⟳</span> Loading scheduled bookings...
               </td>
             </tr>
             <tr v-else-if="filteredBookings.length === 0">
-              <td colspan="8" class="py-10 text-center text-slate-400">
+              <td colspan="9" class="py-10 text-center text-slate-400">
                 No bookings found for this selection.
               </td>
             </tr>
@@ -346,6 +347,18 @@
               <td class="py-3 px-3.5 font-semibold text-violet-600 dark:text-violet-400">{{ b.telecallerName }}</td>
               <td class="py-3 px-3.5 font-medium whitespace-nowrap text-slate-500">{{ b.bookedAt }}</td>
               <td class="py-3 px-3.5 font-medium text-blue-600 dark:text-blue-400">{{ b.doctorName }}</td>
+              <td class="py-3 px-3.5">
+                <span
+                  :class="[
+                    'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider',
+                    b.consultationMode === 'online'
+                      ? 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-300'
+                      : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
+                  ]"
+                >
+                  {{ b.consultationMode === 'online' ? 'Online' : 'In-Person' }}
+                </span>
+              </td>
               <td class="py-3 px-3.5 text-slate-500">{{ b.source }}</td>
               <td class="py-3 px-3.5">
                 <span
@@ -504,6 +517,7 @@ function handleExportCsv() {
     'Telecaller Name',
     'Booked On',
     'Doctor',
+    'Mode',
     'Lead Source',
     'Status',
   ];
@@ -515,6 +529,7 @@ function handleExportCsv() {
     b.telecallerName,
     b.bookedAt,
     b.doctorName,
+    b.consultationMode === 'online' ? 'Online' : 'In-Person',
     b.source,
     b.status,
   ]);

@@ -454,6 +454,8 @@ model Case {
   adherenceRisk          String         @default("low") @map("adherence_risk") @db.VarChar(20) // low | medium | high
   expectedDischargeDate  DateTime?      @map("expected_discharge_date")
   setting                String?        @db.VarChar(20) // opd | inpatient
+  consultationMode       String         @default("in_person") @map("consultation_mode") @db.VarChar(20) // in_person | online
+  meetingLink            String?        @map("meeting_link") @db.VarChar(500)
   bedId                  Int?           @map("bed_id") @db.UnsignedInt
   wardBed                String?        @map("ward_bed") @db.VarChar(120)
   diagnosis              String?        @db.Text
@@ -507,10 +509,12 @@ model Appointment {
   leadId     Int?      @map("lead_id") @db.UnsignedInt
   caseId     Int?      @map("case_id") @db.UnsignedInt
   branchId   Int       @map("branch_id") @db.UnsignedInt
-  doctorName String    @map("doctor_name") @db.VarChar(100)
-  startsAt   DateTime  @map("starts_at")
-  status     String    @default("booked") @db.VarChar(20) // booked | visited | missed | cancelled
-  createdBy  Int?      @map("created_by") @db.UnsignedInt
+  doctorName       String    @map("doctor_name") @db.VarChar(100)
+  startsAt         DateTime  @map("starts_at")
+  status           String    @default("booked") @db.VarChar(20) // booked | visited | missed | cancelled
+  consultationMode String    @default("in_person") @map("consultation_mode") @db.VarChar(20) // in_person | online
+  meetingLink      String?   @map("meeting_link") @db.VarChar(500)
+  createdBy        Int?      @map("created_by") @db.UnsignedInt
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")
 

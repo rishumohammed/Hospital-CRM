@@ -51,7 +51,7 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
       { preHandler: [requirePermission(Permissions.VISIT_VIEW)] },
       async (req, reply) => {
         const user = req.user!;
-        const q = req.query as { date?: string; branchId?: string; search?: string };
+        const q = req.query as { date?: string; branchId?: string; search?: string; consultationMode?: string };
 
         const dateStr = q.date || new Date().toISOString().slice(0, 10);
         const start = new Date(`${dateStr}T00:00:00.000+05:30`);
@@ -61,6 +61,9 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           startsAt: { gte: start, lte: end },
           status: { not: 'cancelled' },
         };
+        if (q.consultationMode === 'online' || q.consultationMode === 'in_person') {
+          where.consultationMode = q.consultationMode;
+        }
 
         const roleCode = String(user.roleCode || '').toLowerCase();
         if (!['owner', 'admin', 'super_admin'].includes(roleCode)) {
@@ -158,6 +161,7 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
             totalAppointments: appointments.length,
             booked: appointments.filter((a: any) => a.status === 'booked').length,
             arrived: appointments.filter((a: any) => a.status === 'visited').length,
+            online: appointments.filter((a: any) => a.consultationMode === 'online').length,
             missed: appointments.filter((a: any) => a.status === 'missed').length,
             waitingConsultation: waitingConsultationCount,
             availableBeds: availableBedsCount,
@@ -237,6 +241,12 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
                 caseUpdateData.stage = CaseStages.VISITED;
                 caseUpdateData.consultationLayer = resolvedDoctorTier;
               }
+              if ((appointment as any).consultationMode === 'online') {
+                caseUpdateData.consultationMode = 'online';
+                if ((appointment as any).meetingLink) {
+                  caseUpdateData.meetingLink = (appointment as any).meetingLink;
+                }
+              }
               if (resolvedDoctorId && (requestedDoctorId || !existingCase.treatingDoctorId)) {
                 caseUpdateData.treatingDoctorId = resolvedDoctorId;
                 caseUpdateData.consultationLayer = resolvedDoctorTier;
@@ -296,6 +306,8 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
                   consultationLayer: resolvedDoctorTier,
                   stage: CaseStages.VISITED,
                   setting: 'opd',
+                  consultationMode: (appointment as any).consultationMode === 'online' ? 'online' : 'in_person',
+                  meetingLink: (appointment as any).meetingLink || null,
                   team: 'treatment_followup',
                   ownerId: req.user!.id,
                   advisedAdmission: false,

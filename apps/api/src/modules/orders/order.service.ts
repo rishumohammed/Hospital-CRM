@@ -14,6 +14,8 @@ import {
   isInterStateSupply,
   round2,
 } from '@hospital-crm/shared';
+import { getEffectiveScope } from '../rbac/scope';
+import { executeBookAppointmentForLead, BookAppointmentInput } from '../leads/lead.service';
 
 export function normalizePhoneNumber(phone: string): string {
   if (!phone) return '';
@@ -1259,11 +1261,15 @@ export interface ListOrdersQuery {
  * Lists orders with status tab filtering, search, and pagination
  */
 export async function listOrders(user: UserContext, query: ListOrdersQuery) {
-  const scopeCondition = scopeWhere(user, 'order', Permissions.ORDER_VIEW);
+  const orderScope = getEffectiveScope(user, Permissions.ORDER_VIEW);
+  const onlineConsultScope = getEffectiveScope(user, Permissions.ONLINE_CONSULT_ORDERS_VIEW);
+  const isOnlineConsultOnly = orderScope === 'none' && onlineConsultScope !== 'none';
+  const scopeCondition = isOnlineConsultOnly ? {} : scopeWhere(user, 'order', Permissions.ORDER_VIEW);
 
   const baseWhere: any = { ...scopeCondition };
+  const effectiveChannel = isOnlineConsultOnly ? 'courier' : (query as any).channel;
 
-  if ((query as any).channel === 'counter') {
+  if (effectiveChannel === 'counter') {
     const counterFilter = {
       OR: [
         { shippingAddress: { startsWith: 'Campus Walk-in' } },
@@ -1273,7 +1279,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
       ],
     };
     baseWhere.AND = [...(baseWhere.AND || []), counterFilter];
-  } else if ((query as any).channel === 'courier') {
+  } else if (effectiveChannel === 'courier') {
     const courierFilter = {
       AND: [
         { NOT: { shippingAddress: { startsWith: 'Campus Walk-in' } } },
@@ -1357,6 +1363,19 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
         customer: true,
         courierPartner: true,
         createdBy: { select: { id: true, name: true } },
+        lead: {
+          select: {
+            id: true,
+            status: true,
+            owner: { select: { id: true, name: true } },
+            appointments: {
+              where: { status: 'booked' },
+              orderBy: { startsAt: 'asc' },
+              take: 1,
+              select: { id: true, doctorName: true, startsAt: true, consultationMode: true },
+            },
+          },
+        },
       },
     }),
     prisma.order.count({ where }),
@@ -1402,7 +1421,10 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
  * Get full details of a specific order
  */
 export async function getOrderDetails(orderId: number, user: UserContext) {
-  const scopeCondition = scopeWhere(user, 'order', Permissions.ORDER_VIEW);
+  const orderScope = getEffectiveScope(user, Permissions.ORDER_VIEW);
+  const onlineConsultScope = getEffectiveScope(user, Permissions.ONLINE_CONSULT_ORDERS_VIEW);
+  const isOnlineConsultOnly = orderScope === 'none' && onlineConsultScope !== 'none';
+  const scopeCondition = isOnlineConsultOnly ? {} : scopeWhere(user, 'order', Permissions.ORDER_VIEW);
 
   const order = await prisma.order.findFirst({
     where: {
@@ -1424,11 +1446,18 @@ export async function getOrderDetails(orderId: number, user: UserContext) {
       lead: {
         select: {
           id: true,
+          status: true,
           name: true,
           mobile: true,
           source: { select: { labelEn: true } },
           campaign: { select: { name: true } },
           owner: { select: { id: true, name: true } },
+          appointments: {
+            where: { status: 'booked' },
+            orderBy: { startsAt: 'asc' },
+            take: 1,
+            select: { id: true, doctorName: true, startsAt: true, consultationMode: true },
+          },
         },
       },
       createdBy: { select: { id: true, name: true, email: true } },
@@ -1458,5 +1487,75 @@ export async function getOrderDetails(orderId: number, user: UserContext) {
   }
 
   return order;
+}
+
+/**
+ * Books a hospital appointment directly from an online/courier order.
+ * Preserves the original telecaller's lead ownership so booking follow-ups
+ * route to that telecaller, then Reception and Consultation as per workflow.
+ */
+export async function bookAppointmentFromOrder(
+  orderId: number,
+  input: BookAppointmentInput,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await getOrderDetails(orderId, user);
+  let targetLead: any = null;
+
+  if (order.leadId) {
+    targetLead = await prisma.lead.findUnique({
+      where: { id: order.leadId },
+      include: { branch: { select: { timezone: true } } },
+    });
+  }
+
+  if (!targetLead) {
+    const phoneRaw = order.phoneNumber || order.customer?.phone || '';
+    const phoneNorm = order.customer?.phoneNorm || normalizePhoneNumber(phoneRaw);
+
+    if (phoneNorm && phoneNorm !== 'WALKIN_GUEST') {
+      targetLead = await prisma.lead.findFirst({
+        where: { mobileNorm: phoneNorm, archivedAt: null },
+        include: { branch: { select: { timezone: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
+
+    if (!targetLead) {
+      let branchId = order.branchId || user.branchIds?.[0];
+      const [defaultBranch, defaultDept, defaultSource] = await Promise.all([
+        branchId ? Promise.resolve({ id: branchId }) : prisma.branch.findFirst({ select: { id: true } }),
+        prisma.department.findFirst({ select: { id: true } }),
+        prisma.source.findFirst({ select: { id: true } }),
+      ]);
+      branchId = defaultBranch?.id || 1;
+
+      targetLead = await prisma.lead.create({
+        data: {
+          name: order.recipientName || order.customer?.name || 'Order Patient',
+          mobile: phoneRaw || 'N/A',
+          mobileNorm: phoneNorm || `ORD_${order.id}`,
+          branchId,
+          departmentId: defaultDept?.id || 1,
+          sourceId: defaultSource?.id || 1,
+          leadType: 'treatment',
+          status: 'active',
+          priority: 'hot',
+          ownerId: order.createdById,
+          concern: `Created from Order ${order.orderNumber} during online doctor consultation`,
+        },
+        include: { branch: { select: { timezone: true } } },
+      });
+    }
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { leadId: targetLead.id },
+    });
+  }
+
+  return executeBookAppointmentForLead(targetLead, input, user, ip, userAgent);
 }
 

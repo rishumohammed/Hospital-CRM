@@ -298,11 +298,11 @@ const reportsList = [
 
 const visibleReports = computed(() => {
   const hasClinicalReport = authStore.hasPermission('report.view');
-  const hasProductReport = authStore.hasPermission('product_report.view');
+  const hasProductReport = authStore.hasPermission('product_report.view') || authStore.hasPermission('order.view');
   const hasFollowupReport = authStore.hasPermission('followup.report');
 
   return reportsList.filter((r) => {
-    if (isTelecaller.value && r.category !== 'telecaller') {
+    if (isTelecaller.value && r.category !== 'telecaller' && r.id !== 'product-sales') {
       return false;
     }
     if (isProductStaff.value && !['pharmacy', 'telecaller'].includes(r.category)) {

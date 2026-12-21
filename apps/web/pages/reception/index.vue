@@ -100,6 +100,46 @@
         />
       </div>
 
+      <div class="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-900 p-1">
+        <button
+          type="button"
+          @click="consultationModeFilter = 'all'"
+          :class="[
+            'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
+            consultationModeFilter === 'all'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
+          ]"
+        >
+          All
+        </button>
+        <button
+          type="button"
+          @click="consultationModeFilter = 'in_person'"
+          :class="[
+            'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
+            consultationModeFilter === 'in_person'
+              ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 shadow-xs'
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
+          ]"
+        >
+          In-Person
+        </button>
+        <button
+          type="button"
+          @click="consultationModeFilter = 'online'"
+          :class="[
+            'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1',
+            consultationModeFilter === 'online'
+              ? 'bg-white dark:bg-slate-800 text-violet-700 dark:text-violet-300 shadow-xs'
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400',
+          ]"
+        >
+          <UIcon name="i-heroicons-video-camera" class="w-3.5 h-3.5" />
+          Online
+        </button>
+      </div>
+
       <UButton @click="fetchQueue" color="teal" class="min-h-[40px]">Search</UButton>
     </div>
 
@@ -141,6 +181,13 @@
               <span :class="['text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize', getStatusBadgeClass(appt.status)]">
                 {{ appt.status === 'visited' ? 'Arrived / Checked-In' : appt.status }}
               </span>
+              <span
+                v-if="appt.consultationMode === 'online'"
+                class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+              >
+                <UIcon name="i-heroicons-video-camera" class="w-3.5 h-3.5" />
+                Online
+              </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-2">
@@ -169,11 +216,11 @@
             v-if="canMarkVisit && appt.status === 'booked'"
             @click="openCheckInModal(appt)"
             :loading="checkingInId === appt.id"
-            color="primary"
-            icon="i-heroicons-check-circle"
+            :color="appt.consultationMode === 'online' ? 'violet' : 'primary'"
+            :icon="appt.consultationMode === 'online' ? 'i-heroicons-video-camera' : 'i-heroicons-check-circle'"
             class="min-h-[42px]"
           >
-            Check-In to Consultation
+            {{ appt.consultationMode === 'online' ? 'Start Online Consult' : 'Check-In to Consultation' }}
           </UButton>
 
           <button
@@ -453,16 +500,20 @@ const loading = ref(false);
 const selectedDate = ref(formatLocalDateYMD());
 const searchQuery = ref('');
 const activeKpiFilter = ref<'all' | 'arrived' | 'waiting'>('all');
+const consultationModeFilter = ref<'all' | 'in_person' | 'online'>('all');
 const checkingInId = ref<number | null>(null);
 
 const filteredAppointments = computed(() => {
+  let list = appointments.value;
   if (activeKpiFilter.value === 'arrived') {
-    return appointments.value.filter((a: any) => a.status === 'visited');
+    list = list.filter((a: any) => a.status === 'visited');
+  } else if (activeKpiFilter.value === 'waiting') {
+    list = list.filter((a: any) => a.case?.stage === 'visited');
   }
-  if (activeKpiFilter.value === 'waiting') {
-    return appointments.value.filter((a: any) => a.case?.stage === 'visited');
+  if (consultationModeFilter.value !== 'all') {
+    list = list.filter((a: any) => (a.consultationMode || 'in_person') === consultationModeFilter.value);
   }
-  return appointments.value;
+  return list;
 });
 
 const branches = ref<any[]>([]);

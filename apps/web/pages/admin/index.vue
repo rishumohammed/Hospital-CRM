@@ -942,13 +942,6 @@
               <UIcon name="i-heroicons-magnifying-glass" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
             </div>
 
-            <button
-              @click="openCreateCourierModal"
-              class="inline-flex items-center gap-1 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-xs transition-colors active:scale-95"
-            >
-              <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
-              <span>Add Courier</span>
-            </button>
             <span class="text-xs text-slate-400 font-mono hidden md:inline">{{ filteredCouriers.length }} partners</span>
           </div>
         </div>
@@ -1615,12 +1608,23 @@
                 class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
               />
             </div>
-            <div class="sm:col-span-2">
+            <div>
               <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Post Office ID (Printed on Every Slip)</label>
               <input
                 v-model="settingsForm.shipping_label.postOfficeId"
                 type="text"
                 placeholder="1942804804"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Shipping Fee (₹)</label>
+              <input
+                v-model.number="settingsForm.shipping_label.defaultShippingCharge"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
                 class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
               />
             </div>
@@ -4084,6 +4088,7 @@
         </button>
       </div>
     </div>
+  </div>
 
     <!-- MODAL: ADD / EDIT COURIER PARTNER -->
     <div
@@ -4177,7 +4182,6 @@
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -4637,6 +4641,7 @@ const settingsForm = ref({
     senderPin: '695026',
     senderPhone: '9740056005',
     postOfficeId: '1942804804',
+    defaultShippingCharge: 0,
   },
   testimonial_followup_hours: 24,
 });

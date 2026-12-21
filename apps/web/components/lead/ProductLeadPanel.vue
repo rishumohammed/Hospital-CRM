@@ -561,18 +561,34 @@
           />
         </div>
 
-        <!-- Sale Amount Input -->
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Confirmed Sale Amount (₹) *
-          </label>
-          <input
-            v-model.number="saleForm.saleAmount"
-            type="number"
-            min="0"
-            step="0.01"
-            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-          />
+        <!-- Shipping Fee & Sale Amount Inputs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Shipping Fee (₹)
+            </label>
+            <input
+              v-model.number="saleForm.shippingCharge"
+              @input="onShippingChargeChange"
+              type="number"
+              min="0"
+              step="1"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-mono font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Confirmed Sale Amount (₹) *
+            </label>
+            <input
+              v-model.number="saleForm.saleAmount"
+              type="number"
+              min="0"
+              step="0.01"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-xs font-mono font-normal focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            />
+          </div>
+        </div>
         </div>
 
         <div class="flex items-center justify-between pt-2">
@@ -748,10 +764,12 @@ const isSubmittingSale = ref(false);
 const saleForm = ref({
   orderReference: '',
   saleAmount: 0,
+  shippingCharge: 0,
   paymentMethod: 'cod',
   shippingAddress: '',
   prescriptionVerified: false,
 });
+const defaultShippingCharge = ref(0);
 
 // Refer to treatment desk modal
 const showReferModal = ref(false);
@@ -922,14 +940,21 @@ const openConfirmSaleModal = () => {
   }
   const autoRef = `ORD-${Date.now().toString().slice(-6)}`;
   const addrParts = [props.lead?.shippingAddress || props.lead?.location || '', props.lead?.pincode ? `PIN: ${props.lead.pincode}` : ''].filter(Boolean);
+  const shipFee = Number(defaultShippingCharge.value) || 0;
   saleForm.value = {
     orderReference: autoRef,
-    saleAmount: acceptedTotal.value,
+    shippingCharge: shipFee,
+    saleAmount: Number((acceptedTotal.value + shipFee).toFixed(2)),
     paymentMethod: 'cod',
     shippingAddress: addrParts.join(', '),
     prescriptionVerified: !hasRxItems.value,
   };
   showConfirmSaleModal.value = true;
+};
+
+const onShippingChargeChange = () => {
+  const shipFee = Math.max(0, Number(saleForm.value.shippingCharge) || 0);
+  saleForm.value.saleAmount = Number((acceptedTotal.value + shipFee).toFixed(2));
 };
 
 const sendWhatsAppOrderSummary = () => {
@@ -1005,8 +1030,23 @@ const submitReferral = async () => {
   }
 };
 
+const fetchDefaultShipping = async () => {
+  try {
+    const res = await apiRequest(`${apiBase}/settings/shipping_label`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.value?.defaultShippingCharge !== undefined) {
+        defaultShippingCharge.value = Math.max(0, Number(data.value.defaultShippingCharge) || 0);
+      }
+    }
+  } catch (err) {
+    // Non-fatal fallback to 0
+  }
+};
+
 onMounted(() => {
   fetchCatalog();
+  fetchDefaultShipping();
 });
 
 defineExpose({ openConfirmSaleModal });

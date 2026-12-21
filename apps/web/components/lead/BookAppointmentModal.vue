@@ -40,6 +40,41 @@
 
         <!-- Form Body -->
         <form @submit.prevent="submitAppointment" class="p-6 space-y-4">
+          <!-- Consultation Mode -->
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+              Consultation Mode
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                @click="consultationMode = 'in_person'"
+                :class="[
+                  'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all',
+                  consultationMode === 'in_person'
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-500 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+                ]"
+              >
+                <UIcon name="i-heroicons-building-office-2" class="w-4 h-4" />
+                In-Person
+              </button>
+              <button
+                type="button"
+                @click="consultationMode = 'online'"
+                :class="[
+                  'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all',
+                  consultationMode === 'online'
+                    ? 'bg-violet-50 border-violet-500 text-violet-700 dark:bg-violet-950/50 dark:border-violet-500 dark:text-violet-300'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+                ]"
+              >
+                <UIcon name="i-heroicons-video-camera" class="w-4 h-4" />
+                Online Consultation
+              </button>
+            </div>
+          </div>
+
           <!-- Department Selector -->
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
@@ -230,6 +265,7 @@ import { useAuthStore } from '~/stores/auth';
 const props = defineProps<{
   isOpen: boolean;
   lead?: any;
+  orderId?: number;
 }>();
 
 const hasExistingAppointment = computed(() => Boolean(props.lead?.appointments && props.lead.appointments.length > 0));
@@ -255,6 +291,7 @@ const customDoctorName = ref('');
 
 const startsAt = ref('');
 const notes = ref('');
+const consultationMode = ref<'in_person' | 'online'>('in_person');
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 
@@ -364,6 +401,7 @@ watch(
     if (open) {
       errorMessage.value = '';
       notes.value = '';
+      consultationMode.value = 'in_person';
       startsAt.value = getDefaultSlot();
 
       // Ensure lists are loaded
@@ -422,7 +460,11 @@ const submitAppointment = async () => {
     const token = authStore.token || authStore.accessToken;
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res = await fetch(`${apiBase}/leads/${props.lead.id}/book-appointment`, {
+    const endpoint = props.orderId
+      ? `${apiBase}/orders/${props.orderId}/book-appointment`
+      : `${apiBase}/leads/${props.lead.id}/book-appointment`;
+
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers,
       credentials: 'include',
@@ -430,6 +472,7 @@ const submitAppointment = async () => {
         doctorName: docName,
         startsAt: new Date(startsAt.value).toISOString(),
         note: notes.value,
+        consultationMode: consultationMode.value,
       }),
     });
 

@@ -117,6 +117,12 @@ export const rbacRoutes: FastifyPluginAsync = async (fastify) => {
           ],
         },
         {
+          group: 'Online Consultation',
+          items: [
+            { permission: Permissions.ONLINE_CONSULT_ORDERS_VIEW, label: 'Online Consultation Orders', description: 'Access the Online Consultation side nav section, view online/courier orders, and book hospital appointments from orders' },
+          ],
+        },
+        {
           group: 'Product Fulfillment (Orders)',
           items: [
             { permission: Permissions.ORDER_VIEW, label: 'Orders (View)', description: 'View orders & dispatch queue' },

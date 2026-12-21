@@ -60,6 +60,7 @@ export async function seedDatabase() {
     { code: Roles.TREATMENT_FOLLOWUP_EXECUTIVE, name: 'Treatment Follow-up Executive', maskPhone: false },
     { code: Roles.FRONT_OFFICE, name: 'Front Office / Reception', maskPhone: false },
     { code: Roles.DOCTOR, name: 'Treating Doctor', maskPhone: false },
+    { code: Roles.ONLINE_CONSULTATION_DOCTOR, name: 'Online Consultation Doctor', maskPhone: false },
     { code: Roles.AUDITOR, name: 'Managing Director (Read-Only)', maskPhone: false },
     { code: Roles.PRODUCT_SALES_EXECUTIVE, name: 'Product Sales Executive', maskPhone: false },
     { code: Roles.PRODUCT_MANAGER, name: 'Product Manager', maskPhone: false },
@@ -358,6 +359,20 @@ export async function seedDatabase() {
         { permission: Permissions.THERAPY_VIEW, scope: Scopes.OWN },
       ],
     },
+    // 10b. Online Consultation Doctor: separate role for online order follow-ups & online consultations
+    {
+      roleCode: Roles.ONLINE_CONSULTATION_DOCTOR,
+      permissions: [
+        { permission: Permissions.ONLINE_CONSULT_ORDERS_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.CASE_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.CASE_EDIT, scope: Scopes.OWN },
+        { permission: Permissions.INTERACTION_CREATE, scope: Scopes.OWN },
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.OPD_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PHARMACY_VIEW, scope: Scopes.OWN },
+        { permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.OWN },
+      ],
+    },
     // 11. Auditor / Managing Director (Read-Only): read-only all with report export generation
     {
       roleCode: Roles.AUDITOR,
@@ -500,6 +515,25 @@ export async function seedDatabase() {
     console.log('✓ Roles & Permissions Matrix successfully seeded');
   } else {
     console.log(`==> Preserving existing ${existingPermsCount} role permission(s). Skipping starter matrix reset.`);
+    const onlineDocRole = seededRoles[Roles.ONLINE_CONSULTATION_DOCTOR];
+    if (onlineDocRole) {
+      const onlineDocPermCount = await prisma.rolePermission.count({ where: { roleId: onlineDocRole.id } });
+      if (onlineDocPermCount === 0) {
+        await prisma.rolePermission.createMany({
+          data: [
+            { roleId: onlineDocRole.id, permission: Permissions.ONLINE_CONSULT_ORDERS_VIEW, scope: Scopes.ALL },
+            { roleId: onlineDocRole.id, permission: Permissions.CASE_VIEW, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.CASE_EDIT, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.INTERACTION_CREATE, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.DASHBOARD_VIEW, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.OPD_VIEW, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.PHARMACY_VIEW, scope: Scopes.OWN },
+            { roleId: onlineDocRole.id, permission: Permissions.PATHWAY_OPD_CONSULT_VIEW, scope: Scopes.OWN },
+          ],
+        });
+        console.log('✓ Seeded starter permissions for Online Consultation Doctor role');
+      }
+    }
   }
 
   // 4. Seed Demo Users (Skipped if database already has users/production account)

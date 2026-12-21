@@ -12,6 +12,8 @@ export function getRoleHomeRoute(user: any): string {
   switch (roleCode) {
     case 'doctor':
       return '/doctor';
+    case 'online_consultation_doctor':
+      return '/online-orders';
     case 'admission_specialist':
     case 'ipd_manager':
       return '/admission';

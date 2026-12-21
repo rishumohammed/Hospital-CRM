@@ -588,6 +588,16 @@ onMounted(() => {
     createOrderForm.value.pincode = route.query.pincode;
   }
   fetchProducts();
+  $fetch<any>(`${apiBase}/settings/shipping_label`, {
+    headers: getAuthHeaders(),
+    credentials: 'include',
+  })
+    .then((res) => {
+      if (res?.value?.defaultShippingCharge !== undefined) {
+        createOrderForm.value.shippingCharge = Math.max(0, Number(res.value.defaultShippingCharge) || 0);
+      }
+    })
+    .catch(() => {});
   if (typeof document !== 'undefined') {
     document.addEventListener('click', (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;

@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { Permissions } from '@hospital-crm/shared';
+import { Permissions, bookAppointmentSchema } from '@hospital-crm/shared';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { prisma } from '../../database/client';
 import {
@@ -15,6 +15,7 @@ import {
   returnOrder,
   completeOrderRefund,
   exchangeOrderProducts,
+  bookAppointmentFromOrder,
 } from './order.service';
 
 const createOrderSchema = z.object({
@@ -75,12 +76,12 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/orders',
     {
-      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
+      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
       schema: { description: 'List orders with pagination, search, and status counters', tags: ['Orders & Fulfillment'] },
     },
     listHandler
   );
-  fastify.get('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, listHandler);
+  fastify.get('/admin/orders', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, listHandler);
 
   // 2. Get Order Details
   const getDetailsHandler = async (request: any, reply: any) => {
@@ -91,7 +92,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/orders/:id',
     {
-      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
+      preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])],
       schema: {
         description: 'Get full details of an order including items and timeline',
         tags: ['Orders & Fulfillment'],
@@ -100,7 +101,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     },
     getDetailsHandler
   );
-  fastify.get('/admin/orders/:id', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, getDetailsHandler);
+  fastify.get('/admin/orders/:id', { preHandler: [requirePermission([Permissions.ORDER_VIEW, Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.PRODUCT_LEAD_VIEW, Permissions.CASE_VIEW, Permissions.PHARMACY_VIEW])] }, getDetailsHandler);
 
   // 3. Create Order
   const createHandler = async (request: any, reply: any) => {
@@ -446,6 +447,36 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
         courier,
       });
     }
+  );
+
+  // Book Hospital Appointment from Order (for Online Consultation Doctors)
+  const bookAppointmentHandler = async (request: any, reply: any) => {
+    const { id } = request.params as { id: string };
+    const body = bookAppointmentSchema.parse(request.body);
+    try {
+      const result = await bookAppointmentFromOrder(
+        parseInt(id, 10),
+        body,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.status(201).send(result);
+    } catch (err: any) {
+      return reply.status(400).send({
+        error: { code: 'APPOINTMENT_BOOK_FAILED', message: err.message || 'Failed to book appointment' },
+      });
+    }
+  };
+  fastify.post(
+    '/orders/:id/book-appointment',
+    { preHandler: [requirePermission([Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.ORDER_VIEW, Permissions.CASE_EDIT, Permissions.LEAD_EDIT])] },
+    bookAppointmentHandler
+  );
+  fastify.post(
+    '/admin/orders/:id/book-appointment',
+    { preHandler: [requirePermission([Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.ORDER_VIEW, Permissions.CASE_EDIT, Permissions.LEAD_EDIT])] },
+    bookAppointmentHandler
   );
 };
 

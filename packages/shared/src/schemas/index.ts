@@ -215,6 +215,8 @@ export const bookAppointmentSchema = z.object({
   branchId: z.number().int().positive().optional(),
   doctorName: z.string().min(1, 'Doctor name is required').max(100),
   startsAt: z.string().datetime({ message: 'Valid ISO datetime required' }),
+  consultationMode: z.enum(['in_person', 'online']).optional().default('in_person'),
+  meetingLink: z.string().max(500).optional().nullable(),
   note: z.string().max(500).optional(),
 });
 
@@ -338,6 +340,8 @@ export const updateCaseSchema = z.object({
   notStartedReasonId: z.number().int().positive().optional().nullable(),
   closureCodeId: z.number().int().positive().optional().nullable(),
   ownerId: z.number().int().positive().optional().nullable(),
+  consultationMode: z.enum(['in_person', 'online']).optional(),
+  meetingLink: z.string().max(500).optional().nullable(),
 });
 
 export const advanceCaseStageSchema = z.object({

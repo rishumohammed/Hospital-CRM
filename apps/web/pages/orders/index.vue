@@ -12,7 +12,7 @@
       </div>
 
       <!-- Actions Toolbar -->
-      <div class="flex items-center flex-wrap gap-2.5">
+      <div v-if="canCreateOrders" class="flex items-center flex-wrap gap-2.5">
         <NuxtLink
           to="/orders/new"
           class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95"
@@ -255,6 +255,7 @@
           No product orders match the current status or search filter.
         </p>
         <NuxtLink
+          v-if="canCreateOrders"
           to="/orders/new"
           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-sm transition-colors"
         >
@@ -290,6 +291,13 @@
                 </div>
                 <div v-if="order.lead" class="text-[10px] text-slate-400 mt-0.5">
                   Lead #{{ order.lead.id }}
+                  <span v-if="order.lead.owner?.name"> • {{ order.lead.owner.name }}</span>
+                </div>
+                <div v-else-if="order.createdBy?.name" class="text-[10px] text-slate-400 mt-0.5">
+                  By {{ order.createdBy.name }}
+                </div>
+                <div v-if="order.lead?.appointments?.length" class="text-[10px] text-violet-600 dark:text-violet-400 font-semibold mt-0.5">
+                  📅 Appt: {{ formatDateOnly(order.lead.appointments[0].startsAt) }}
                 </div>
               </td>
 
@@ -419,9 +427,20 @@
               <!-- Quick Actions -->
               <td class="py-3.5 px-4 align-top text-right">
                 <div class="flex flex-col items-end gap-1.5">
+                  <!-- Action: Book Hospital Appointment (for Online Consultation Doctors & Staff) -->
+                  <button
+                    v-if="canBookFromOrder"
+                    type="button"
+                    @click="openOrderBookingModal(order)"
+                    class="min-h-[32px] px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <UIcon name="i-heroicons-calendar-days" class="w-3.5 h-3.5" />
+                    <span>{{ order.lead?.appointments?.length ? 'Reschedule Appt' : 'Book Appointment' }}</span>
+                  </button>
+
                   <!-- Action: Pack -->
                   <button
-                    v-if="order.status === 'order_received'"
+                    v-if="canFulfillOrders && order.status === 'order_received'"
                     type="button"
                     @click="openPackModal(order)"
                     class="min-h-[32px] px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1"
@@ -431,7 +450,7 @@
 
                   <!-- Action: Out of Stock -->
                   <button
-                    v-if="order.status === 'order_received'"
+                    v-if="canFulfillOrders && order.status === 'order_received'"
                     type="button"
                     @click="openOutOfStockModal(order)"
                     class="min-h-[28px] px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors"
@@ -441,7 +460,7 @@
 
                   <!-- Action: Dispatch -->
                   <button
-                    v-if="order.status === 'packed'"
+                    v-if="canFulfillOrders && order.status === 'packed'"
                     type="button"
                     @click="openDispatchModal(order)"
                     class="min-h-[32px] px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1"
@@ -451,7 +470,7 @@
 
                   <!-- Action: Deliver -->
                   <button
-                    v-if="order.status === 'dispatched'"
+                    v-if="canFulfillOrders && order.status === 'dispatched'"
                     type="button"
                     @click="openDeliverModal(order)"
                     class="min-h-[32px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
@@ -461,7 +480,7 @@
 
                   <!-- Action: Returned (RTO) for dispatched orders -->
                   <button
-                    v-if="order.status === 'dispatched'"
+                    v-if="canFulfillOrders && order.status === 'dispatched'"
                     type="button"
                     @click="exceptionModalsRef?.openReturn(order)"
                     class="min-h-[28px] px-2.5 py-1 rounded-lg text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-xs font-semibold transition-colors cursor-pointer"
@@ -471,7 +490,7 @@
 
                   <!-- Action: Complete Refund -->
                   <button
-                    v-if="order.status === 'refund_pending' || order.paymentStatus === 'refund_pending'"
+                    v-if="canFulfillOrders && (order.status === 'refund_pending' || order.paymentStatus === 'refund_pending')"
                     type="button"
                     @click="exceptionModalsRef?.openRefund(order)"
                     class="min-h-[32px] px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
@@ -481,7 +500,7 @@
 
                   <!-- Action: Change Product & Adjust Price -->
                   <button
-                    v-if="['order_received', 'packed', 'out_of_stock', 'returned', 'refund_pending'].includes(order.status)"
+                    v-if="canFulfillOrders && ['order_received', 'packed', 'out_of_stock', 'returned', 'refund_pending'].includes(order.status)"
                     type="button"
                     @click="exceptionModalsRef?.openExchange(order)"
                     class="min-h-[28px] px-2.5 py-1 rounded-lg text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-semibold transition-colors cursor-pointer"
@@ -491,7 +510,7 @@
 
                   <!-- Action: Cancel Order (Pre-dispatch only) -->
                   <button
-                    v-if="['order_received', 'packed', 'out_of_stock'].includes(order.status)"
+                    v-if="canFulfillOrders && ['order_received', 'packed', 'out_of_stock'].includes(order.status)"
                     type="button"
                     @click="exceptionModalsRef?.openCancel(order)"
                     class="min-h-[28px] px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors cursor-pointer"
@@ -501,7 +520,7 @@
 
                   <!-- Action: Back in Stock (for OOS orders) -->
                   <button
-                    v-if="order.status === 'out_of_stock'"
+                    v-if="canFulfillOrders && order.status === 'out_of_stock'"
                     type="button"
                     @click="openPackModal(order)"
                     class="min-h-[32px] px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1"
@@ -798,6 +817,14 @@
     </div>
 
     <OrderExceptionModals ref="exceptionModalsRef" @updated="fetchOrders" />
+
+    <BookAppointmentModal
+      :is-open="showOrderBookModal"
+      :lead="bookingOrder?.lead"
+      :order-id="bookingOrder?.id"
+      @close="showOrderBookModal = false"
+      @booked="onOrderAppointmentBooked"
+    />
   </div>
 </template>
 
@@ -805,6 +832,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 import OrderExceptionModals from '../../components/orders/OrderExceptionModals.vue';
+import BookAppointmentModal from '../../components/lead/BookAppointmentModal.vue';
 
 const exceptionModalsRef = ref<any>(null);
 
@@ -812,6 +840,44 @@ const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
+
+const canCreateOrders = computed(() => {
+  const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
+  return authStore.hasPermission('order.create') || ['owner', 'admin', 'super_admin'].includes(roleCode);
+});
+
+const canFulfillOrders = computed(() => {
+  const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
+  return (
+    authStore.hasPermission('order.fulfill') ||
+    authStore.hasPermission('order.edit') ||
+    authStore.hasPermission('pharmacy.dispense') ||
+    ['owner', 'admin', 'super_admin'].includes(roleCode)
+  );
+});
+
+const canBookFromOrder = computed(() => {
+  const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
+  return (
+    authStore.hasPermission('online_consult_orders.view') ||
+    authStore.hasPermission('case.edit') ||
+    authStore.hasPermission('lead.edit') ||
+    ['owner', 'admin', 'super_admin', 'online_consultation_doctor'].includes(roleCode)
+  );
+});
+
+const showOrderBookModal = ref(false);
+const bookingOrder = ref<any>(null);
+
+function openOrderBookingModal(order: any) {
+  bookingOrder.value = order;
+  showOrderBookModal.value = true;
+}
+
+async function onOrderAppointmentBooked() {
+  showOrderBookModal.value = false;
+  await fetchOrders();
+}
 
 // Filters and state
 const loading = ref(false);

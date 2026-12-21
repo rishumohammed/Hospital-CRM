@@ -129,6 +129,13 @@
                   <UIcon name="i-heroicons-exclamation-triangle" class="w-3.5 h-3.5" />
                   {{ t('cases.advised_admission') }}
                 </span>
+                <span
+                  v-if="caseData.consultationMode === 'online'"
+                  class="text-xs font-semibold px-3 py-1 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 flex items-center gap-1"
+                >
+                  <UIcon name="i-heroicons-video-camera" class="w-3.5 h-3.5" />
+                  Online Consultation
+                </span>
               </div>
 
               <!-- Sub details -->
@@ -179,7 +186,26 @@
 
           <!-- Quick Actions & Status -->
           <div class="flex flex-col items-start md:items-end justify-between gap-3 shrink-0">
-            <div class="flex items-center space-x-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                v-if="caseData.consultationMode === 'online' && caseData.meetingLink"
+                :href="caseData.meetingLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors shadow-xs"
+              >
+                <UIcon name="i-heroicons-video-camera" class="w-4 h-4" />
+                <span>Join Video Call</span>
+              </a>
+              <button
+                v-if="caseData.consultationMode === 'online' && !editingMeetingLink"
+                type="button"
+                @click="openMeetingLinkEditor"
+                class="px-3.5 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/50 dark:hover:bg-violet-900/50 text-violet-700 dark:text-violet-300 text-sm font-semibold flex items-center gap-1.5 min-h-[44px] transition-colors"
+              >
+                <UIcon name="i-heroicons-link" class="w-4 h-4" />
+                <span>{{ caseData.meetingLink ? 'Edit Link' : 'Add Meeting Link' }}</span>
+              </button>
               <a
                 :href="`tel:${caseData.patient?.mobileNorm}`"
                 class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2 min-h-[44px] transition-colors"
@@ -195,6 +221,29 @@
                 <UIcon name="i-heroicons-chat-bubble-left-right" class="w-4 h-4" />
                 <span>{{ t('common.whatsapp') }}</span>
               </a>
+            </div>
+            <div v-if="editingMeetingLink" class="flex items-center gap-2 w-full md:w-auto">
+              <input
+                v-model="meetingLinkInput"
+                type="url"
+                placeholder="https://meet.google.com/..."
+                class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-violet-300 dark:border-violet-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+              />
+              <button
+                type="button"
+                @click="saveMeetingLink"
+                :disabled="savingMeetingLink"
+                class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {{ savingMeetingLink ? 'Saving...' : 'Save' }}
+              </button>
+              <button
+                type="button"
+                @click="editingMeetingLink = false"
+                class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+              >
+                Cancel
+              </button>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</span>
@@ -2673,6 +2722,38 @@ async function fetchCaseDetails() {
     console.error('Failed to fetch case:', err);
   } finally {
     loading.value = false;
+  }
+}
+
+const editingMeetingLink = ref(false);
+const meetingLinkInput = ref('');
+const savingMeetingLink = ref(false);
+
+function openMeetingLinkEditor() {
+  meetingLinkInput.value = caseData.value?.meetingLink || '';
+  editingMeetingLink.value = true;
+}
+
+async function saveMeetingLink() {
+  savingMeetingLink.value = true;
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${caseId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authStore.token ? { authorization: `Bearer ${authStore.token}` } : {}),
+      },
+      credentials: 'include',
+      body: JSON.stringify({
+        meetingLink: meetingLinkInput.value.trim() || null,
+      }),
+    });
+    editingMeetingLink.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to update meeting link');
+  } finally {
+    savingMeetingLink.value = false;
   }
 }
 

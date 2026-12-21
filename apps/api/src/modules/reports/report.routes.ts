@@ -656,13 +656,17 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
           endDate?: string;
           branchId?: string;
           status?: string;
+          telecallerId?: string;
+          userId?: string;
         };
+        const rawUserId = query.telecallerId || query.userId;
         const result = await getProductSalesLedger(
           {
             startDate: query.startDate,
             endDate: query.endDate,
             branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
             status: query.status,
+            userId: rawUserId ? parseInt(rawUserId, 10) : undefined,
           },
           req.user!
         );

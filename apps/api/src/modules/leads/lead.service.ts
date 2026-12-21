@@ -1325,19 +1325,22 @@ export async function emergencyRedirectLead(
  * Books an appointment for a lead, cancels open previous cadence tasks,
  * schedules 24h & 2h reminder tasks, and schedules +1h missed-recovery task.
  */
-export async function bookAppointmentForLead(
-  leadId: number,
-  input: {
-    doctorName: string;
-    startsAt: string;
-    branchId?: number;
-    note?: string;
-  },
+export interface BookAppointmentInput {
+  doctorName: string;
+  startsAt: string;
+  branchId?: number;
+  consultationMode?: 'in_person' | 'online';
+  meetingLink?: string | null;
+  note?: string;
+}
+
+export async function executeBookAppointmentForLead(
+  lead: { id: number; name: string; branchId: number; ownerId: number | null; branch?: { timezone?: string | null } | null },
+  input: BookAppointmentInput,
   user: UserContext,
   ip?: string,
   userAgent?: string
 ) {
-  const lead = await getLeadById(leadId, user);
   const appointmentTime = new Date(input.startsAt);
   const branchId = input.branchId || lead.branchId;
 
@@ -1356,6 +1359,8 @@ export async function bookAppointmentForLead(
         doctorName: input.doctorName,
         startsAt: appointmentTime,
         status: 'booked',
+        consultationMode: input.consultationMode === 'online' ? 'online' : 'in_person',
+        meetingLink: input.meetingLink?.trim() || null,
         createdBy: user.id,
       },
     });
@@ -1476,6 +1481,17 @@ export async function bookAppointmentForLead(
   });
 
   return result;
+}
+
+export async function bookAppointmentForLead(
+  leadId: number,
+  input: BookAppointmentInput,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const lead = await getLeadById(leadId, user);
+  return executeBookAppointmentForLead(lead, input, user, ip, userAgent);
 }
 
 /**
@@ -2432,7 +2448,10 @@ export async function confirmLeadSale(
         });
         return { l, unitPrice, gstRate, taxInclusive, gst };
       });
-      const orderGstSummary = summarizeDocumentGst(orderLinesWithGst.map((x) => x.gst), 0);
+      const shippingCharge = Math.max(0, Number(input.shippingCharge || 0));
+      const itemsSubtotal =
+        Math.round(orderLinesWithGst.reduce((sum, x) => sum + Number(x.unitPrice) * x.l.quantity, 0) * 100) / 100;
+      const orderGstSummary = summarizeDocumentGst(orderLinesWithGst.map((x) => x.gst), shippingCharge);
 
       await tx.order.create({
         data: {
@@ -2443,7 +2462,8 @@ export async function confirmLeadSale(
           status: 'order_received',
           paymentMethod: orderPaymentMethod,
           paymentStatus: orderPaymentMethod === 'cod' ? 'cod_pending' : 'pending',
-          subtotal: saleAmount,
+          subtotal: itemsSubtotal,
+          shippingCharge,
           taxableAmount: orderGstSummary.taxableAmount,
           cgstAmount: orderGstSummary.cgstAmount,
           sgstAmount: orderGstSummary.sgstAmount,

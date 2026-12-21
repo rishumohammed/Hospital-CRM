@@ -1,5 +1,5 @@
 import { prisma } from '../../database/client';
-import { UserContext, scopeWhere } from '../rbac/scope';
+import { UserContext, scopeWhere, getEffectiveScope } from '../rbac/scope';
 import { Permissions, LeadStatuses, maskPhoneNumber } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay, format } from 'date-fns';
@@ -1408,32 +1408,190 @@ export async function getProductSalesLedger(
     orderWhere.status = params.status;
   }
 
-  const orders = await prisma.order.findMany({
-    where: orderWhere,
-    include: {
-      customer: { select: { id: true, name: true, phoneNorm: true, city: true } },
-      items: {
-        include: {
-          product: { select: { id: true, name: true, sku: true, price: true } },
+  const prodScope = getEffectiveScope(user, Permissions.PRODUCT_REPORT_VIEW);
+  const orderScope = getEffectiveScope(user, Permissions.ORDER_VIEW);
+  const effectiveScope = prodScope !== 'none' ? prodScope : orderScope;
+  const isOwnScope = effectiveScope === 'own';
+  const andConditions: any[] = [];
+
+  if (isOwnScope) {
+    andConditions.push({ OR: [{ createdById: user.id }, { lead: { ownerId: user.id } }] });
+  } else {
+    if (
+      effectiveScope === 'branch' &&
+      user.branchIds?.length &&
+      !['owner', 'admin', 'super_admin'].includes(String(user.roleCode || '').toLowerCase())
+    ) {
+      andConditions.push({ OR: [{ branchId: null }, { branchId: { in: user.branchIds } }] });
+    }
+    if (params.userId) {
+      andConditions.push({ OR: [{ createdById: params.userId }, { lead: { ownerId: params.userId } }] });
+    }
+  }
+
+  if (andConditions.length > 0) {
+    orderWhere.AND = andConditions;
+  }
+
+  const [orders, telecallersList] = await Promise.all([
+    prisma.order.findMany({
+      where: orderWhere,
+      include: {
+        customer: { select: { id: true, name: true, phoneNorm: true, city: true } },
+        createdBy: { select: { id: true, name: true } },
+        lead: { select: { id: true, owner: { select: { id: true, name: true } } } },
+        items: {
+          include: {
+            product: { select: { id: true, name: true, sku: true, price: true, unit: true } },
+          },
         },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+      orderBy: { createdAt: 'desc' },
+    }),
+    isOwnScope
+      ? Promise.resolve([])
+      : prisma.user.findMany({
+          where: { status: 'active', role: { code: 'telecaller' } },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
+  ]);
 
-  const skuMap: Record<string, { name: string; sku: string; unitsSold: number; totalRevenue: number }> = {};
+  const skuMap: Record<
+    string,
+    {
+      productId: number | null;
+      name: string;
+      sku: string;
+      unit: string;
+      orderIds: Set<number>;
+      ordersCount: number;
+      unitsSold: number;
+      deliveredUnits: number;
+      pendingUnits: number;
+      cancelledOrReturnedUnits: number;
+      totalRevenue: number;
+    }
+  > = {};
+
+  const telecallerMap: Record<
+    string,
+    {
+      telecallerId: number | null;
+      telecallerName: string;
+      orderIds: Set<number>;
+      ordersCount: number;
+      unitsSold: number;
+      deliveredUnits: number;
+      pendingUnits: number;
+      cancelledOrReturnedUnits: number;
+      totalRevenue: number;
+      products: Record<
+        string,
+        {
+          productId: number | null;
+          name: string;
+          sku: string;
+          unit: string;
+          orderIds: Set<number>;
+          ordersCount: number;
+          unitsSold: number;
+          deliveredUnits: number;
+          pendingUnits: number;
+          cancelledOrReturnedUnits: number;
+          totalRevenue: number;
+        }
+      >;
+    }
+  > = {};
 
   const orderRows = orders.map((o) => {
     const itemsSummary = o.items.map((it) => `${it.product?.name || 'Item'} (${it.quantity})`).join(', ');
+    const isCancelledOrReturned = ['cancelled', 'returned', 'refund_pending'].includes(o.status);
+    const isDelivered = o.status === 'delivered';
+    const tcId = o.lead?.owner?.id || o.createdBy?.id || null;
+    const tcName = o.lead?.owner?.name || o.createdBy?.name || 'Unassigned';
+    const tcKey = String(tcId ?? tcName);
+
+    if (!telecallerMap[tcKey]) {
+      telecallerMap[tcKey] = {
+        telecallerId: tcId,
+        telecallerName: tcName,
+        orderIds: new Set<number>(),
+        ordersCount: 0,
+        unitsSold: 0,
+        deliveredUnits: 0,
+        pendingUnits: 0,
+        cancelledOrReturnedUnits: 0,
+        totalRevenue: 0,
+        products: {},
+      };
+    }
+    const tcEntry = telecallerMap[tcKey];
+    tcEntry.orderIds.add(o.id);
+    tcEntry.ordersCount = tcEntry.orderIds.size;
 
     for (const it of o.items) {
       const pName = it.product?.name || 'Unknown Product';
-      const sku = it.product?.sku || 'SKU';
+      const sku = it.product?.sku || `PROD-${it.productId}`;
+      const unit = it.product?.unit || it.unit || 'pcs';
+      const lineRevenue = !isCancelledOrReturned ? Number(it.totalPrice || Number(it.unitPrice) * it.quantity) : 0;
+
       if (!skuMap[sku]) {
-        skuMap[sku] = { name: pName, sku, unitsSold: 0, totalRevenue: 0 };
+        skuMap[sku] = {
+          productId: it.productId || null,
+          name: pName,
+          sku,
+          unit,
+          orderIds: new Set<number>(),
+          ordersCount: 0,
+          unitsSold: 0,
+          deliveredUnits: 0,
+          pendingUnits: 0,
+          cancelledOrReturnedUnits: 0,
+          totalRevenue: 0,
+        };
       }
+      skuMap[sku].orderIds.add(o.id);
+      skuMap[sku].ordersCount = skuMap[sku].orderIds.size;
       skuMap[sku].unitsSold += it.quantity;
-      skuMap[sku].totalRevenue += Number(it.unitPrice) * it.quantity;
+      if (isDelivered) skuMap[sku].deliveredUnits += it.quantity;
+      else if (isCancelledOrReturned) skuMap[sku].cancelledOrReturnedUnits += it.quantity;
+      else skuMap[sku].pendingUnits += it.quantity;
+      skuMap[sku].totalRevenue += lineRevenue;
+
+      if (!tcEntry.products[sku]) {
+        tcEntry.products[sku] = {
+          productId: it.productId || null,
+          name: pName,
+          sku,
+          unit,
+          orderIds: new Set<number>(),
+          ordersCount: 0,
+          unitsSold: 0,
+          deliveredUnits: 0,
+          pendingUnits: 0,
+          cancelledOrReturnedUnits: 0,
+          totalRevenue: 0,
+        };
+      }
+      const tcProd = tcEntry.products[sku];
+      tcProd.orderIds.add(o.id);
+      tcProd.ordersCount = tcProd.orderIds.size;
+      tcProd.unitsSold += it.quantity;
+      tcEntry.unitsSold += it.quantity;
+      if (isDelivered) {
+        tcProd.deliveredUnits += it.quantity;
+        tcEntry.deliveredUnits += it.quantity;
+      } else if (isCancelledOrReturned) {
+        tcProd.cancelledOrReturnedUnits += it.quantity;
+        tcEntry.cancelledOrReturnedUnits += it.quantity;
+      } else {
+        tcProd.pendingUnits += it.quantity;
+        tcEntry.pendingUnits += it.quantity;
+      }
+      tcProd.totalRevenue += lineRevenue;
+      tcEntry.totalRevenue += lineRevenue;
     }
 
     return {
@@ -1443,6 +1601,7 @@ export async function getProductSalesLedger(
       customerName: o.customer.name,
       mobile: o.customer.phoneNorm,
       city: o.customer.city || 'Kerala',
+      telecallerName: tcName,
       status: o.status,
       paymentMethod: o.paymentMethod,
       totalAmount: Number(o.totalAmount),
@@ -1451,15 +1610,28 @@ export async function getProductSalesLedger(
     };
   });
 
-  const skuList = Object.values(skuMap).sort((a, b) => b.totalRevenue - a.totalRevenue);
+  const productSummary = Object.values(skuMap)
+    .map(({ orderIds: _ignored, ...rest }) => rest)
+    .sort((a, b) => b.unitsSold - a.unitsSold || b.totalRevenue - a.totalRevenue);
+
+  const telecallerProductSummary = Object.values(telecallerMap)
+    .map(({ orderIds: _ignored, products, ...rest }) => ({
+      ...rest,
+      products: Object.values(products)
+        .map(({ orderIds: _prodOrderIds, ...pRest }) => pRest)
+        .sort((a, b) => b.unitsSold - a.unitsSold || b.totalRevenue - a.totalRevenue),
+    }))
+    .sort((a, b) => b.totalRevenue - a.totalRevenue || b.unitsSold - a.unitsSold);
 
   const totals = {
     totalOrders: orders.length,
+    totalProductsOrdered: productSummary.length,
+    totalUnitsOrdered: productSummary.reduce((s, p) => s + p.unitsSold, 0),
     grossRevenue: orderRows.reduce((sum, r) => sum + r.totalAmount, 0),
     deliveredOrders: orderRows.filter((r) => r.status === 'delivered').length,
     dispatchedOrders: orderRows.filter((r) => r.status === 'dispatched').length,
-    cancelledOrders: orderRows.filter((r) => r.status === 'cancelled').length,
-    pendingOrders: orderRows.filter((r) => ['order_received', 'packed'].includes(r.status)).length,
+    cancelledOrders: orderRows.filter((r) => ['cancelled', 'returned', 'refund_pending'].includes(r.status)).length,
+    pendingOrders: orderRows.filter((r) => ['order_received', 'packed', 'out_of_stock'].includes(r.status)).length,
   };
 
   return {
@@ -1467,8 +1639,12 @@ export async function getProductSalesLedger(
       startDate: format(toZonedTime(start, TIMEZONE), 'yyyy-MM-dd'),
       endDate: format(toZonedTime(end, TIMEZONE), 'yyyy-MM-dd'),
     },
+    isOwnScope,
+    telecallers: telecallersList,
     totals,
-    topProducts: skuList.slice(0, 8),
+    topProducts: productSummary.slice(0, 8),
+    productSummary,
+    telecallerProductSummary,
     orders: orderRows,
   };
 }
@@ -2312,6 +2488,8 @@ export async function getDailyBookingsReport(
       telecallerId,
       telecallerName,
       doctorName: a.doctorName || 'Unspecified',
+      consultationMode: a.consultationMode === 'online' ? 'online' : 'in_person',
+      meetingLink: a.meetingLink || null,
       status: a.status,
       source: a.lead?.source?.labelEn || 'Direct / Walk-in',
       branchName: a.branch?.name || '-',

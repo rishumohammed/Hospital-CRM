@@ -178,6 +178,40 @@
           </div>
         </div>
 
+        <!-- Group 3b: Online Consultation (Separate Section for Online Consultation Doctors) -->
+        <div v-if="onlineConsultationNavItems.length > 0">
+          <div
+            v-if="!isCollapsed || isMobileMenuOpen"
+            class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Online Consultation
+          </div>
+          <div class="space-y-1">
+            <NuxtLink
+              v-for="item in onlineConsultationNavItems"
+              :key="item.to"
+              :to="item.to"
+              :title="isCollapsed && !isMobileMenuOpen ? item.label : undefined"
+              :class="[
+                'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all group',
+                isActive(item.to)
+                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/60'
+              ]"
+              @click="isMobileMenuOpen = false"
+            >
+              <UIcon
+                :name="item.icon"
+                :class="[
+                  'w-5 h-5 flex-shrink-0 transition-transform group-hover:scale-110',
+                  isActive(item.to) ? 'text-white' : 'text-slate-500 dark:text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400'
+                ]"
+              />
+              <span v-show="!isCollapsed || isMobileMenuOpen" class="truncate">{{ item.label }}</span>
+            </NuxtLink>
+          </div>
+        </div>
+
         <!-- Group 4: Product Fulfillment -->
         <div v-if="fulfillmentNavItems.length > 0">
           <div
@@ -644,6 +678,16 @@ const labPharmacyNavItems = computed(() => {
   return items;
 });
 
+const onlineConsultationNavItems = computed(() => {
+  const items: { to: string; label: string; icon: string }[] = [];
+
+  if (authStore.hasPermission('online_consult_orders.view')) {
+    items.push({ to: '/online-orders', label: 'Online Orders', icon: 'i-heroicons-video-camera' });
+  }
+
+  return items;
+});
+
 const fulfillmentNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
   const teams = authStore.user?.teamCodes || [];
@@ -703,7 +747,8 @@ const managementNavItems = computed(() => {
   if (
     authStore.hasPermission('report.view') ||
     authStore.hasPermission('product_report.view') ||
-    authStore.hasPermission('followup.report')
+    authStore.hasPermission('followup.report') ||
+    authStore.hasPermission('order.view')
   ) {
     items.push({ to: '/reports', label: t('nav.reports'), icon: 'i-heroicons-chart-bar' });
   }
@@ -761,6 +806,7 @@ const userRoleName = computed(() => {
       admin: 'IT Administrator',
       center_head: 'Branch Manager',
       doctor: 'Treating Doctor',
+      online_consultation_doctor: 'Online Consultation Doctor',
       telecaller: 'Telecaller',
       telecaller_manager: 'Patient Experience Lead',
       support_telecaller: 'Support Telecaller',

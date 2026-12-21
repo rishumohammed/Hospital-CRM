@@ -157,6 +157,13 @@
               >
                 {{ c.consultationLayer === 'specialist' ? 'Layer 2 · Specialist' : 'Layer 1 · Normal / Duty' }}
               </span>
+              <span
+                v-if="c.consultationMode === 'online'"
+                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+              >
+                <UIcon name="i-heroicons-video-camera" class="w-3.5 h-3.5" />
+                Online Consultation
+              </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-2">
@@ -554,7 +561,7 @@ const bpCase = ref<any>(null);
 const isDoctor = computed(() => {
   const u = authStore.user as any;
   const code = (typeof u?.role === 'object' && u?.role?.code) ? u.role.code : (u?.roleCode || String(u?.role || ''));
-  return code === 'doctor';
+  return ['doctor', 'online_consultation_doctor'].includes(String(code).toLowerCase());
 });
 const canEditCase = computed(() => authStore.hasPermission('case.edit'));
 const canRecordBp = computed(() =>

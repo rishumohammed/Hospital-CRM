@@ -9,6 +9,7 @@ export const Roles = {
   TREATMENT_FOLLOWUP_EXECUTIVE: 'treatment_followup_executive',
   FRONT_OFFICE: 'front_office',
   DOCTOR: 'doctor',
+  ONLINE_CONSULTATION_DOCTOR: 'online_consultation_doctor',
   AUDITOR: 'auditor',
   PRODUCT_SALES_EXECUTIVE: 'product_sales_executive',
   PRODUCT_MANAGER: 'product_manager',
@@ -136,6 +137,9 @@ export const Permissions = {
   // Therapy Operations
   THERAPY_VIEW: 'therapy.view',
   THERAPY_MANAGE: 'therapy.manage',
+
+  // Online Consultation
+  ONLINE_CONSULT_ORDERS_VIEW: 'online_consult_orders.view',
 } as const;
 
 export type PermissionCode = (typeof Permissions)[keyof typeof Permissions];
