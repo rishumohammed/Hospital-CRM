@@ -30,7 +30,7 @@ async function main() {
 
   const orders = await prisma.order.findMany({
     where: {
-      shippingCharge: 0,
+      shippingCharge: { not: targetShipping },
       status: { notIn: ['cancelled', 'returned', 'refund_pending'] },
       AND: [
         { NOT: { shippingAddress: { startsWith: 'Campus Walk-in' } } },
@@ -62,7 +62,7 @@ async function main() {
     orderBy: { id: 'asc' },
   });
 
-  console.log(`==> Found ${orders.length} online/courier order(s) with shippingCharge = ₹0.`);
+  console.log(`==> Found ${orders.length} online/courier order(s) with shippingCharge != ₹${targetShipping}.`);
   if (orders.length === 0) return;
 
   let updatedOrders = 0;
@@ -86,7 +86,7 @@ async function main() {
 
     if (dryRun) {
       console.log(
-        `  [DRY RUN] ${order.orderNumber} (status=${order.status}): ₹${Number(order.totalAmount)} -> ₹${newTotalAmount} (shipping ₹${targetShipping})`
+        `  [DRY RUN] ${order.orderNumber} (status=${order.status}): shipping ₹${Number(order.shippingCharge)} -> ₹${targetShipping}, total ₹${Number(order.totalAmount)} -> ₹${newTotalAmount}`
       );
       updatedOrders++;
       continue;
