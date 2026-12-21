@@ -18,10 +18,10 @@ async function main() {
     targetShipping = Number(val?.defaultShippingCharge ?? 0);
   }
 
-  if (!Number.isFinite(targetShipping) || targetShipping <= 0) {
+  if (!Number.isFinite(targetShipping) || targetShipping < 0) {
     console.log(
-      `No positive Default Shipping Fee configured in Settings (found: ${targetShipping}). ` +
-        `Set Default Shipping Fee in Settings -> Shipping & Label Settings (or pass --amount=60) and re-run.`
+      `Invalid Default Shipping Fee configured in Settings (found: ${targetShipping}). ` +
+        `Set Default Shipping Fee in Settings -> Shipping & Label Settings (or pass --amount=0) and re-run.`
     );
     return;
   }
