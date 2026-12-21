@@ -589,7 +589,6 @@
             />
           </div>
         </div>
-        </div>
 
         <div class="flex items-center justify-between pt-2">
           <button
