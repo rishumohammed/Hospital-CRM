@@ -3,8 +3,11 @@
     <!-- Breadcrumb & Back Button -->
     <div class="flex items-center justify-between">
       <div class="flex items-center space-x-2 text-xs text-slate-500">
-        <NuxtLink to="/orders" class="hover:text-teal-600 font-semibold flex items-center gap-1">
-          <span>← Back to Orders</span>
+        <NuxtLink
+          :to="route.query.from === 'online-orders' ? '/online-orders' : '/orders'"
+          class="hover:text-teal-600 font-semibold flex items-center gap-1"
+        >
+          <span>← {{ route.query.from === 'online-orders' ? 'Back to Online Orders' : 'Back to Orders' }}</span>
         </NuxtLink>
         <span>/</span>
         <span class="font-mono text-slate-700 dark:text-slate-300 font-semibold">{{ order?.orderNumber || 'Order' }}</span>
@@ -566,10 +569,13 @@ const canFulfillOrders = computed(() => {
 
 const canBookFromOrder = computed(() => {
   const roleCode = String(authStoreForCaps.user?.roleCode || '').toLowerCase();
+  const inOnlineContext =
+    route.query.from === 'online-orders' ||
+    (!canFulfillOrders.value && authStoreForCaps.hasPermission('online_consult_orders.view')) ||
+    roleCode === 'online_consultation_doctor';
+  if (!inOnlineContext) return false;
   return (
     authStoreForCaps.hasPermission('online_consult_orders.view') ||
-    authStoreForCaps.hasPermission('case.edit') ||
-    authStoreForCaps.hasPermission('lead.edit') ||
     ['owner', 'admin', 'super_admin', 'online_consultation_doctor'].includes(roleCode)
   );
 });
@@ -1030,24 +1036,24 @@ const printAddressSticker = () => {
       ? `COD: ₹${formatCurrency(o.totalAmount)}`
       : 'PREPAID';
 
-  const fromNameLines = wrapSvgLines(lbl.senderName, 48, 2);
-  const fromAddrLines = wrapSvgLines(lbl.senderAddress, 56, 2);
-  const toNameLines = wrapSvgLines(o.recipientName, 44, 1);
+  const fromNameLines = wrapSvgLines(lbl.senderName, 42, 2);
+  const fromAddrLines = wrapSvgLines(lbl.senderAddress, 48, 2);
+  const toNameLines = wrapSvgLines(o.recipientName, 38, 1);
   const toAddrText = [o.shippingAddress, o.state].filter(Boolean).join(', ');
-  const toAddrLines = wrapSvgLines(toAddrText, 56, 3);
+  const toAddrLines = wrapSvgLines(toAddrText, 48, 3);
 
   const renderLines = (lines: string[], x: number, startY: number, lineHeight: number, cls: string) =>
     lines
       .map((ln, idx) => `<text x="${x}" y="${startY + idx * lineHeight}" class="${cls}">${escapeHtml(ln)}</text>`)
       .join('');
 
-  const fromAddrStartY = 52 + fromNameLines.length * 16 + 4;
-  const fromRuleY = fromAddrStartY + fromAddrLines.length * 14 + 4;
-  const fromMetaY = fromRuleY + 15;
+  const fromAddrStartY = 50 + fromNameLines.length * 18 + 3;
+  const fromRuleY = fromAddrStartY + fromAddrLines.length * 16 + 3;
+  const fromMetaY = fromRuleY + 16;
 
-  const toAddrStartY = 216 + toNameLines.length * 16 + 4;
-  const toRuleY = Math.min(282, toAddrStartY + toAddrLines.length * 14 + 4);
-  const toMetaY = toRuleY + 16;
+  const toAddrStartY = 217 + toNameLines.length * 18 + 4;
+  const toRuleY = Math.min(298, toAddrStartY + toAddrLines.length * 16 + 5);
+  const toMetaY = toRuleY + 18;
 
   const html = `<!DOCTYPE html>
 <html>
@@ -1074,13 +1080,13 @@ const printAddressSticker = () => {
       height: 3.36in;
       display: block;
     }
-    .badge-txt { font-size: 12px; font-weight: 800; fill: #ffffff; letter-spacing: 1px; }
-    .sender-name { font-size: 13px; font-weight: 800; fill: #0b2447; }
-    .to-name { font-size: 13.5px; font-weight: 800; fill: #0b2447; }
-    .addr { font-size: 11px; fill: #1e293b; }
-    .meta-bold { font-size: 11.5px; font-weight: 800; fill: #0b2447; }
-    .post-id { font-size: 11.5px; font-weight: 800; fill: #0b2447; font-family: monospace; }
-    .footer-txt { font-size: 9px; font-weight: 700; fill: #475569; font-family: monospace; }
+    .badge-txt { font-size: 14px; font-weight: 800; fill: #ffffff; letter-spacing: 1px; }
+    .sender-name { font-size: 15px; font-weight: 800; fill: #0b2447; }
+    .to-name { font-size: 15.5px; font-weight: 800; fill: #0b2447; }
+    .addr { font-size: 13px; fill: #1e293b; }
+    .meta-bold { font-size: 13.5px; font-weight: 800; fill: #0b2447; }
+    .post-id { font-size: 13.5px; font-weight: 800; fill: #0b2447; font-family: monospace; }
+    .footer-txt { font-size: 11px; font-weight: 700; fill: #475569; font-family: monospace; }
     @media print {
       body { margin: 0; width: 4.38in; height: 3.38in; }
     }
@@ -1092,21 +1098,21 @@ const printAddressSticker = () => {
     <line x1="3" y1="168" x2="429" y2="168" stroke="#0b2447" stroke-width="2" />
 
     <!-- TOP: FROM -->
-    <rect x="14" y="12" width="66" height="22" rx="4" fill="#0b2447" />
-    <text x="47" y="27" text-anchor="middle" class="badge-txt">FROM</text>
-    ${renderLines(fromNameLines, 14, 52, 16, 'sender-name')}
-    ${renderLines(fromAddrLines, 14, fromAddrStartY, 14, 'addr')}
+    <rect x="14" y="10" width="70" height="22" rx="4" fill="#0b2447" />
+    <text x="49" y="26" text-anchor="middle" class="badge-txt">FROM</text>
+    ${renderLines(fromNameLines, 14, 50, 18, 'sender-name')}
+    ${renderLines(fromAddrLines, 14, fromAddrStartY, 16, 'addr')}
     <line x1="14" y1="${fromRuleY}" x2="418" y2="${fromRuleY}" stroke="#cbd5e1" stroke-width="1" />
     <text x="14" y="${fromMetaY}" class="meta-bold">${lbl.senderPin ? `PIN: ${escapeHtml(lbl.senderPin)}` : ''}</text>
     <text x="130" y="${fromMetaY}" class="meta-bold">${lbl.senderPhone ? `Phone: ${escapeHtml(lbl.senderPhone)}` : ''}</text>
-    ${lbl.postOfficeId ? `<text x="14" y="${fromMetaY + 17}" class="post-id">Post Office ID: ${escapeHtml(lbl.postOfficeId)}</text>` : ''}
+    ${lbl.postOfficeId ? `<text x="14" y="${fromMetaY + 19}" class="post-id">Post Office ID: ${escapeHtml(lbl.postOfficeId)}</text>` : ''}
 
     <!-- BOTTOM: TO -->
-    <rect x="14" y="178" width="48" height="22" rx="4" fill="#0b2447" />
-    <text x="38" y="193" text-anchor="middle" class="badge-txt">TO</text>
-    <text x="418" y="193" text-anchor="end" class="footer-txt">${escapeHtml(o.orderNumber)} • ${escapeHtml(paymentLine)}</text>
-    ${renderLines(toNameLines, 14, 216, 16, 'to-name')}
-    ${renderLines(toAddrLines, 14, toAddrStartY, 14, 'addr')}
+    <rect x="14" y="176" width="52" height="22" rx="4" fill="#0b2447" />
+    <text x="40" y="192" text-anchor="middle" class="badge-txt">TO</text>
+    <text x="418" y="192" text-anchor="end" class="footer-txt">${escapeHtml(o.orderNumber)} • ${escapeHtml(paymentLine)}</text>
+    ${renderLines(toNameLines, 14, 217, 18, 'to-name')}
+    ${renderLines(toAddrLines, 14, toAddrStartY, 16, 'addr')}
     <line x1="14" y1="${toRuleY}" x2="418" y2="${toRuleY}" stroke="#cbd5e1" stroke-width="1" />
     ${o.city ? `<text x="14" y="${toMetaY}" class="meta-bold">${escapeHtml(o.city)}</text>` : ''}
     ${pin ? `<text x="${o.city ? 120 : 14}" y="${toMetaY}" class="meta-bold">PIN: ${escapeHtml(pin)}</text>` : ''}

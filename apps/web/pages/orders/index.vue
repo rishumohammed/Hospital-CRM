@@ -281,7 +281,7 @@
               <!-- Order # & Date -->
               <td class="py-3.5 px-4 align-top">
                 <NuxtLink
-                  :to="`/orders/${order.id}`"
+                  :to="isOnlineOrdersSection ? `/orders/${order.id}?from=online-orders` : `/orders/${order.id}`"
                   class="font-mono font-bold text-teal-600 dark:text-teal-400 hover:underline block text-xs"
                 >
                   {{ order.orderNumber }}
@@ -498,26 +498,6 @@
                     <span>💸 Complete Refund</span>
                   </button>
 
-                  <!-- Action: Change Product & Adjust Price -->
-                  <button
-                    v-if="canFulfillOrders && ['order_received', 'packed', 'out_of_stock', 'returned', 'refund_pending'].includes(order.status)"
-                    type="button"
-                    @click="exceptionModalsRef?.openExchange(order)"
-                    class="min-h-[28px] px-2.5 py-1 rounded-lg text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <span>🔄 Change Product</span>
-                  </button>
-
-                  <!-- Action: Cancel Order (Pre-dispatch only) -->
-                  <button
-                    v-if="canFulfillOrders && ['order_received', 'packed', 'out_of_stock'].includes(order.status)"
-                    type="button"
-                    @click="exceptionModalsRef?.openCancel(order)"
-                    class="min-h-[28px] px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <span>✕ Cancel</span>
-                  </button>
-
                   <!-- Action: Back in Stock (for OOS orders) -->
                   <button
                     v-if="canFulfillOrders && order.status === 'out_of_stock'"
@@ -530,7 +510,7 @@
 
                   <!-- View Details -->
                   <NuxtLink
-                    :to="`/orders/${order.id}`"
+                    :to="isOnlineOrdersSection ? `/orders/${order.id}?from=online-orders` : `/orders/${order.id}`"
                     class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 mt-1"
                   >
                     View Details →
@@ -837,9 +817,12 @@ import BookAppointmentModal from '../../components/lead/BookAppointmentModal.vue
 const exceptionModalsRef = ref<any>(null);
 
 const { t } = useI18n();
+const route = useRoute();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
+
+const isOnlineOrdersSection = computed(() => route.path.startsWith('/online-orders'));
 
 const canCreateOrders = computed(() => {
   const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
@@ -857,11 +840,10 @@ const canFulfillOrders = computed(() => {
 });
 
 const canBookFromOrder = computed(() => {
+  if (!isOnlineOrdersSection.value) return false;
   const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
   return (
     authStore.hasPermission('online_consult_orders.view') ||
-    authStore.hasPermission('case.edit') ||
-    authStore.hasPermission('lead.edit') ||
     ['owner', 'admin', 'super_admin', 'online_consultation_doctor'].includes(roleCode)
   );
 });
