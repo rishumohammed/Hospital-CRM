@@ -550,6 +550,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { amountInWords } from '@hospital-crm/shared';
 import { useAuthStore } from '../../stores/auth';
 import OrderExceptionModals from '../../components/orders/OrderExceptionModals.vue';
 import BookAppointmentModal from '../../components/lead/BookAppointmentModal.vue';
@@ -1052,8 +1053,12 @@ const printAddressSticker = () => {
   const fromMetaY = fromRuleY + 16;
 
   const toAddrStartY = 217 + toNameLines.length * 18 + 4;
-  const toRuleY = Math.min(298, toAddrStartY + toAddrLines.length * 16 + 5);
-  const toMetaY = toRuleY + 18;
+  const toRuleY = Math.min(284, toAddrStartY + toAddrLines.length * 16 + 5);
+  const toMetaY = toRuleY + 17;
+  const paymentModeLabel =
+    o.paymentMethod === 'cod' && o.paymentStatus !== 'paid' ? 'COD' : 'PREPAID';
+  const wordsText = `${paymentModeLabel}: ₹${formatCurrency(o.totalAmount)} (${amountInWords(Number(o.totalAmount || 0))})`;
+  const wordsLines = wrapSvgLines(wordsText, 46, 2);
 
   const html = `<!DOCTYPE html>
 <html>
@@ -1087,6 +1092,7 @@ const printAddressSticker = () => {
     .meta-bold { font-size: 13.5px; font-weight: 800; fill: #0b2447; }
     .post-id { font-size: 13.5px; font-weight: 800; fill: #0b2447; font-family: monospace; }
     .footer-txt { font-size: 11px; font-weight: 700; fill: #475569; font-family: monospace; }
+    .words-txt { font-size: 14.5px; font-weight: 800; fill: #0b2447; }
     @media print {
       body { margin: 0; width: 4.38in; height: 3.38in; }
     }
@@ -1110,13 +1116,14 @@ const printAddressSticker = () => {
     <!-- BOTTOM: TO -->
     <rect x="14" y="176" width="52" height="22" rx="4" fill="#0b2447" />
     <text x="40" y="192" text-anchor="middle" class="badge-txt">TO</text>
-    <text x="418" y="192" text-anchor="end" class="footer-txt">${escapeHtml(o.orderNumber)} • ${escapeHtml(paymentLine)}</text>
+    <text x="418" y="192" text-anchor="end" class="footer-txt">${escapeHtml(o.orderNumber)}</text>
     ${renderLines(toNameLines, 14, 217, 18, 'to-name')}
     ${renderLines(toAddrLines, 14, toAddrStartY, 16, 'addr')}
     <line x1="14" y1="${toRuleY}" x2="418" y2="${toRuleY}" stroke="#cbd5e1" stroke-width="1" />
     ${o.city ? `<text x="14" y="${toMetaY}" class="meta-bold">${escapeHtml(o.city)}</text>` : ''}
     ${pin ? `<text x="${o.city ? 120 : 14}" y="${toMetaY}" class="meta-bold">PIN: ${escapeHtml(pin)}</text>` : ''}
     <text x="418" y="${toMetaY}" text-anchor="end" class="meta-bold">Mobile: ${escapeHtml(phones || 'N/A')}</text>
+    ${renderLines(wordsLines, 14, toMetaY + 19, 16, 'words-txt')}
   </svg>
   <script>
     window.onload = function() {

@@ -663,7 +663,7 @@ export const leadRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 8c. Mark Visited & Convert Lead to Case
     authGroup.post(
       '/leads/:id/convert',
-      { preHandler: [requirePermission(Permissions.LEAD_EDIT, 'lead')] },
+      { preHandler: [requirePermission([Permissions.VISIT_MARK, Permissions.CHECKIN_CREATE], 'lead')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const leadId = parseInt(id, 10);

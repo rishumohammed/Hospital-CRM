@@ -186,7 +186,7 @@
 
               <!-- Convert Lead -->
               <button
-                v-if="lead.status !== 'converted' && lead.leadType !== 'product'"
+                v-if="canMarkVisited && lead.status !== 'converted' && lead.leadType !== 'product'"
                 type="button"
                 @click="openConvertModal"
                 class="min-h-[40px] px-3.5 py-2 rounded-xl border border-teal-600 dark:border-teal-500 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950 font-semibold text-xs flex items-center gap-1.5 transition-colors"
@@ -1095,6 +1095,17 @@ import { useAuthStore } from '~/stores/auth';
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const canMarkVisited = computed(() => {
+  const roleCode = String(authStore.user?.roleCode || '').toLowerCase();
+  if (['support_telecaller', 'telecaller', 'caller', 'product_sales_executive'].includes(roleCode)) {
+    return false;
+  }
+  return (
+    authStore.hasPermission('visit.mark') ||
+    authStore.hasPermission('checkin.create') ||
+    ['owner', 'admin', 'super_admin', 'center_head', 'front_office'].includes(roleCode)
+  );
+});
 const config = useRuntimeConfig();
 const rawApiBase = config.public.apiBase || 'http://localhost:4000/api/v1';
 const apiBase = rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase}/api/v1`;
