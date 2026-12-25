@@ -722,7 +722,6 @@
                 <th class="py-3 px-3">Test & Category</th>
                 <th class="py-3 px-3">Charges (₹)</th>
                 <th class="py-3 px-3">Status</th>
-                <th class="py-3 px-3">Report / Review</th>
                 <th class="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -751,33 +750,16 @@
                     {{ (lab.status || 'ordered').replace('_', ' ') }}
                   </span>
                 </td>
-                <td class="py-3 px-3 max-w-[220px]">
-                  <button
-                    v-if="lab.reportUrl"
-                    type="button"
-                    @click="openReportPreview(lab)"
-                    class="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-semibold hover:underline max-w-full cursor-pointer"
-                    :title="lab.reportFileName || 'View Report'"
-                  >
-                    <UIcon
-                      :name="isImageReport(lab.reportUrl, lab.reportFileName) ? 'i-heroicons-photo' : 'i-heroicons-document-text'"
-                      class="w-4 h-4 flex-shrink-0"
-                    />
-                    <span class="truncate">{{ lab.reportFileName || 'View Report' }}</span>
-                  </button>
-                  <div v-if="lab.doctorReview" class="text-[11px] text-slate-600 dark:text-slate-300 italic truncate" :title="lab.doctorReview">
-                    Dr: {{ lab.doctorReview }}
-                  </div>
-                  <span v-if="!lab.reportUrl && !lab.doctorReview" class="text-slate-400">—</span>
-                </td>
                 <td class="py-3 px-3 text-right">
                   <button
+                    v-if="lab.reportUrl || lab.clinicalNotes || ['report_uploaded', 'reviewed'].includes(lab.status)"
                     type="button"
-                    @click="openLabUpdateModal(lab)"
-                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors"
+                    @click="openReportPreview(lab)"
+                    class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors cursor-pointer"
                   >
-                    Update / Review
+                    View Results
                   </button>
+                  <span v-else class="text-slate-400 text-[11px]">Pending</span>
                 </td>
               </tr>
             </tbody>
@@ -1014,43 +996,16 @@
             </select>
           </div>
 
-          <!-- Alert for In-Patient Selection -->
-          <div
-            v-if="outcomeForm.careType === 'in_patient'"
-            class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300 space-y-1"
-          >
-            <p class="font-semibold flex items-center gap-1.5">
-              <UIcon name="i-heroicons-information-circle" class="w-4 h-4" />
-              IPD Cadence Trigger
-            </p>
-            <p>
-              Saving as <strong>In-Patient Admission</strong> will set <code>advised_admission = true</code>, move stage to <strong>Plan Given</strong>, route to IPD, and schedule the first follow-up task within <strong>24 hours</strong>.
-            </p>
-          </div>
-
           <!-- Diagnosis -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
-              <input
-                v-model="outcomeForm.diagnosis"
-                type="text"
-                maxlength="2000"
-                placeholder="Primary diagnosis..."
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Type</label>
-              <select
-                v-model="outcomeForm.diagnosisType"
-                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-              >
-                <option value="provisional">Provisional</option>
-                <option value="working">Working</option>
-                <option value="final">Final</option>
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
+            <input
+              v-model="outcomeForm.diagnosis"
+              type="text"
+              maxlength="2000"
+              placeholder="Primary diagnosis..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            />
           </div>
 
           <!-- Clinical / Plan Notes -->
@@ -2006,6 +1961,15 @@
             <p class="text-xs text-slate-500 truncate">{{ reportPreview.testName }}</p>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              v-if="reportPreview.type === 'structured'"
+              type="button"
+              @click="printCurrentCaseLabReport"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <UIcon name="i-heroicons-printer" class="w-4 h-4" />
+              <span>Print Report</span>
+            </button>
             <a
               v-if="reportPreview.rawUrl"
               :href="reportPreview.rawUrl"
@@ -2021,13 +1985,65 @@
           </div>
         </div>
 
-        <div class="bg-slate-50 dark:bg-slate-900 rounded-2xl p-3 flex items-center justify-center min-h-[320px]">
-          <img
-            v-if="reportPreview.type === 'image'"
-            :src="reportPreview.displayUrl"
-            :alt="reportPreview.fileName || 'Lab report image'"
-            class="max-h-[72vh] w-auto rounded-xl object-contain"
-          />
+        <div class="bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 min-h-[240px]">
+          <div v-if="reportPreview.type === 'structured'" class="space-y-4">
+            <template v-if="parseLabReport(reportPreview.clinicalNotes)">
+              <div class="overflow-x-auto bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-[11px] uppercase text-slate-500 font-semibold">
+                      <th class="py-2.5 px-3.5">Parameter</th>
+                      <th class="py-2.5 px-3.5">Result</th>
+                      <th class="py-2.5 px-3.5">Reference Range</th>
+                      <th class="py-2.5 px-3.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                    <tr v-for="(row, rIdx) in parseLabReport(reportPreview.clinicalNotes)!.rows" :key="rIdx">
+                      <td class="py-2.5 px-3.5 font-semibold text-slate-900 dark:text-slate-100">{{ row.parameter }}</td>
+                      <td class="py-2.5 px-3.5 font-mono font-bold text-slate-900 dark:text-white">{{ row.value }} {{ row.unit || '' }}</td>
+                      <td class="py-2.5 px-3.5 text-slate-500">{{ row.referenceRange || '—' }}</td>
+                      <td class="py-2.5 px-3.5">
+                        <span
+                          v-if="row.flag"
+                          :class="[
+                            'px-2 py-0.5 rounded-full text-[10px] font-bold',
+                            String(row.flag).toLowerCase() === 'normal'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                              : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+                          ]"
+                        >
+                          {{ row.flag }}
+                        </span>
+                        <span v-else class="text-slate-400">—</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-if="parseLabReport(reportPreview.clinicalNotes)!.impression" class="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                <span class="font-semibold text-slate-500 uppercase text-[10px] block mb-0.5">Lab Impression</span>
+                <p class="text-slate-800 dark:text-slate-200">{{ parseLabReport(reportPreview.clinicalNotes)!.impression }}</p>
+              </div>
+            </template>
+            <div v-else-if="reportPreview.clinicalNotes" class="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs whitespace-pre-line font-mono text-slate-800 dark:text-slate-200">
+              {{ reportPreview.clinicalNotes }}
+            </div>
+            <div v-else class="text-center py-8 text-xs text-slate-400">
+              No result values recorded yet.
+            </div>
+            <div v-if="reportPreview.doctorReview" class="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-xs">
+              <span class="font-semibold text-indigo-700 dark:text-indigo-300 block mb-0.5">Doctor Review</span>
+              <p class="text-slate-700 dark:text-slate-200">{{ reportPreview.doctorReview }}</p>
+            </div>
+          </div>
+          <div v-else-if="reportPreview.type === 'image'" class="flex items-center justify-center">
+            <img
+              :src="reportPreview.displayUrl"
+              :alt="reportPreview.fileName || 'Lab report image'"
+              class="max-h-[72vh] w-auto rounded-xl object-contain"
+            />
+          </div>
           <iframe
             v-else-if="reportPreview.type === 'pdf'"
             :src="reportPreview.displayUrl"
@@ -2222,6 +2238,7 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
 import { classifyBloodPressure, formatVitalContext, formatDiagnosisType } from '~/utils/bp-helpers';
+import { printProfessionalLabReport } from '~/utils/lab-report-print';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -2398,8 +2415,10 @@ const reportPreview = ref({
   fileName: '',
   rawUrl: '',
   displayUrl: '',
-  type: 'other' as 'image' | 'pdf' | 'other',
+  type: 'other' as 'image' | 'pdf' | 'structured' | 'other',
   isBlob: false,
+  clinicalNotes: '',
+  doctorReview: '',
 });
 
 const showPrescriptionModal = ref(false);
@@ -2975,13 +2994,24 @@ async function fetchClosureCodes() {
   }
 }
 
+function parseLabReport(raw: string | null | undefined): { rows: any[]; impression?: string } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.format === 'lab_report_v1' && Array.isArray(parsed.rows)) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
 async function fetchPrescriptions() {
   try {
     const res = await $fetch<any>(`${config.public.apiBase}/cases/${caseId}/prescriptions`, {
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
     });
-    casePrescriptions.value = res.prescriptions || res || [];
+    casePrescriptions.value = res.orders || res.prescriptions || (Array.isArray(res) ? res : []);
   } catch (err) {
     console.error('Failed to load prescriptions:', err);
   }
@@ -3177,7 +3207,18 @@ async function openReportPreview(lab: any) {
   const rawUrl = lab.reportUrl || '';
   const fileName = lab.reportFileName || (rawUrl.startsWith('data:') ? 'Lab_Report' : rawUrl.split('/').pop() || 'Lab_Report');
 
-  if (isImageReport(rawUrl, fileName)) {
+  if (!rawUrl) {
+    reportPreview.value = {
+      testName: lab.testName || '',
+      fileName: `${lab.testName || 'Lab'} Result`,
+      rawUrl: '',
+      displayUrl: '',
+      type: 'structured',
+      isBlob: false,
+      clinicalNotes: lab.clinicalNotes || '',
+      doctorReview: lab.doctorReview || '',
+    };
+  } else if (isImageReport(rawUrl, fileName)) {
     reportPreview.value = {
       testName: lab.testName || '',
       fileName,
@@ -3185,6 +3226,8 @@ async function openReportPreview(lab: any) {
       displayUrl: rawUrl,
       type: 'image',
       isBlob: false,
+      clinicalNotes: lab.clinicalNotes || '',
+      doctorReview: lab.doctorReview || '',
     };
   } else if (isPdfReport(rawUrl, fileName)) {
     let displayUrl = rawUrl;
@@ -3206,6 +3249,8 @@ async function openReportPreview(lab: any) {
       displayUrl,
       type: 'pdf',
       isBlob,
+      clinicalNotes: lab.clinicalNotes || '',
+      doctorReview: lab.doctorReview || '',
     };
   } else {
     reportPreview.value = {
@@ -3215,6 +3260,8 @@ async function openReportPreview(lab: any) {
       displayUrl: rawUrl,
       type: 'other',
       isBlob: false,
+      clinicalNotes: lab.clinicalNotes || '',
+      doctorReview: lab.doctorReview || '',
     };
   }
   showReportPreviewModal.value = true;
@@ -3225,6 +3272,24 @@ function closeReportPreview() {
     URL.revokeObjectURL(reportPreview.value.displayUrl);
   }
   showReportPreviewModal.value = false;
+}
+
+function printCurrentCaseLabReport() {
+  const docName = caseData.value?.treatingDoctor?.name
+    ? `Dr. ${String(caseData.value.treatingDoctor.name).replace(/^Dr\.?\s*/i, '')}`
+    : null;
+  printProfessionalLabReport({
+    testName: reportPreview.value.testName,
+    clinicalNotes: reportPreview.value.clinicalNotes,
+    doctorReview: reportPreview.value.doctorReview,
+    caseId: caseData.value?.id,
+    patientName: caseData.value?.patient?.name,
+    patientCode: caseData.value?.patient?.patientCode,
+    patientPhone: caseData.value?.patient?.mobileNorm,
+    doctorName: docName,
+    hospitalName: caseData.value?.branch?.name,
+    hospitalAddress: caseData.value?.branch?.address,
+  });
 }
 
 function handleLabFileUpload(e: Event) {

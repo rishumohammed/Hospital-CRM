@@ -716,7 +716,13 @@ export async function autoMarkPastBookedAppointmentsMissed(prisma: PrismaClient,
     where: {
       archivedAt: null,
       stage: 'visited',
-      createdAt: { lt: startOfToday },
+      updatedAt: { lt: startOfToday },
+      appointments: {
+        none: {
+          status: { in: ['booked', 'visited'] },
+          startsAt: { gte: startOfToday },
+        },
+      },
     },
     include: {
       patient: { select: { id: true, name: true } },

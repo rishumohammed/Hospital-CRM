@@ -81,7 +81,7 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
     // 3. List Products
     authGroup.get(
       '/products',
-      { preHandler: [requirePermission(Permissions.PRODUCT_VIEW, 'product')] },
+      { preHandler: [requirePermission([Permissions.PRODUCT_VIEW, Permissions.PHARMACY_VIEW, Permissions.CASE_EDIT], 'product')] },
       async (req, reply) => {
         const query = req.query as any;
         const params = {

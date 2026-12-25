@@ -115,9 +115,19 @@
         <div class="p-5 border-b border-slate-100 dark:border-slate-700 space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Add Medicines / Products</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold font-mono">
-              {{ cartItems.length }} {{ cartItems.length === 1 ? 'item' : 'items' }} in bill
-            </span>
+            <div class="flex items-center gap-2">
+              <button
+                v-if="cartItems.length > 0"
+                type="button"
+                @click="cartItems = []"
+                class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Clear All
+              </button>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold font-mono">
+                {{ cartItems.length }} {{ cartItems.length === 1 ? 'item' : 'items' }} in bill
+              </span>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -183,7 +193,7 @@
                 <th class="px-3 py-2.5 w-24 text-center">Unit</th>
                 <th class="px-3 py-2.5 w-20 text-right">GST %</th>
                 <th class="px-3 py-2.5 w-32 text-right">Line Total (₹)</th>
-                <th class="px-3 py-2.5 w-12"></th>
+                <th class="px-3 py-2.5 w-24 text-center">Action</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-xs">
@@ -243,7 +253,15 @@
                   ₹{{ (item.unitPrice * item.quantity).toLocaleString('en-IN') }}
                 </td>
                 <td class="px-3 py-3 text-center">
-                  <button type="button" @click="removeCartItem(idx)" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
+                  <button
+                    type="button"
+                    @click="removeCartItem(idx)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-semibold transition-colors cursor-pointer"
+                    title="Remove item"
+                  >
+                    <UIcon name="i-heroicons-trash" class="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
                 </td>
               </tr>
             </tbody>

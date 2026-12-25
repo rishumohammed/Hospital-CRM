@@ -310,28 +310,15 @@
           </div>
 
           <!-- Diagnosis -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
-              <input
-                v-model="outcomeForm.diagnosis"
-                type="text"
-                maxlength="2000"
-                placeholder="Primary diagnosis (e.g., Lumbar Spondylosis, Hypertension)..."
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Type</label>
-              <select
-                v-model="outcomeForm.diagnosisType"
-                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
-              >
-                <option value="provisional">Provisional</option>
-                <option value="working">Working</option>
-                <option value="final">Final</option>
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
+            <input
+              v-model="outcomeForm.diagnosis"
+              type="text"
+              maxlength="2000"
+              placeholder="Primary diagnosis (e.g., Lumbar Spondylosis, Hypertension)..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[42px]"
+            />
           </div>
 
           <!-- Blood Pressure (BP) -->

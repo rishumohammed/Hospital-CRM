@@ -246,14 +246,17 @@
       <!-- Printable Diagnostic Laboratory Report (Visible when printing) -->
       <div class="hidden print:block text-slate-900 bg-white p-4 space-y-6">
         <!-- Hospital Header -->
-        <div class="border-b-2 border-slate-900 pb-4 flex items-start justify-between">
-          <div>
-            <h1 class="text-xl font-bold uppercase tracking-wide">
-              {{ caseInfo?.branch?.name || "Samad's Elements Hospital" }}
-            </h1>
-            <p v-if="caseInfo?.branch?.address" class="text-xs text-slate-600 mt-0.5">{{ caseInfo.branch.address }}</p>
+        <div class="border-b-2 border-slate-900 pb-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img src="/logo.webp" alt="Hospital Logo" class="h-12 w-auto object-contain" />
+            <div>
+              <h1 class="text-xl font-bold uppercase tracking-wide">
+                {{ caseInfo?.branch?.name || "Samad's Elements Hospital" }}
+              </h1>
+              <p v-if="caseInfo?.branch?.address" class="text-xs text-slate-600 mt-0.5">{{ caseInfo.branch.address }}</p>
+            </div>
           </div>
-          <div class="text-right">
+          <div class="text-right shrink-0">
             <h2 class="text-base font-bold uppercase tracking-wider text-teal-800">Diagnostic Lab Report</h2>
             <p class="text-xs text-slate-600 mt-0.5">Report Date: {{ formatPrintDate(new Date()) }}</p>
           </div>

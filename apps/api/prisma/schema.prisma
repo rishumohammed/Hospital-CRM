@@ -1089,8 +1089,8 @@ model PatientVital {
   id               Int       @id @default(autoincrement()) @db.UnsignedInt
   caseId           Int       @map("case_id") @db.UnsignedInt
   patientId        Int       @map("patient_id") @db.UnsignedInt
-  systolic         Int       @db.UnsignedSmallInt
-  diastolic        Int       @db.UnsignedSmallInt
+  systolic         Int?      @db.UnsignedSmallInt
+  diastolic        Int?      @db.UnsignedSmallInt
   pulse            Int?      @db.UnsignedSmallInt
   position         String?   @db.VarChar(20) // sitting | standing | supine
   context          String    @default("other") @db.VarChar(30) // consultation | inpatient_round | periodic_visit | other

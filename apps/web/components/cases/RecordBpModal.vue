@@ -19,14 +19,13 @@
         <div class="grid grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Systolic (mmHg) *
+              Systolic (mmHg)
             </label>
             <input
               v-model.number="form.systolic"
               type="number"
               min="40"
               max="300"
-              required
               placeholder="120"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono font-semibold min-h-[44px]"
             />
@@ -34,14 +33,13 @@
 
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Diastolic (mmHg) *
+              Diastolic (mmHg)
             </label>
             <input
               v-model.number="form.diastolic"
               type="number"
               min="20"
               max="200"
-              required
               placeholder="80"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono font-semibold min-h-[44px]"
             />
@@ -191,11 +189,10 @@ const bpPreview = computed(() => {
 
 async function submit() {
   if (!props.caseId) return;
-  if (!form.value.systolic || !form.value.diastolic) {
-    errorMessage.value = 'Both systolic and diastolic values are required.';
-    return;
-  }
-  if (form.value.systolic <= form.value.diastolic) {
+  const sys = typeof form.value.systolic === 'number' && !Number.isNaN(form.value.systolic) ? form.value.systolic : null;
+  const dia = typeof form.value.diastolic === 'number' && !Number.isNaN(form.value.diastolic) ? form.value.diastolic : null;
+  const pulse = typeof form.value.pulse === 'number' && !Number.isNaN(form.value.pulse) ? form.value.pulse : null;
+  if (sys != null && dia != null && sys <= dia) {
     errorMessage.value = 'Systolic BP must be greater than diastolic BP.';
     return;
   }
@@ -208,9 +205,9 @@ async function submit() {
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
       body: {
-        systolic: form.value.systolic,
-        diastolic: form.value.diastolic,
-        pulse: form.value.pulse || null,
+        systolic: sys,
+        diastolic: dia,
+        pulse,
         position: form.value.position || null,
         context: form.value.context,
         scheduledVisitId: props.scheduledVisitId || null,

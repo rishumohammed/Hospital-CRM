@@ -308,15 +308,20 @@ export const recordDiagnosisSchema = z.object({
 export type RecordDiagnosisInput = z.infer<typeof recordDiagnosisSchema>;
 
 export const recordVitalSchema = z.object({
-  systolic: z.number().int().min(40, 'Systolic BP must be at least 40 mmHg').max(300, 'Systolic BP must be at most 300 mmHg'),
-  diastolic: z.number().int().min(20, 'Diastolic BP must be at least 20 mmHg').max(200, 'Diastolic BP must be at most 200 mmHg'),
+  systolic: z.number().int().min(40, 'Systolic BP must be at least 40 mmHg').max(300, 'Systolic BP must be at most 300 mmHg').optional().nullable(),
+  diastolic: z.number().int().min(20, 'Diastolic BP must be at least 20 mmHg').max(200, 'Diastolic BP must be at most 200 mmHg').optional().nullable(),
   pulse: z.number().int().min(20).max(250).optional().nullable(),
   position: z.enum(['sitting', 'standing', 'supine']).optional().nullable(),
   context: z.enum(['consultation', 'inpatient_round', 'periodic_visit', 'other']).optional().default('other'),
   scheduledVisitId: z.number().int().positive().optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
   recordedAt: z.string().datetime().optional().nullable(),
-}).refine((data) => data.systolic > data.diastolic, {
+}).refine((data) => {
+  if (data.systolic != null && data.diastolic != null) {
+    return data.systolic > data.diastolic;
+  }
+  return true;
+}, {
   message: 'Systolic BP must be greater than diastolic BP',
   path: ['systolic'],
 });

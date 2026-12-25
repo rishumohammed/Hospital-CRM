@@ -1593,8 +1593,8 @@ export async function recordCaseDiagnosis(
 export async function recordCaseVital(
   caseId: number,
   input: {
-    systolic: number;
-    diastolic: number;
+    systolic?: number | null;
+    diastolic?: number | null;
     pulse?: number | null;
     position?: 'sitting' | 'standing' | 'supine' | null;
     context?: 'consultation' | 'inpatient_round' | 'periodic_visit' | 'other';
@@ -1650,8 +1650,8 @@ export async function recordCaseVital(
     data: {
       caseId,
       patientId: patientCase.patientId,
-      systolic: input.systolic,
-      diastolic: input.diastolic,
+      systolic: (input.systolic ?? null) as any,
+      diastolic: (input.diastolic ?? null) as any,
       pulse: input.pulse ?? null,
       position: input.position ?? null,
       context: input.context || 'other',
@@ -1672,8 +1672,8 @@ export async function recordCaseVital(
     entity: 'case',
     entityId: caseId,
     after: {
-      systolic: input.systolic,
-      diastolic: input.diastolic,
+      systolic: (input.systolic ?? null) as any,
+      diastolic: (input.diastolic ?? null) as any,
       pulse: input.pulse ?? null,
       context: input.context || 'other',
     },
@@ -1992,7 +1992,7 @@ export async function referCaseToSpecialist(
           patientId: patientCase.patientId,
           diagnosis: trimmedDiagnosis,
           diagnosisType: 'provisional',
-          notes: trimmedNotes,
+          clinicalNotes: trimmedNotes,
           recordedById: user.id,
           recordedAt: now,
         },

@@ -1274,6 +1274,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
       OR: [
         { shippingAddress: { startsWith: 'Campus Walk-in' } },
         { shippingAddress: { startsWith: 'Hospital Pharmacy' } },
+        { shippingAddress: { startsWith: 'OPD Dispensary' } },
         { customerNotes: { contains: 'Hospital Pharmacy' } },
         { customerNotes: { contains: 'OTC Counter Sale' } },
       ],
@@ -1284,6 +1285,7 @@ export async function listOrders(user: UserContext, query: ListOrdersQuery) {
       AND: [
         { NOT: { shippingAddress: { startsWith: 'Campus Walk-in' } } },
         { NOT: { shippingAddress: { startsWith: 'Hospital Pharmacy' } } },
+        { NOT: { shippingAddress: { startsWith: 'OPD Dispensary' } } },
         {
           OR: [
             { customerNotes: null },

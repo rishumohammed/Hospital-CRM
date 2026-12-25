@@ -32,9 +32,9 @@
     </div>
 
     <!-- Status KPI Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div
-        @click="filterStatus = 'order_received'"
+        @click="selectStatus('order_received')"
         :class="[
           'p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs',
           filterStatus === 'order_received'
@@ -53,26 +53,7 @@
       </div>
 
       <div
-        @click="filterStatus = 'packed'"
-        :class="[
-          'p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs',
-          filterStatus === 'packed'
-            ? 'bg-blue-500/10 border-blue-500/40 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/20'
-            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300'
-        ]"
-      >
-        <div class="text-[11px] font-semibold text-blue-600 uppercase tracking-wider flex items-center justify-between">
-          <span>Packed / Ready</span>
-          <UIcon name="i-heroicons-archive-box" class="w-4 h-4" />
-        </div>
-        <div class="text-2xl font-bold font-mono mt-1 text-slate-900 dark:text-white">
-          {{ counts.packed || 0 }}
-        </div>
-        <div class="text-[11px] text-slate-400 mt-0.5">Prepared for patient</div>
-      </div>
-
-      <div
-        @click="filterStatus = 'delivered'"
+        @click="selectStatus('delivered')"
         :class="[
           'p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs',
           filterStatus === 'delivered'
@@ -91,7 +72,7 @@
       </div>
 
       <div
-        @click="filterStatus = 'all'"
+        @click="selectStatus('all')"
         :class="[
           'p-4 rounded-2xl border transition-all cursor-pointer shadow-2xs',
           filterStatus === 'all'
@@ -134,7 +115,6 @@
           >
             <option value="all">All Statuses</option>
             <option value="order_received">In Queue (Received)</option>
-            <option value="packed">Packed</option>
             <option value="delivered">Dispensed &amp; Completed</option>
             <option value="cancelled">Cancelled</option>
           </select>
@@ -324,6 +304,12 @@ const invoiceBranch = computed(() => {
   return branches.value.find((b) => b.id === invoiceOrder.value.branchId) || branches.value[0] || null;
 });
 
+function selectStatus(status: string) {
+  filterStatus.value = status;
+  page.value = 1;
+  loadOrders();
+}
+
 async function loadOrders() {
   loading.value = true;
   try {
@@ -342,9 +328,9 @@ async function loadOrders() {
     const res: any = await api.get('/orders', { params: query });
     if (res) {
       orders.value = res.orders || [];
-      counts.value = res.counts || {};
-      totalOrders.value = res.total || orders.value.length;
-      totalPages.value = res.totalPages || Math.ceil(totalOrders.value / 20) || 1;
+      counts.value = res.counters || res.statusCounts || res.counts || {};
+      totalOrders.value = res.pagination?.total ?? res.total ?? orders.value.length;
+      totalPages.value = res.pagination?.totalPages || res.totalPages || Math.ceil(totalOrders.value / 20) || 1;
     }
   } catch (err) {
     console.error('Failed to load pharmacy orders:', err);

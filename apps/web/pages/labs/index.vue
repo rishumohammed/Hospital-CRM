@@ -575,6 +575,7 @@
                     Open Full Report & Print Page →
                   </NuxtLink>
                   <button
+                    v-if="!parsedStructuredLabReport"
                     type="button"
                     @click="insertLabReportTemplate"
                     class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline"
@@ -583,7 +584,49 @@
                   </button>
                 </div>
               </div>
+              <div
+                v-if="parsedStructuredLabReport"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 p-3 space-y-2"
+              >
+                <div class="overflow-x-auto bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <table class="w-full text-left text-xs">
+                    <thead>
+                      <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-[10px] uppercase text-slate-500 font-semibold">
+                        <th class="py-2 px-3">Parameter</th>
+                        <th class="py-2 px-3">Result</th>
+                        <th class="py-2 px-3">Ref Range</th>
+                        <th class="py-2 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                      <tr v-for="(row, rIdx) in parsedStructuredLabReport.rows" :key="rIdx">
+                        <td class="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{{ row.parameter }}</td>
+                        <td class="py-2 px-3 font-mono font-bold text-slate-900 dark:text-white">{{ row.value }} {{ row.unit || '' }}</td>
+                        <td class="py-2 px-3 text-slate-500">{{ row.referenceRange || '—' }}</td>
+                        <td class="py-2 px-3">
+                          <span
+                            v-if="row.flag"
+                            :class="[
+                              'px-2 py-0.5 rounded-full text-[10px] font-bold',
+                              String(row.flag).toLowerCase() === 'normal'
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+                            ]"
+                          >
+                            {{ row.flag }}
+                          </span>
+                          <span v-else class="text-slate-400">—</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div v-if="parsedStructuredLabReport.impression" class="text-xs text-slate-600 dark:text-slate-300">
+                  <span class="font-semibold text-slate-500">Impression:</span> {{ parsedStructuredLabReport.impression }}
+                </div>
+              </div>
               <textarea
+                v-else
                 v-model="updateForm.clinicalNotes"
                 @input="onCreatedReportInput"
                 rows="5"
@@ -888,6 +931,15 @@
             <p class="text-xs text-slate-500 truncate">{{ reportPreview.testName }}</p>
           </div>
           <div class="flex items-center gap-2 flex-shrink-0">
+            <button
+              v-if="reportPreview.type === 'text'"
+              type="button"
+              @click="printCurrentRegisterLabReport"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <UIcon name="i-heroicons-printer" class="w-4 h-4" />
+              <span>Print Report</span>
+            </button>
             <a
               v-if="reportPreview.rawUrl"
               :href="reportPreview.rawUrl"
@@ -921,9 +973,55 @@
           ></iframe>
           <div
             v-else-if="reportPreview.type === 'text'"
-            class="w-full max-h-[72vh] overflow-y-auto p-5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap font-mono leading-relaxed"
+            class="w-full max-h-[72vh] overflow-y-auto p-6 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 space-y-4"
           >
-            {{ reportPreview.textContent }}
+            <div class="flex items-center justify-between border-b-2 border-slate-900 dark:border-slate-500 pb-3 gap-4">
+              <div class="flex items-center gap-3">
+                <img src="/logo.webp" alt="Logo" class="h-10 w-auto object-contain" />
+                <div>
+                  <div class="text-sm font-bold uppercase">{{ reportPreview.labObj?.case?.branch?.name || "Samad's Elements Treatment And Research Center" }}</div>
+                  <div v-if="reportPreview.labObj?.case?.branch?.address" class="text-[11px] text-slate-500">{{ reportPreview.labObj.case.branch.address }}</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-bold uppercase text-teal-700 dark:text-teal-400">Diagnostic Lab Report</div>
+                <div class="text-[11px] text-slate-500">{{ reportPreview.testName }}</div>
+              </div>
+            </div>
+            <div v-if="reportPreview.labObj?.case?.patient" class="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+              <div><span class="font-semibold">Patient:</span> {{ reportPreview.labObj.case.patient.name }}</div>
+              <div><span class="font-semibold">UHID:</span> {{ reportPreview.labObj.case.patient.patientCode }}</div>
+              <div><span class="font-semibold">Mobile:</span> {{ reportPreview.labObj.case.patient.mobileNorm || '—' }}</div>
+              <div><span class="font-semibold">Case ID:</span> #{{ reportPreview.labObj.caseId }}</div>
+            </div>
+            <template v-if="parseLabReportJson(reportPreview.rawNotes)">
+              <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase text-slate-500 font-semibold">
+                      <th class="py-2 px-3">Test / Parameter</th>
+                      <th class="py-2 px-3">Result</th>
+                      <th class="py-2 px-3">Unit</th>
+                      <th class="py-2 px-3">Reference Range</th>
+                      <th class="py-2 px-3">Flag</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                    <tr v-for="(r, rIdx) in parseLabReportJson(reportPreview.rawNotes)!.rows" :key="rIdx">
+                      <td class="py-2 px-3 font-semibold">{{ r.parameter }}</td>
+                      <td class="py-2 px-3 font-mono font-bold">{{ r.value }}</td>
+                      <td class="py-2 px-3">{{ r.unit || '—' }}</td>
+                      <td class="py-2 px-3 text-slate-500">{{ r.referenceRange || '—' }}</td>
+                      <td class="py-2 px-3 font-semibold" :class="String(r.flag || '').toLowerCase() === 'normal' ? 'text-emerald-600' : 'text-rose-600'">{{ r.flag || '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-if="parseLabReportJson(reportPreview.rawNotes)!.impression" class="text-xs bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+                <strong>Impression / Notes:</strong> {{ parseLabReportJson(reportPreview.rawNotes)!.impression }}
+              </div>
+            </template>
+            <div v-else class="whitespace-pre-wrap font-mono text-xs leading-relaxed">{{ reportPreview.textContent }}</div>
           </div>
           <div v-else class="text-center py-10 space-y-3">
             <UIcon name="i-heroicons-document-text" class="w-10 h-10 text-slate-400 mx-auto" />
@@ -944,8 +1042,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { parseLabReportJson, printProfessionalLabReport } from '~/utils/lab-report-print';
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -1005,6 +1104,8 @@ const reportPreview = ref({
   rawUrl: '',
   displayUrl: '',
   textContent: '',
+  rawNotes: '',
+  labObj: null as any,
   type: 'other' as 'image' | 'pdf' | 'text' | 'other',
   isBlob: false,
 });
@@ -1055,6 +1156,8 @@ async function openReportPreview(lab: any) {
       rawUrl: '',
       displayUrl: '',
       textContent: formattedText,
+      rawNotes: lab.clinicalNotes || '',
+      labObj: lab,
       type: 'text',
       isBlob: false,
     };
@@ -1070,6 +1173,8 @@ async function openReportPreview(lab: any) {
       rawUrl,
       displayUrl: rawUrl,
       textContent: '',
+      rawNotes: '',
+      labObj: lab,
       type: 'image',
       isBlob: false,
     };
@@ -1092,6 +1197,8 @@ async function openReportPreview(lab: any) {
       rawUrl,
       displayUrl,
       textContent: '',
+      rawNotes: '',
+      labObj: lab,
       type: 'pdf',
       isBlob,
     };
@@ -1102,11 +1209,33 @@ async function openReportPreview(lab: any) {
       rawUrl,
       displayUrl: rawUrl,
       textContent: '',
+      rawNotes: '',
+      labObj: lab,
       type: 'other',
       isBlob: false,
     };
   }
   isReportPreviewOpen.value = true;
+}
+
+function printCurrentRegisterLabReport() {
+  const lab = reportPreview.value.labObj;
+  const docName = lab?.case?.treatingDoctor?.name
+    ? `Dr. ${String(lab.case.treatingDoctor.name).replace(/^Dr\.?\s*/i, '')}`
+    : null;
+  printProfessionalLabReport({
+    testName: reportPreview.value.testName,
+    clinicalNotes: reportPreview.value.rawNotes,
+    doctorReview: lab?.doctorReview,
+    reportDate: lab?.updatedAt || lab?.orderedAt,
+    caseId: lab?.caseId,
+    patientName: lab?.case?.patient?.name,
+    patientCode: lab?.case?.patient?.patientCode,
+    patientPhone: lab?.case?.patient?.mobileNorm,
+    doctorName: docName,
+    hospitalName: lab?.case?.branch?.name,
+    hospitalAddress: lab?.case?.branch?.address,
+  });
 }
 
 function closeReportPreview() {
@@ -1358,6 +1487,18 @@ async function fetchLabs() {
     loading.value = false;
   }
 }
+
+const parsedStructuredLabReport = computed<{ rows: any[]; impression?: string } | null>(() => {
+  const raw = updateForm.value.clinicalNotes;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.format === 'lab_report_v1' && Array.isArray(parsed.rows)) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+});
 
 function insertLabReportTemplate() {
   const tpl = `Test: ${selectedLab.value?.testName || ''}\nFindings:\n- \nReference Range:\n- \nImpression / Result:\n- `;
