@@ -73,6 +73,102 @@ export async function listCaseLabs(caseId: number, user: UserContext): Promise<a
   });
 }
 
+function generatePatientCode(): string {
+  const now = new Date();
+  const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const timePart = Date.now().toString().slice(-5);
+  const randPart = Math.floor(100 + Math.random() * 900);
+  return `PAT-${yearMonth}-${timePart}${randPart}`;
+}
+
+export interface WalkInLabPatientInput {
+  name: string;
+  mobile: string;
+  branchId?: number;
+}
+
+export async function createWalkInLabCase(
+  walkIn: WalkInLabPatientInput,
+  user: UserContext
+): Promise<number> {
+  const digits = walkIn.mobile.replace(/\D/g, '');
+  const mobileNorm = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (mobileNorm.length < 6) {
+    const err = new Error('Please enter a valid mobile number');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  let branchId: number | undefined = walkIn.branchId || user.branchIds?.[0];
+  if (!branchId) {
+    const firstBranch = await prisma.branch.findFirst({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    branchId = firstBranch?.id;
+  }
+  if (!branchId) {
+    const err = new Error('No active branch found for walk-in lab order');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  let dept = await prisma.department.findFirst({
+    where: { active: true },
+    orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  if (!dept) {
+    dept = await prisma.department.findFirst({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+  }
+  if (!dept) {
+    const err = new Error('No department configured for walk-in lab order');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const newCase = await prisma.$transaction(async (tx) => {
+    const candidates = await tx.patient.findMany({
+      where: { mobileNorm, branchId: branchId!, archivedAt: null },
+    });
+    let patient =
+      candidates.find((p) => p.name.trim().toLowerCase() === walkIn.name.trim().toLowerCase()) || null;
+
+    if (!patient) {
+      patient = await tx.patient.create({
+        data: {
+          patientCode: generatePatientCode(),
+          name: walkIn.name.trim(),
+          mobileNorm,
+          language: 'en',
+          branchId: branchId!,
+        },
+      });
+    }
+
+    return tx.case.create({
+      data: {
+        patientId: patient.id,
+        branchId: branchId!,
+        departmentId: dept!.id,
+        consultationLayer: 'done',
+        stage: 'lab_only',
+        careType: 'lab_only',
+        setting: 'opd',
+        team: 'labs',
+        ownerId: user.id,
+        advisedAdmission: false,
+      },
+      select: { id: true },
+    });
+  });
+
+  return newCase.id;
+}
+
 export async function orderLabInvestigation(
   caseId: number,
   input: OrderLabInput,

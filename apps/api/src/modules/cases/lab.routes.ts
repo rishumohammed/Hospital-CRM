@@ -7,6 +7,7 @@ import {
   listCaseLabs,
   listHospitalLabs,
   orderLabInvestigation,
+  createWalkInLabCase,
   updateLabInvestigation,
   deleteLabInvestigation,
 } from './lab.service';
@@ -37,9 +38,20 @@ const orderLabSchema = z.object({
   paymentMethod: z.enum(['cash', 'upi', 'card']).optional(),
 });
 
-const createHospitalLabSchema = orderLabSchema.extend({
-  caseId: z.number().int().positive(),
-});
+const createHospitalLabSchema = orderLabSchema
+  .extend({
+    caseId: z.number().int().positive().optional(),
+    walkInPatient: z
+      .object({
+        name: z.string().trim().min(1, 'Patient name is required').max(100),
+        mobile: z.string().trim().min(6, 'Mobile number is required').max(20),
+        branchId: z.coerce.number().int().positive().optional(),
+      })
+      .optional(),
+  })
+  .refine((val) => Boolean(val.caseId || val.walkInPatient), {
+    message: 'Either caseId or walkInPatient is required',
+  });
 
 const updateLabSchema = z.object({
   testName: z.string().min(2).optional(),
@@ -97,9 +109,10 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { caseId, ...orderData } = parseResult.data;
+        const { caseId, walkInPatient, ...orderData } = parseResult.data;
+        const resolvedCaseId = caseId || (await createWalkInLabCase(walkInPatient!, req.user!));
         const lab = await orderLabInvestigation(
-          caseId,
+          resolvedCaseId,
           orderData,
           req.user!,
           req.ip,

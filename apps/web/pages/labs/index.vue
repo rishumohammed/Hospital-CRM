@@ -787,16 +787,55 @@
         <div class="space-y-3.5 text-xs">
           <!-- Patient Case File Selection -->
           <div>
-            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Patient Case File *
-            </label>
-            <div v-if="selectedCaseInfo" class="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label class="block font-semibold text-slate-700 dark:text-slate-300">
+                Patient *
+              </label>
+              <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  @click="orderPatientMode = 'existing'"
+                  :class="orderPatientMode === 'existing' ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer"
+                >
+                  Existing Case
+                </button>
+                <button
+                  type="button"
+                  @click="orderPatientMode = 'walk_in'"
+                  :class="orderPatientMode === 'walk_in' ? 'bg-white dark:bg-slate-700 text-teal-700 dark:text-teal-300 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer"
+                >
+                  Walk-In / Lab Only
+                </button>
+              </div>
+            </div>
+
+            <div v-if="orderPatientMode === 'walk_in'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/60">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Patient Name *</label>
+                <input
+                  v-model="walkInLabForm.name"
+                  type="text"
+                  placeholder="e.g. Bushra K"
+                  class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs"
+                />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Number *</label>
+                <input
+                  v-model="walkInLabForm.mobile"
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div v-else-if="selectedCaseInfo" class="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 flex items-center justify-between">
               <div>
                 <div class="font-bold text-teal-900 dark:text-teal-200 text-xs flex items-center gap-1.5">
-                  <span>{{ selectedCaseInfo.patient?.name || 'Patient' }}</span>
-                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-teal-200/60 dark:bg-teal-900 text-teal-800 dark:text-teal-300 font-mono">
-                    Case #{{ selectedCaseInfo.id }}
-                  </span>
+                  <span>{{ selectedCaseInfo.patient?.name || 'Patient' }} (Case #{{ selectedCaseInfo.id }})</span>
                 </div>
                 <div class="text-[11px] text-teal-700 dark:text-teal-300 mt-0.5">
                   UHID: {{ selectedCaseInfo.patient?.patientCode || 'N/A' }} • {{ selectedCaseInfo.branch?.name || 'Branch' }}
@@ -841,10 +880,10 @@
                 >
                   <div>
                     <span class="font-semibold text-slate-800 dark:text-slate-200 text-xs">{{ c.patient?.name }}</span>
-                    <span class="text-[11px] text-slate-500 ml-1.5 font-mono">({{ c.patient?.patientCode || c.patient?.mobileNorm }})</span>
+                    <span class="text-[11px] text-teal-700 dark:text-teal-300 ml-1.5 font-mono">(Case #{{ c.id }})</span>
                   </div>
                   <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                    Case #{{ c.id }}
+                    {{ c.patient?.patientCode || c.patient?.mobileNorm || '' }}
                   </span>
                 </button>
               </div>
@@ -1686,7 +1725,15 @@ function onLabTestSelected() {
   }
 }
 
+const orderPatientMode = ref<'existing' | 'walk_in'>('existing');
+const walkInLabForm = ref({
+  name: '',
+  mobile: '',
+});
+
 async function openOrderLabModal() {
+  orderPatientMode.value = 'existing';
+  walkInLabForm.value = { name: '', mobile: '' };
   selectedOrderSubTestNames.value = [];
   await fetchLabTestsCatalog();
   selectedCaseInfo.value = null;
@@ -1730,9 +1777,19 @@ function buildOrderClinicalNotesPayload(): string | undefined {
 }
 
 async function submitOrderLab() {
-  if (!orderForm.value.caseId) {
-    alert('Please enter a valid Case ID.');
+  if (orderPatientMode.value === 'existing' && !orderForm.value.caseId) {
+    alert('Please select a patient case or switch to Walk-In / Lab Only.');
     return;
+  }
+  if (orderPatientMode.value === 'walk_in') {
+    if (!walkInLabForm.value.name.trim()) {
+      alert('Please enter patient name.');
+      return;
+    }
+    if (walkInLabForm.value.mobile.replace(/\D/g, '').length < 6) {
+      alert('Please enter a valid mobile number.');
+      return;
+    }
   }
   if (!orderForm.value.testName || orderForm.value.testName.length < 2) {
     alert('Please enter an investigation name.');
@@ -1744,7 +1801,15 @@ async function submitOrderLab() {
     await $fetch(`${apiBase}/labs`, {
       method: 'POST',
       body: {
-        caseId: Number(orderForm.value.caseId),
+        ...(orderPatientMode.value === 'walk_in'
+          ? {
+              walkInPatient: {
+                name: walkInLabForm.value.name.trim(),
+                mobile: walkInLabForm.value.mobile.trim(),
+                branchId: selectedBranchId.value ? Number(selectedBranchId.value) : undefined,
+              },
+            }
+          : { caseId: Number(orderForm.value.caseId) }),
         testName: orderForm.value.testName,
         category: orderForm.value.category,
         provider: orderForm.value.provider,

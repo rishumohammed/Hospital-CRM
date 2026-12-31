@@ -182,13 +182,15 @@ export async function listCases(
 
   if (params.search && params.search.trim()) {
     const search = params.search.trim();
+    const numericId = /^\d+$/.test(search) ? Number(search) : null;
     where.AND = [
       ...(where.AND || []),
       {
         OR: [
-          { patient: { name: { contains: search, mode: 'insensitive' } } },
-          { patient: { mobileNorm: { contains: search, mode: 'insensitive' } } },
-          { patient: { patientCode: { contains: search, mode: 'insensitive' } } },
+          ...(numericId ? [{ id: numericId }] : []),
+          { patient: { name: { contains: search } } },
+          { patient: { mobileNorm: { contains: search } } },
+          { patient: { patientCode: { contains: search } } },
         ],
       },
     ];
