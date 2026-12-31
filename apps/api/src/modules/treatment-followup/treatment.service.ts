@@ -694,7 +694,9 @@ export async function extendSchedule(
 
   const isTreatingDoctor = schedule.doctorId === user.id || schedule.case.treatingDoctorId === user.id;
   const hasApprovePerm = hasPermission(user, Permissions.SCHEDULE_APPROVE_EXTENSION);
-  const canDirectlyApprove = isTreatingDoctor && hasApprovePerm;
+  const canDirectlyApprove =
+    (isTreatingDoctor && hasApprovePerm) ||
+    ['owner', 'admin', 'super_admin', 'center_head'].includes(String(user.roleCode || '').toLowerCase());
 
   const now = new Date();
 
@@ -732,7 +734,7 @@ export async function extendSchedule(
         },
       });
 
-      // 2. Insert new visits
+      // 2. Insert new visits (inheriting schedule therapist, room, and latest active therapy)
       if (newVisits.length > 0) {
         await tx.scheduledVisit.createMany({
           data: newVisits.map((v) => ({
@@ -743,6 +745,9 @@ export async function extendSchedule(
             windowStart: v.windowStart,
             windowEnd: v.windowEnd,
             status: v.status,
+            therapyId: lastVisit?.therapyId || null,
+            therapistId: schedule.therapistId || null,
+            roomId: schedule.roomId || null,
             movedFromDate: v.movedFromDate ? parseLocalDate(v.movedFromDate) : null,
             movedReason: v.movedReason || null,
           })),
@@ -816,6 +821,97 @@ export async function extendSchedule(
 
     return { approved: false, pending: true, request: pendingReq };
   }
+}
+
+/**
+ * Reduces / trims planned future sessions from a schedule (never modifies attended/missed visits)
+ */
+export async function reduceSchedule(
+  scheduleId: number,
+  input: { removeSessions?: number; newEndDate?: string; visitIds?: number[]; reason: string },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const schedule = await prisma.visitSchedule.findUnique({
+    where: { id: scheduleId },
+    include: {
+      visits: { orderBy: { sessionNo: 'asc' } },
+    },
+  });
+
+  if (!schedule) {
+    const err = new Error('Schedule not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const removableStatuses = new Set<string>([VisitStatuses.PLANNED, VisitStatuses.REMINDED]);
+  const plannedVisits = schedule.visits.filter((v) => removableStatuses.has(v.status));
+
+  let toCancelIds: number[] = [];
+  if (input.visitIds && input.visitIds.length > 0) {
+    const requestedSet = new Set(input.visitIds);
+    toCancelIds = plannedVisits.filter((v) => requestedSet.has(v.id)).map((v) => v.id);
+  } else if (input.newEndDate) {
+    const cutoff = parseLocalDate(input.newEndDate);
+    toCancelIds = plannedVisits.filter((v) => new Date(v.scheduledDate) > cutoff).map((v) => v.id);
+  } else if (input.removeSessions && input.removeSessions > 0) {
+    const descPlanned = [...plannedVisits].sort((a, b) => b.sessionNo - a.sessionNo);
+    toCancelIds = descPlanned.slice(0, input.removeSessions).map((v) => v.id);
+  }
+
+  if (toCancelIds.length === 0) {
+    const err = new Error('No planned future sessions available to remove');
+    (err as any).statusCode = 400;
+    (err as any).code = 'NO_PLANNED_SESSIONS';
+    throw err;
+  }
+
+  const cancelSet = new Set(toCancelIds);
+  const remainingActive = schedule.visits.filter(
+    (v) => v.status !== VisitStatuses.CANCELLED && !cancelSet.has(v.id)
+  );
+  const newLastDate =
+    remainingActive.length > 0
+      ? remainingActive[remainingActive.length - 1].scheduledDate
+      : schedule.startDate;
+
+  const now = new Date();
+  await prisma.$transaction(async (tx: any) => {
+    await tx.scheduledVisit.updateMany({
+      where: { id: { in: toCancelIds } },
+      data: {
+        status: VisitStatuses.CANCELLED,
+        note: `Reduced: ${input.reason}`,
+        updatedAt: now,
+      },
+    });
+
+    await tx.visitSchedule.update({
+      where: { id: scheduleId },
+      data: {
+        totalSessions: remainingActive.length,
+        endDate: newLastDate,
+        updatedAt: now,
+      },
+    });
+
+    await recomputeCaseAdherence(schedule.caseId, tx);
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'SCHEDULE_REDUCED',
+    entity: 'schedule',
+    entityId: scheduleId,
+    after: { removedCount: toCancelIds.length, reason: input.reason, remainingSessions: remainingActive.length },
+    ip,
+    userAgent,
+  });
+
+  return { removedCount: toCancelIds.length, remainingSessions: remainingActive.length };
 }
 
 /**
@@ -1130,7 +1226,7 @@ export async function switchVisitTherapy(
  */
 export async function assignVisitTherapist(
   visitId: number,
-  input: { therapistId: number | null; roomId?: number | null; applyTo: 'single' | 'future' },
+  input: { therapistId: number | null; roomId?: number | null; applyTo: 'single' | 'future'; reason?: string },
   user: UserContext,
   ip?: string,
   userAgent?: string
@@ -1177,9 +1273,21 @@ export async function assignVisitTherapist(
       data: {
         therapistId: input.therapistId,
         ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
+        ...(input.reason ? { note: `Therapist change (${input.applyTo}): ${input.reason}` } : {}),
         updatedAt: now,
       },
     });
+
+    if (input.applyTo === 'future') {
+      await tx.visitSchedule.update({
+        where: { id: visit.scheduleId },
+        data: {
+          therapistId: input.therapistId,
+          ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
+          updatedAt: now,
+        },
+      });
+    }
   });
 
   await recordAuditLog({
@@ -1187,7 +1295,13 @@ export async function assignVisitTherapist(
     action: 'VISIT_THERAPIST_ASSIGNED',
     entity: 'visit',
     entityId: visitId,
-    after: { therapistId: input.therapistId, roomId: input.roomId, applyTo: input.applyTo, updatedCount: targetVisits.length },
+    after: {
+      therapistId: input.therapistId,
+      roomId: input.roomId,
+      applyTo: input.applyTo,
+      reason: input.reason,
+      updatedCount: targetVisits.length,
+    },
     ip,
     userAgent,
   });

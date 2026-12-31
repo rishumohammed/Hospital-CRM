@@ -62,20 +62,25 @@
           {{ caseData.diagnosis }}
         </p>
         <p v-else class="text-xs text-slate-500 italic">No primary diagnosis recorded yet.</p>
+        <p
+          v-if="diagnoses[0]?.clinicalNotes"
+          class="text-xs text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/60 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/60 whitespace-pre-line"
+        >
+          {{ diagnoses[0].clinicalNotes }}
+        </p>
         <p v-if="caseData.diagnosisUpdatedAt" class="text-xs text-slate-500">
           Updated {{ new Date(caseData.diagnosisUpdatedAt).toLocaleString() }}
           <span v-if="caseData.diagnosisUpdatedBy"> by {{ caseData.diagnosisUpdatedBy.name }}</span>
         </p>
       </div>
 
-      <!-- Full History List -->
-      <div v-if="diagnoses.length === 0" class="bg-white dark:bg-slate-800 rounded-2xl p-10 text-center border border-slate-200 dark:border-slate-700">
-        <p class="text-sm text-slate-500">No diagnosis history entries recorded yet.</p>
-      </div>
-
-      <div v-else class="space-y-3">
+      <!-- Previous History List (skip latest entry already shown above) -->
+      <div v-if="previousDiagnoses.length > 0" class="space-y-3">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Previous Diagnoses
+        </p>
         <div
-          v-for="d in diagnoses"
+          v-for="d in previousDiagnoses"
           :key="d.id"
           class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2"
         >
@@ -119,6 +124,7 @@ const loading = ref(true);
 const caseData = ref<any>(null);
 
 const diagnoses = computed(() => caseData.value?.diagnoses || []);
+const previousDiagnoses = computed(() => diagnoses.value.slice(1));
 
 function formatDiagnosisType(type: string) {
   if (!type) return 'Provisional';

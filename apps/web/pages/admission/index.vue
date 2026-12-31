@@ -143,18 +143,26 @@
             </div>
 
             <!-- Meta details -->
-            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-2">
-              <span class="flex items-center gap-1">
-                <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5" />
-                {{ c.patient?.mobileNorm }}
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-2">
+              <span class="inline-flex items-center gap-1">
+                <UIcon name="i-heroicons-phone" class="w-3.5 h-3.5 text-slate-400" />
+                <span>{{ c.patient?.mobileNorm }}</span>
               </span>
-              <span>•</span>
-              <span>Coordinator: {{ c.owner?.name || 'Unassigned' }}</span>
-              <span v-if="c.treatingDoctor">•</span>
-              <span v-if="c.treatingDoctor">Doctor: Dr. {{ c.treatingDoctor.name }}</span>
-              <span v-if="c.admissionDate">•</span>
-              <span v-if="c.admissionDate" class="text-emerald-700 dark:text-emerald-400 font-semibold">
-                Admitted: {{ new Date(c.admissionDate).toLocaleDateString() }}
+              <span class="inline-flex items-center gap-1">
+                <UIcon name="i-heroicons-user" class="w-3.5 h-3.5 text-slate-400" />
+                <span>Coordinator: <strong class="font-medium text-slate-700 dark:text-slate-300">{{ c.owner?.name || 'Unassigned' }}</strong></span>
+              </span>
+              <span v-if="c.treatingDoctor" class="inline-flex items-center gap-1">
+                <UIcon name="i-heroicons-academic-cap" class="w-3.5 h-3.5 text-slate-400" />
+                <span>Senior Consultant: <strong class="font-medium text-slate-700 dark:text-slate-300">Dr. {{ c.treatingDoctor.name }}</strong></span>
+              </span>
+              <span v-if="c.dutyDoctor" class="inline-flex items-center gap-1">
+                <UIcon name="i-heroicons-user-circle" class="w-3.5 h-3.5 text-slate-400" />
+                <span>IPD Doctor: <strong class="font-medium text-slate-700 dark:text-slate-300">Dr. {{ c.dutyDoctor.name }}</strong></span>
+              </span>
+              <span v-if="c.admissionDate" class="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                <UIcon name="i-heroicons-calendar" class="w-3.5 h-3.5" />
+                <span>Admitted {{ new Date(c.admissionDate).toLocaleDateString() }}</span>
               </span>
             </div>
 
@@ -207,69 +215,6 @@
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center space-x-2 self-end md:self-center flex-wrap gap-y-2">
-          <a
-            :href="`tel:${c.patient?.mobileNorm}`"
-            class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 min-h-[44px]"
-          >
-            <UIcon name="i-heroicons-phone" class="w-4 h-4" />
-            <span>Call</span>
-          </a>
-
-          <UButton
-            v-if="canRecordBp"
-            @click="openBpModal(c)"
-            color="teal"
-            variant="soft"
-            icon="i-heroicons-heart"
-            class="min-h-[44px]"
-          >
-            Record BP
-          </UButton>
-
-          <UButton
-            v-if="canEditDiagnosis"
-            @click="openDiagnosisModal(c)"
-            color="indigo"
-            variant="soft"
-            icon="i-heroicons-document-text"
-            class="min-h-[44px]"
-          >
-            Diagnosis
-          </UButton>
-
-          <UButton
-            v-if="canLogCall"
-            @click="openLogCall(c)"
-            color="teal"
-            variant="soft"
-            class="min-h-[44px]"
-            icon="i-heroicons-clipboard-document-list"
-          >
-            Log Call / Follow-up
-          </UButton>
-
-          <UButton
-            v-if="canAdvanceStage"
-            @click="openDischargeModal(c)"
-            color="rose"
-            variant="soft"
-            icon="i-heroicons-arrow-right-on-rectangle"
-            class="min-h-[44px]"
-          >
-            Discharge
-          </UButton>
-
-          <NuxtLink
-            :to="`/cases/${c.id}?from=admission`"
-            class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center gap-1 min-h-[44px]"
-          >
-            <span>View</span>
-            <UIcon name="i-heroicons-chevron-right" class="w-4 h-4" />
-          </NuxtLink>
         </div>
       </div>
 
@@ -391,32 +336,6 @@
       </div>
     </UModal>
 
-    <!-- Log Call Slide-over Drawer -->
-    <InteractionLogCallDrawer
-      :is-open="showLogCall"
-      :case-id="callCase?.id"
-      :recipient-name="callCase?.patient?.name"
-      :recipient-phone="callCase?.patient?.mobileNorm"
-      @close="showLogCall = false"
-      @call-logged="handleCallLogged"
-    />
-
-    <CasesRecordBpModal
-      v-model="showBpModal"
-      :case-id="clinicalCase?.id || null"
-      :patient-name="clinicalCase?.patient?.name"
-      default-context="inpatient_round"
-      @saved="fetchCases"
-    />
-
-    <CasesRecordDiagnosisModal
-      v-model="showDiagnosisModal"
-      :case-id="clinicalCase?.id || null"
-      :patient-name="clinicalCase?.patient?.name"
-      :initial-diagnosis="clinicalCase?.diagnosis"
-      @saved="fetchCases"
-    />
-
     <CasesDischargeSummaryModal
       v-model="showDischargeSummaryModal"
       :case-id="dischargedCaseId"
@@ -435,44 +354,8 @@ const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 
-const showLogCall = ref(false);
-const callCase = ref<any>(null);
-
-const showBpModal = ref(false);
-const showDiagnosisModal = ref(false);
-const clinicalCase = ref<any>(null);
-
 const canManageTasks = computed(() => authStore.hasPermission('task.manage'));
-const canLogCall = computed(() => authStore.hasPermission('interaction.create'));
 const canAdvanceStage = computed(() => authStore.hasPermission('case.edit'));
-const canEditDiagnosis = computed(() =>
-  ['doctor', 'owner', 'admin', 'center_head'].includes(authStore.user?.roleCode || '')
-);
-const canRecordBp = computed(() =>
-  ['doctor', 'owner', 'admin', 'center_head', 'admission_specialist', 'aftercare_executive', 'treatment_followup_executive'].includes(authStore.user?.roleCode || '') ||
-  authStore.hasPermission('case.edit')
-);
-
-function openBpModal(c: any) {
-  clinicalCase.value = c;
-  showBpModal.value = true;
-}
-
-function openDiagnosisModal(c: any) {
-  clinicalCase.value = c;
-  showDiagnosisModal.value = true;
-}
-
-function openLogCall(c: any) {
-  callCase.value = c;
-  showLogCall.value = true;
-}
-
-function handleCallLogged() {
-  showLogCall.value = false;
-  fetchCases();
-  fetchReport();
-}
 
 async function markTaskComplete(taskId: number) {
   try {

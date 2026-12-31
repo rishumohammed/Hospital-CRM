@@ -1,4 +1,5 @@
 import { prisma } from '../../database/client';
+import { getUserBranchWhere } from '../rbac/scope';
 import { parseBoundaryInTz } from '../../utils/date';
 import {
   calculateLineGst,
@@ -123,8 +124,9 @@ export async function listInvoices(
 
   const where: any = {};
 
-  if (filters.branchId) {
-    where.branchId = Number(filters.branchId);
+  const branchWhere = getUserBranchWhere(user, filters.branchId);
+  if (branchWhere !== undefined) {
+    where.branchId = branchWhere;
   }
   if (filters.status && filters.status !== 'all') {
     if (filters.status === 'overdue') {
@@ -164,7 +166,7 @@ export async function listInvoices(
   }
 
   const summaryWhere: any = { status: { not: 'void' } };
-  if (filters.branchId) summaryWhere.branchId = Number(filters.branchId);
+  if (branchWhere !== undefined) summaryWhere.branchId = branchWhere;
 
   const [items, total, agg, overdueAgg] = await Promise.all([
     prisma.invoice.findMany({

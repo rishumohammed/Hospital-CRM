@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scopeWhere, getEffectiveScope, UserContext } from './scope';
+import { scopeWhere, getEffectiveScope, intersectBranchFilter, getUserBranchWhere, UserContext } from './scope';
 import { Permissions, Scopes } from '@hospital-crm/shared';
 
 describe('RBAC scopeWhere & getEffectiveScope', () => {
@@ -137,6 +137,51 @@ describe('RBAC scopeWhere & getEffectiveScope', () => {
         },
       },
       archivedAt: null,
+    });
+  });
+
+  it('intersectBranchFilter prevents branch-scoped users from querying other branches', () => {
+    const branchManager: UserContext = {
+      ...baseAdmin,
+      roleCode: 'center_head',
+      branchIds: [1, 3],
+      permissions: { [Permissions.LEAD_VIEW]: Scopes.BRANCH },
+    };
+
+    expect(intersectBranchFilter({ in: [1, 3] }, 3, branchManager, Permissions.LEAD_VIEW)).toBe(3);
+    expect(intersectBranchFilter({ in: [1, 3] }, 2, branchManager, Permissions.LEAD_VIEW)).toBe(-1);
+    expect(intersectBranchFilter({ in: [1, 3] }, undefined, branchManager, Permissions.LEAD_VIEW)).toEqual({ in: [1, 3] });
+    expect(intersectBranchFilter(undefined, 2, baseOwner, Permissions.LEAD_VIEW)).toBe(2);
+  });
+
+  it('getUserBranchWhere restricts non-admin users to their assigned branches', () => {
+    const branchStaff: UserContext = {
+      ...baseTelecaller,
+      roleCode: 'reception',
+      branchIds: [2],
+    };
+
+    expect(getUserBranchWhere(branchStaff)).toEqual({ in: [2] });
+    expect(getUserBranchWhere(branchStaff, 2)).toBe(2);
+    expect(getUserBranchWhere(branchStaff, 1)).toBe(-1);
+    expect(getUserBranchWhere(baseOwner)).toBeUndefined();
+    expect(getUserBranchWhere(baseOwner, 2)).toBe(2);
+  });
+
+  it('order branch scope includes direct order.branchId', () => {
+    const branchUser: UserContext = {
+      ...baseTelecaller,
+      roleCode: 'center_head',
+      branchIds: [2],
+      permissions: { [Permissions.ORDER_VIEW]: Scopes.BRANCH },
+    };
+    const where = scopeWhere(branchUser, 'order');
+    expect(where).toEqual({
+      OR: [
+        { branchId: { in: [2] } },
+        { lead: { branchId: { in: [2] } } },
+        { createdBy: { userBranches: { some: { branchId: { in: [2] } } } } },
+      ],
     });
   });
 });

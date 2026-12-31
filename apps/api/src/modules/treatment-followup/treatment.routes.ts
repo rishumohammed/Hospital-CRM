@@ -7,6 +7,7 @@ import {
   pauseScheduleSchema,
   createExtensionRequestSchema,
   decideExtensionRequestSchema,
+  reduceScheduleSchema,
   markVisitAttendanceSchema,
   rescheduleVisitSchema,
   shiftVisitsSchema,
@@ -22,6 +23,7 @@ import {
   pauseSchedule,
   resumeSchedule,
   extendSchedule,
+  reduceSchedule,
   decideExtensionRequest,
   listPendingExtensionRequests,
   completeSchedule,
@@ -265,6 +267,40 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
         const statusCode = isCreated ? 201 : 200;
         const payload = (result && 'request' in result && result.request) ? result.request : result;
         return reply.status(statusCode).send(payload);
+      }
+    );
+
+    // Reduce / trim schedule sessions
+    authGroup.post(
+      '/schedules/:id/reduce',
+      { preHandler: [requirePermission(Permissions.SCHEDULE_MANAGE, 'schedule')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const scheduleId = parseInt(id, 10);
+        if (isNaN(scheduleId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Schedule ID must be an integer' },
+          });
+        }
+
+        const parseResult = reduceScheduleSchema.safeParse(req.body);
+        if (!parseResult.success) {
+          return reply.status(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: parseResult.error.errors[0]?.message || 'Invalid reduce schedule payload',
+            },
+          });
+        }
+
+        const result = await reduceSchedule(
+          scheduleId,
+          parseResult.data,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
       }
     );
 

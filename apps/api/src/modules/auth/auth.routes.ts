@@ -79,7 +79,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     });
 
-    if (!user || user.status !== 'active') {
+    if (!user || user.status !== 'active' || user.email.endsWith('@internal.local')) {
       const { locked, remainingAttempts } = recordFailedAttempt(identifier);
       await logAudit(prisma, {
         action: 'LOGIN_FAILED_NOT_FOUND',

@@ -137,6 +137,14 @@
 
             <div class="flex items-center gap-2">
               <button
+                v-if="getPanelSubTests(lab.testName).length > 0"
+                type="button"
+                @click="loadPanelSubTestsIntoDraft(lab.id, lab.testName)"
+                class="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
+              >
+                Load Panel Sub-Tests ({{ getPanelSubTests(lab.testName).length }})
+              </button>
+              <button
                 type="button"
                 @click="addRow(lab.id)"
                 class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
@@ -377,21 +385,55 @@ const patientAgeDisplay = computed(() => {
   return age >= 0 ? `${age} yrs` : '—';
 });
 
-function createBlankRow(defaultParam = ''): ReportRow {
+function createBlankRow(defaultParam = '', defaultUnit = '', defaultRange = ''): ReportRow {
   return {
     parameter: defaultParam,
     value: '',
-    unit: '',
-    referenceRange: '',
+    unit: defaultUnit,
+    referenceRange: defaultRange,
     flag: 'Normal',
   };
 }
 
-function parseClinicalNotesToDraft(lab: any): DraftReport {
+interface CatalogEntry {
+  unit?: string;
+  referenceRange?: string;
+  subTests?: Array<{ name: string; unit?: string | null; referenceRange?: string | null }>;
+}
+
+const catalogLookup = ref<Map<string, CatalogEntry>>(new Map());
+
+function getPanelSubTests(testName: string) {
+  const entry = catalogLookup.value.get(String(testName || '').trim().toLowerCase());
+  return entry?.subTests || [];
+}
+
+function buildRowsFromCatalog(testName: string, catalogDefaults?: CatalogEntry): ReportRow[] {
+  if (catalogDefaults?.subTests && catalogDefaults.subTests.length > 0) {
+    return catalogDefaults.subTests.map((sub) =>
+      createBlankRow(sub.name, sub.unit || '', sub.referenceRange || '')
+    );
+  }
+  return [createBlankRow(testName || '', catalogDefaults?.unit || '', catalogDefaults?.referenceRange || '')];
+}
+
+function loadPanelSubTestsIntoDraft(labId: number, testName: string) {
+  const entry = catalogLookup.value.get(String(testName || '').trim().toLowerCase());
+  if (!entry?.subTests?.length) return;
+  if (!draftReports[labId]) {
+    draftReports[labId] = { rows: [], impression: '' };
+  }
+  draftReports[labId].rows = buildRowsFromCatalog(testName, entry);
+}
+
+function parseClinicalNotesToDraft(
+  lab: any,
+  catalogDefaults?: CatalogEntry
+): DraftReport {
   const raw = (lab.clinicalNotes || '').trim();
   if (!raw) {
     return {
-      rows: [createBlankRow(lab.testName || '')],
+      rows: buildRowsFromCatalog(lab.testName || '', catalogDefaults),
       impression: '',
     };
   }
@@ -408,7 +450,7 @@ function parseClinicalNotesToDraft(lab: any): DraftReport {
               referenceRange: String(r.referenceRange || ''),
               flag: String(r.flag ?? 'Normal'),
             }))
-          : [createBlankRow(lab.testName || '')],
+          : buildRowsFromCatalog(lab.testName || '', catalogDefaults),
         impression: String(parsed.impression || ''),
       };
     }
@@ -417,7 +459,7 @@ function parseClinicalNotesToDraft(lab: any): DraftReport {
   }
 
   return {
-    rows: [createBlankRow(lab.testName || '')],
+    rows: buildRowsFromCatalog(lab.testName || '', catalogDefaults),
     impression: raw,
   };
 }
@@ -476,12 +518,28 @@ async function fetchCaseLabs() {
     const headers: Record<string, string> = {};
     if (authStore.token) headers['authorization'] = `Bearer ${authStore.token}`;
 
-    const res = await $fetch<any>(`${apiBase}/cases/${caseId.value}/labs`, { headers });
+    const [res, catalogRes] = await Promise.all([
+      $fetch<any>(`${apiBase}/cases/${caseId.value}/labs`, { headers }),
+      $fetch<any>(`${apiBase}/lab-tests?includeInactive=true`, { headers }).catch(() => ({ data: [] })),
+    ]);
     labs.value = Array.isArray(res?.labs) ? res.labs : [];
     caseInfo.value = res?.caseInfo || null;
 
+    const map = new Map<string, CatalogEntry>();
+    for (const item of catalogRes?.data || []) {
+      if (item?.name) {
+        map.set(String(item.name).trim().toLowerCase(), {
+          unit: item.unit || '',
+          referenceRange: item.referenceRange || '',
+          subTests: Array.isArray(item.subTests) ? item.subTests : [],
+        });
+      }
+    }
+    catalogLookup.value = map;
+
     for (const lab of labs.value) {
-      draftReports[lab.id] = parseClinicalNotesToDraft(lab);
+      const defaults = map.get(String(lab.testName || '').trim().toLowerCase());
+      draftReports[lab.id] = parseClinicalNotesToDraft(lab, defaults);
     }
   } catch (err: any) {
     loadError.value = err?.data?.error?.message || err?.message || 'Failed to load prescribed lab tests.';

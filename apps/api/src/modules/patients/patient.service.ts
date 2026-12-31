@@ -1,5 +1,5 @@
 import { prisma } from '../../database/client';
-import { UserContext } from '../rbac/scope';
+import { UserContext, getUserBranchWhere } from '../rbac/scope';
 import { normalizePhoneNumber, maskPhoneNumber } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
 
@@ -21,12 +21,9 @@ export async function listPatients(params: ListPatientsParams, user: UserContext
   };
 
   // Branch filtering / scope
-  if (params.branchId) {
-    where.branchId = params.branchId;
-  } else if (user.roleCode !== 'owner' && user.roleCode !== 'admin' && user.roleCode !== 'auditor') {
-    if (user.branchIds && user.branchIds.length > 0) {
-      where.branchId = { in: user.branchIds };
-    }
+  const branchWhere = getUserBranchWhere(user, params.branchId);
+  if (branchWhere !== undefined) {
+    where.branchId = branchWhere;
   }
 
   // Doctor scope and care status filtering

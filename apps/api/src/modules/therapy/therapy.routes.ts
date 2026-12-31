@@ -39,12 +39,15 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
           category?: 'therapy' | 'physiotherapy';
           therapistId?: string;
         };
-        const result = await getDailyTimetable({
-          date: query.date,
-          branchId: query.branchId ? Number(query.branchId) : undefined,
-          category: query.category === 'physiotherapy' || query.category === 'therapy' ? query.category : undefined,
-          therapistId: query.therapistId ? Number(query.therapistId) : undefined,
-        });
+        const result = await getDailyTimetable(
+          {
+            date: query.date,
+            branchId: query.branchId ? Number(query.branchId) : undefined,
+            category: query.category === 'physiotherapy' || query.category === 'therapy' ? query.category : undefined,
+            therapistId: query.therapistId ? Number(query.therapistId) : undefined,
+          },
+          req.user
+        );
         return reply.send(result);
       }
     );
@@ -56,16 +59,19 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
       { preHandler: [requirePermission(Permissions.THERAPY_VIEW)] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
-        const result = await listTherapySessions({
-          date: query.date,
-          executionStatus: query.executionStatus,
-          paymentStatus: query.paymentStatus,
-          therapyId: query.therapyId ? Number(query.therapyId) : undefined,
-          therapistId: query.therapistId ? Number(query.therapistId) : undefined,
-          branchId: query.branchId ? Number(query.branchId) : undefined,
-          category: query.category === 'physiotherapy' ? 'physiotherapy' : query.category === 'therapy' ? 'therapy' : undefined,
-          search: query.search,
-        });
+        const result = await listTherapySessions(
+          {
+            date: query.date,
+            executionStatus: query.executionStatus,
+            paymentStatus: query.paymentStatus,
+            therapyId: query.therapyId ? Number(query.therapyId) : undefined,
+            therapistId: query.therapistId ? Number(query.therapistId) : undefined,
+            branchId: query.branchId ? Number(query.branchId) : undefined,
+            category: query.category === 'physiotherapy' ? 'physiotherapy' : query.category === 'therapy' ? 'therapy' : undefined,
+            search: query.search,
+          },
+          req.user
+        );
         return reply.send(result);
       }
     );

@@ -7,6 +7,7 @@ import {
   UpdateExpenseHeaderInput,
 } from '@hospital-crm/shared';
 import { FinanceUserContext } from './invoice.service';
+import { getUserBranchWhere, UserContext } from '../rbac/scope';
 
 async function generateExpenseNumber(tx: any): Promise<string> {
   const now = new Date();
@@ -26,11 +27,14 @@ async function generateExpenseNumber(tx: any): Promise<string> {
   return `${prefix}${String(nextSeq).padStart(4, '0')}`;
 }
 
-export async function getAccountsSummary(filters: {
-  branchId?: number;
-  fromDate?: string;
-  toDate?: string;
-}) {
+export async function getAccountsSummary(
+  filters: {
+    branchId?: number;
+    fromDate?: string;
+    toDate?: string;
+  },
+  user?: UserContext
+) {
   const paymentWhere: any = {
     invoice: { status: { not: 'void' } },
   };
@@ -40,10 +44,11 @@ export async function getAccountsSummary(filters: {
     balanceDue: { gt: 0 },
   };
 
-  if (filters.branchId) {
-    paymentWhere.branchId = Number(filters.branchId);
-    expenseWhere.branchId = Number(filters.branchId);
-    invoiceWhere.branchId = Number(filters.branchId);
+  const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
+  if (branchWhere !== undefined) {
+    paymentWhere.branchId = branchWhere;
+    expenseWhere.branchId = branchWhere;
+    invoiceWhere.branchId = branchWhere;
   }
 
   if (filters.fromDate || filters.toDate) {
@@ -147,22 +152,26 @@ export async function getAccountsSummary(filters: {
   };
 }
 
-export async function getAccountsLedger(filters: {
-  branchId?: number;
-  direction?: 'all' | 'inflow' | 'outflow';
-  paymentMethod?: string;
-  fromDate?: string;
-  toDate?: string;
-  search?: string;
-}) {
+export async function getAccountsLedger(
+  filters: {
+    branchId?: number;
+    direction?: 'all' | 'inflow' | 'outflow';
+    paymentMethod?: string;
+    fromDate?: string;
+    toDate?: string;
+    search?: string;
+  },
+  user?: UserContext
+) {
   const paymentWhere: any = {
     invoice: { status: { not: 'void' } },
   };
   const expenseWhere: any = {};
 
-  if (filters.branchId) {
-    paymentWhere.branchId = Number(filters.branchId);
-    expenseWhere.branchId = Number(filters.branchId);
+  const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
+  if (branchWhere !== undefined) {
+    paymentWhere.branchId = branchWhere;
+    expenseWhere.branchId = branchWhere;
   }
   if (filters.paymentMethod && filters.paymentMethod !== 'all') {
     paymentWhere.paymentMethod = filters.paymentMethod;
@@ -327,17 +336,21 @@ export async function deleteAccountExpense(id: number) {
   return { deleted: true };
 }
 
-export async function listExpenses(filters: {
-  branchId?: number;
-  expenseHeaderId?: number;
-  category?: string;
-  paymentMethod?: string;
-  fromDate?: string;
-  toDate?: string;
-  search?: string;
-}) {
+export async function listExpenses(
+  filters: {
+    branchId?: number;
+    expenseHeaderId?: number;
+    category?: string;
+    paymentMethod?: string;
+    fromDate?: string;
+    toDate?: string;
+    search?: string;
+  },
+  user?: UserContext
+) {
   const where: any = {};
-  if (filters.branchId) where.branchId = Number(filters.branchId);
+  const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
+  if (branchWhere !== undefined) where.branchId = branchWhere;
   if (filters.expenseHeaderId) where.expenseHeaderId = Number(filters.expenseHeaderId);
   if (filters.category && filters.category !== 'all') where.category = filters.category;
   if (filters.paymentMethod && filters.paymentMethod !== 'all') where.paymentMethod = filters.paymentMethod;

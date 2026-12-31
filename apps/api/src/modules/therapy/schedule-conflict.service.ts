@@ -81,6 +81,9 @@ export async function assertNoTimeOverlap(
   txOrPrisma: any,
   input: TimeOverlapCheckInput
 ): Promise<void> {
+  if (input.windowStart === 'TBD' || input.windowEnd === 'TBD') {
+    return;
+  }
   const { start: dayStart, end: dayEnd } = dayRangeInTz(input.scheduledDate);
 
   const target = resolveTimeWindowMinutes(
@@ -154,6 +157,7 @@ export async function assertNoTimeOverlap(
   }
 
   for (const v of visits) {
+    if (v.windowStart === 'TBD' || v.windowEnd === 'TBD') continue;
     const existing = resolveTimeWindowMinutes(
       new Date(v.scheduledDate),
       v.schedule?.durationMinutes || 60,

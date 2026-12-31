@@ -1,5 +1,5 @@
 import { prisma } from '../../database/client';
-import { UserContext, scopeWhere } from '../rbac/scope';
+import { UserContext, scopeWhere, intersectBranchFilter } from '../rbac/scope';
 import { maskPhoneNumber, Permissions, CareTypes, CaseStages } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
 import { getCasePrescriptions } from './case-pharmacy.service';
@@ -124,7 +124,10 @@ export async function listCases(
   }
 
   if (params.branchId) {
-    where.branchId = params.branchId;
+    where.branchId = intersectBranchFilter(where.branchId, params.branchId, user, [
+      Permissions.CASE_VIEW,
+      Permissions.OPD_VIEW,
+    ]);
   }
 
   if (params.departmentId) {
@@ -376,14 +379,26 @@ export async function getCaseById(
         orderBy: { createdAt: 'desc' },
         include: {
           therapy: true,
+          therapist: { select: { id: true, name: true } },
           visits: {
             orderBy: { sessionNo: 'asc' },
             include: {
+              therapy: true,
               marker: { select: { id: true, name: true } },
               therapist: { select: { id: true, name: true } },
               missedReason: true,
             },
           },
+        },
+      },
+      therapySessions: {
+        orderBy: { scheduledDate: 'desc' },
+        include: {
+          therapy: {
+            select: { id: true, code: true, labelEn: true, category: true, durationMinutes: true },
+          },
+          therapist: { select: { id: true, name: true } },
+          room: { select: { id: true, roomNumber: true, floor: true } },
         },
       },
     },
@@ -753,6 +768,8 @@ export interface AdvanceStageInput {
   closureCodeId?: number | null;
   bedId?: number | null;
   wardBed?: string | null;
+  treatingDoctorId?: number | null;
+  dutyDoctorId?: number | null;
   careType?: string;
   note?: string;
 }
@@ -831,6 +848,8 @@ export async function advanceCaseStage(
   if (input.emergencyReason !== undefined) updateData.emergencyReason = input.emergencyReason;
   if (input.notStartedReasonId !== undefined) updateData.notStartedReasonId = input.notStartedReasonId;
   if (input.closureCodeId !== undefined) updateData.closureCodeId = input.closureCodeId;
+  if (input.treatingDoctorId !== undefined) updateData.treatingDoctorId = input.treatingDoctorId;
+  if (input.dutyDoctorId !== undefined) updateData.dutyDoctorId = input.dutyDoctorId;
   if (input.careType !== undefined) {
     updateData.careType = input.careType;
     if (input.careType === CareTypes.IN_PATIENT) {

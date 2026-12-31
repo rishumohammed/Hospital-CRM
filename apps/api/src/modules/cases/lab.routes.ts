@@ -219,17 +219,31 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
     const upsertLabTestSchema = z.object({
       name: z.string().trim().min(2, 'Test name is required').max(150),
       category: z.enum(['blood_test', 'scan', 'x_ray', 'urine', 'other']).optional().default('blood_test'),
+      unit: z.string().trim().max(50).optional().nullable(),
+      referenceRange: z.string().trim().max(150).optional().nullable(),
+      parentId: z.coerce.number().int().positive().optional().nullable(),
+      sortOrder: z.coerce.number().int().min(0).optional().default(0),
       sacCode: z.string().trim().max(20).optional().default('999312'),
       gstRate: z.coerce.number().min(0).max(100).optional().default(0),
       price: z.coerce.number().min(0).optional().default(0),
       isActive: z.boolean().optional().default(true),
     });
 
+    const labTestInclude = {
+      parent: { select: { id: true, name: true } },
+      subTests: {
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }],
+        select: { id: true, name: true, unit: true, referenceRange: true, price: true, sortOrder: true },
+      },
+    };
+
     authGroup.get('/lab-tests', async (req, reply) => {
       const query = req.query as { includeInactive?: string };
       let tests = await prisma.labTest.findMany({
         where: query.includeInactive === 'true' ? {} : { isActive: true },
-        orderBy: [{ name: 'asc' }],
+        include: labTestInclude,
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       });
       if (tests.length === 0) {
         const total = await prisma.labTest.count();
@@ -249,7 +263,8 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
           tests = await prisma.labTest.findMany({
             where: query.includeInactive === 'true' ? {} : { isActive: true },
-            orderBy: [{ name: 'asc' }],
+            include: labTestInclude,
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
           });
         }
       }
@@ -269,7 +284,10 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
             },
           });
         }
-        const created = await prisma.labTest.create({ data: parsed.data });
+        const created = await prisma.labTest.create({
+          data: parsed.data,
+          include: labTestInclude,
+        });
         return reply.status(201).send(created);
       }
     );
@@ -292,9 +310,15 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
             },
           });
         }
+        if (parsed.data.parentId && parsed.data.parentId === testId) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: 'A lab test cannot be its own parent.' },
+          });
+        }
         const updated = await prisma.labTest.update({
           where: { id: testId },
           data: parsed.data,
+          include: labTestInclude,
         });
         return reply.send(updated);
       }

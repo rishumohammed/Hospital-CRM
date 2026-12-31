@@ -491,6 +491,37 @@
               <div class="p-3 rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 font-medium">
                 Moving to <strong>Admitted in IPD</strong> will transfer this patient to the <strong>IPD</strong> section.
               </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                    Senior Consultant
+                  </label>
+                  <select
+                    v-model="advanceForm.treatingDoctorId"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold min-h-[42px]"
+                  >
+                    <option :value="null">-- Unassigned --</option>
+                    <option v-for="doc in doctorsList" :key="doc.id" :value="doc.id">
+                      Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                    IPD Doctor (Duty Doctor)
+                  </label>
+                  <select
+                    v-model="advanceForm.dutyDoctorId"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold min-h-[42px]"
+                  >
+                    <option :value="null">-- Unassigned --</option>
+                    <option v-for="doc in doctorsList" :key="doc.id" :value="doc.id">
+                      Dr. {{ doc.name.replace(/^Dr\.?\s*/i, '') }}{{ doc.dutyDoctor ? ' (IPD)' : '' }}
+                    </option>
+                  </select>
+                </div>
+              </div>
               <div class="space-y-2.5">
                 <div class="flex items-center justify-between">
                   <label class="block text-xs font-semibold uppercase text-slate-500">
@@ -1116,10 +1147,28 @@ const advanceForm = ref({
   depositAmount: undefined as number | undefined,
   bedId: null as number | null,
   wardBed: '',
+  treatingDoctorId: null as number | null,
+  dutyDoctorId: null as number | null,
   emergencyAdmission: false,
   emergencyReason: '',
   note: '',
 });
+
+const doctorsList = ref<any[]>([]);
+
+async function loadDoctorsList() {
+  if (doctorsList.value.length > 0) return;
+  try {
+    const res = await $fetch<any>(`${config.public.apiBase}/users`, {
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+    });
+    const users = Array.isArray(res) ? res : res?.data || [];
+    doctorsList.value = users.filter((u: any) => (u.role?.code || u.roleCode) === 'doctor');
+  } catch (err) {
+    console.error('Failed to load doctors:', err);
+  }
+}
 
 const availableRooms = ref<any[]>([]);
 const loadingAvailableRooms = ref(false);
@@ -1197,6 +1246,8 @@ function openAdvanceModal(c: any, presetStage?: string) {
     depositAmount: c.depositAmount ? Number(c.depositAmount) : undefined,
     bedId: c.bedId || null,
     wardBed: c.wardBed || '',
+    treatingDoctorId: c.treatingDoctorId || c.specialistDoctorId || null,
+    dutyDoctorId: c.dutyDoctorId || null,
     emergencyAdmission: false,
     emergencyReason: '',
     note: '',
@@ -1204,6 +1255,7 @@ function openAdvanceModal(c: any, presetStage?: string) {
   advanceError.value = '';
   showAdvanceModal.value = true;
   loadAvailableRooms(c.branchId);
+  loadDoctorsList();
 }
 
 async function submitAdvanceStage() {
@@ -1222,6 +1274,8 @@ async function submitAdvanceStage() {
         depositAmount: advanceForm.value.depositAmount || undefined,
         bedId: advanceForm.value.bedId || undefined,
         wardBed: advanceForm.value.bedId ? undefined : (advanceForm.value.wardBed || undefined),
+        treatingDoctorId: advanceForm.value.careType === 'in_patient' ? (advanceForm.value.treatingDoctorId || null) : undefined,
+        dutyDoctorId: advanceForm.value.careType === 'in_patient' ? (advanceForm.value.dutyDoctorId || null) : undefined,
         emergencyAdmission: advanceForm.value.emergencyAdmission,
         emergencyReason: advanceForm.value.emergencyReason || undefined,
         note: advanceForm.value.note || undefined,

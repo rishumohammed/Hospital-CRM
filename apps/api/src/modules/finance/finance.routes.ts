@@ -173,11 +173,14 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
       { preHandler: [requirePermission(Permissions.ACCOUNTS_VIEW)] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
-        const summary = await getAccountsSummary({
-          branchId: query.branchId ? Number(query.branchId) : undefined,
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-        });
+        const summary = await getAccountsSummary(
+          {
+            branchId: query.branchId ? Number(query.branchId) : undefined,
+            fromDate: query.fromDate,
+            toDate: query.toDate,
+          },
+          req.user
+        );
         return reply.send(summary);
       }
     );
@@ -187,14 +190,17 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
       { preHandler: [requirePermission(Permissions.ACCOUNTS_VIEW)] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
-        const ledger = await getAccountsLedger({
-          branchId: query.branchId ? Number(query.branchId) : undefined,
-          direction: (query.direction as any) || 'all',
-          paymentMethod: query.paymentMethod,
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          search: query.search,
-        });
+        const ledger = await getAccountsLedger(
+          {
+            branchId: query.branchId ? Number(query.branchId) : undefined,
+            direction: (query.direction as any) || 'all',
+            paymentMethod: query.paymentMethod,
+            fromDate: query.fromDate,
+            toDate: query.toDate,
+            search: query.search,
+          },
+          req.user
+        );
         return reply.send(ledger);
       }
     );
@@ -236,15 +242,18 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
       { preHandler: [requirePermission(Permissions.ACCOUNTS_VIEW)] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
-        const result = await listExpenses({
-          branchId: query.branchId ? Number(query.branchId) : undefined,
-          expenseHeaderId: query.expenseHeaderId ? Number(query.expenseHeaderId) : undefined,
-          category: query.category,
-          paymentMethod: query.paymentMethod,
-          fromDate: query.fromDate,
-          toDate: query.toDate,
-          search: query.search,
-        });
+        const result = await listExpenses(
+          {
+            branchId: query.branchId ? Number(query.branchId) : undefined,
+            expenseHeaderId: query.expenseHeaderId ? Number(query.expenseHeaderId) : undefined,
+            category: query.category,
+            paymentMethod: query.paymentMethod,
+            fromDate: query.fromDate,
+            toDate: query.toDate,
+            search: query.search,
+          },
+          req.user
+        );
         return reply.send(result);
       }
     );

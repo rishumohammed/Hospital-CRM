@@ -15,6 +15,13 @@
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
+        <NuxtLink
+          to="/admin?tab=therapists"
+          class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+        >
+          <UIcon name="i-heroicons-user-group" class="w-4 h-4 text-teal-600" />
+          <span>Manage Therapists</span>
+        </NuxtLink>
         <button
           type="button"
           @click="printTimetable"
@@ -154,8 +161,15 @@
           <div v-for="item in group.items" :key="item.uid" class="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div class="space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
-                  {{ item.startTime }} – {{ item.endTime }}
+                <span
+                  :class="[
+                    'px-2 py-0.5 rounded-md text-xs font-mono font-bold',
+                    item.startTime === 'TBD'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                      : 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100',
+                  ]"
+                >
+                  {{ item.startTime === 'TBD' ? 'Time TBD' : `${item.startTime} – ${item.endTime}` }}
                 </span>
                 <span
                   class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase"
@@ -211,7 +225,7 @@
                 @click="openRescheduleModal(item)"
                 class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 cursor-pointer"
               >
-                Change Time
+                {{ item.startTime === 'TBD' ? 'Assign Time' : 'Change Time' }}
               </button>
             </div>
           </div>
@@ -395,9 +409,17 @@ async function loadTimetable() {
 
 async function loadMeta() {
   try {
-    const [bRes, cRes] = await Promise.all([api.get('/branches'), api.get('/therapy/catalog')]);
+    const [bRes, cRes, tRes] = await Promise.all([
+      api.get('/branches'),
+      api.get('/therapy/catalog'),
+      api.get('/therapists?activeOnly=true').catch(() => ({ data: [] })),
+    ]);
     branches.value = Array.isArray(bRes) ? bRes : bRes?.data || [];
     allCatalog.value = cRes?.data || [];
+    const thList = tRes?.data || [];
+    if (thList.length > 0 && staffList.value.length === 0) {
+      staffList.value = thList;
+    }
   } catch (err) {
     console.error('Failed to load metadata:', err);
   }
@@ -470,8 +492,8 @@ function openRescheduleModal(item: any) {
   activeEntry.value = item;
   modalError.value = '';
   rescheduleForm.newDate = filters.date;
-  rescheduleForm.windowStart = item.startTime || '09:00';
-  rescheduleForm.windowEnd = item.endTime || '10:00';
+  rescheduleForm.windowStart = !item.startTime || item.startTime === 'TBD' ? '09:00' : item.startTime;
+  rescheduleForm.windowEnd = !item.endTime || item.endTime === 'TBD' ? '10:00' : item.endTime;
   rescheduleForm.reason = '';
   showRescheduleModal.value = true;
 }

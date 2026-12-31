@@ -630,4 +630,244 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
   );
+
+  // ==================== THERAPISTS DIRECTORY (NON-LOGIN STAFF, MANAGED BY THERAPIST HEAD) ====================
+
+  const upsertTherapistSchema = z.object({
+    name: z.string().trim().min(2, 'Therapist name is required').max(150),
+    mobile: z.string().trim().max(25).optional().nullable(),
+    category: z.enum(['therapist', 'physiotherapist']).default('therapist'),
+    branchIds: z.array(z.coerce.number().int().positive()).optional().default([]),
+    status: z.enum(['active', 'inactive']).optional().default('active'),
+  });
+
+  async function ensureTherapistRoleId(code: 'therapist' | 'physiotherapist'): Promise<number> {
+    const existing = await prisma.role.findUnique({ where: { code } });
+    if (existing) return existing.id;
+    const created = await prisma.role.create({
+      data: {
+        code,
+        name: code === 'physiotherapist' ? 'Physiotherapist' : 'Therapist',
+      },
+    });
+    return created.id;
+  }
+
+  fastify.get(
+    '/therapists',
+    {
+      preHandler: [
+        requirePermission([
+          Permissions.USER_MANAGE,
+          Permissions.SETTINGS_MANAGE,
+          Permissions.THERAPY_VIEW,
+          Permissions.THERAPY_MANAGE,
+          Permissions.SCHEDULE_VIEW,
+          Permissions.SCHEDULE_MANAGE,
+          Permissions.CASE_VIEW,
+        ]),
+      ],
+    },
+    async (request, reply) => {
+      const query = request.query as { category?: string; branchId?: string; activeOnly?: string };
+      const roleCodes =
+        query.category === 'physiotherapist'
+          ? ['physiotherapist']
+          : query.category === 'therapist'
+          ? ['therapist', 'treatment_followup_executive']
+          : ['therapist', 'physiotherapist', 'treatment_followup_executive'];
+
+      const where: any = {
+        archivedAt: null,
+        role: { code: { in: roleCodes } },
+      };
+      if (query.activeOnly === 'true') {
+        where.status = 'active';
+      }
+      if (query.branchId) {
+        const bId = parseInt(query.branchId, 10);
+        if (!isNaN(bId)) {
+          where.userBranches = { some: { branchId: bId } };
+        }
+      }
+
+      const list = await prisma.user.findMany({
+        where,
+        orderBy: [{ name: 'asc' }],
+        include: {
+          role: { select: { id: true, code: true, name: true } },
+          userBranches: { include: { branch: true } },
+          userTeams: { include: { team: true } },
+        },
+      });
+
+      return reply.send({
+        data: list.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email.endsWith('@internal.local') ? null : u.email,
+          mobile: u.mobile,
+          status: u.status,
+          category: u.role.code === 'physiotherapist' ? 'physiotherapist' : 'therapist',
+          role: u.role,
+          branches: u.userBranches.map((ub) => ub.branch),
+          teams: u.userTeams.map((ut) => ut.team),
+        })),
+      });
+    }
+  );
+
+  fastify.post(
+    '/therapists',
+    {
+      preHandler: [
+        requirePermission([
+          Permissions.USER_MANAGE,
+          Permissions.SETTINGS_MANAGE,
+          Permissions.THERAPY_MANAGE,
+          Permissions.SCHEDULE_MANAGE,
+        ]),
+      ],
+    },
+    async (request, reply) => {
+      const parsed = upsertTherapistSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.errors[0]?.message || 'Invalid therapist payload',
+          },
+        });
+      }
+
+      const data = parsed.data;
+      const roleId = await ensureTherapistRoleId(data.category);
+      const internalEmail = `staff.${data.category}.${Date.now()}.${Math.floor(Math.random() * 10000)}@internal.local`;
+      const randomHash = await hashPassword(`${Date.now()}-${Math.random()}-no-login`);
+
+      const created: any = await prisma.user.create({
+        data: {
+          name: data.name,
+          email: internalEmail,
+          mobile: data.mobile || '',
+          passwordHash: randomHash,
+          roleId,
+          status: data.status,
+          available: data.status === 'active',
+          userBranches: data.branchIds.length
+            ? { create: data.branchIds.map((branchId) => ({ branchId })) }
+            : undefined,
+        },
+        include: {
+          role: { select: { id: true, code: true, name: true } },
+          userBranches: { include: { branch: true } },
+        },
+      });
+
+      await logAudit(prisma, {
+        userId: request.user!.id,
+        action: 'THERAPIST_CREATED',
+        entity: 'user',
+        entityId: created.id,
+        after: { name: created.name, category: data.category, branchIds: data.branchIds },
+        req: request,
+      });
+
+      return reply.status(201).send({
+        id: created.id,
+        name: created.name,
+        email: null,
+        mobile: created.mobile,
+        status: created.status,
+        category: data.category,
+        role: created.role,
+        branches: created.userBranches.map((ub: any) => ub.branch),
+      });
+    }
+  );
+
+  fastify.patch(
+    '/therapists/:id',
+    {
+      preHandler: [
+        requirePermission([
+          Permissions.USER_MANAGE,
+          Permissions.SETTINGS_MANAGE,
+          Permissions.THERAPY_MANAGE,
+          Permissions.SCHEDULE_MANAGE,
+        ]),
+      ],
+    },
+    async (request, reply) => {
+      const id = parseInt((request.params as any).id, 10);
+      if (isNaN(id)) {
+        return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid therapist ID' } });
+      }
+
+      const parsed = upsertTherapistSchema.partial().safeParse(request.body);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: parsed.error.errors[0]?.message || 'Invalid therapist update payload',
+          },
+        });
+      }
+
+      const existing = await prisma.user.findUnique({ where: { id } });
+      if (!existing) {
+        return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Therapist not found' } });
+      }
+
+      const data = parsed.data;
+      const roleId = data.category ? await ensureTherapistRoleId(data.category) : undefined;
+
+      const updated: any = await prisma.$transaction(async (tx) => {
+        if (data.branchIds !== undefined) {
+          await tx.userBranch.deleteMany({ where: { userId: id } });
+          if (data.branchIds.length > 0) {
+            await tx.userBranch.createMany({
+              data: data.branchIds.map((branchId) => ({ userId: id, branchId })),
+            });
+          }
+        }
+
+        return tx.user.update({
+          where: { id },
+          data: {
+            ...(data.name !== undefined ? { name: data.name } : {}),
+            ...(data.mobile !== undefined ? { mobile: data.mobile || '' } : {}),
+            ...(roleId !== undefined ? { role: { connect: { id: roleId } } } : {}),
+            ...(data.status !== undefined
+              ? { status: data.status, available: data.status === 'active' }
+              : {}),
+          },
+          include: {
+            role: { select: { id: true, code: true, name: true } },
+            userBranches: { include: { branch: true } },
+          },
+        });
+      });
+
+      await logAudit(prisma, {
+        userId: request.user!.id,
+        action: 'THERAPIST_UPDATED',
+        entity: 'user',
+        entityId: id,
+        after: { name: updated.name, category: data.category, status: updated.status },
+        req: request,
+      });
+
+      return reply.send({
+        id: updated.id,
+        name: updated.name,
+        email: updated.email.endsWith('@internal.local') ? null : updated.email,
+        mobile: updated.mobile,
+        status: updated.status,
+        category: updated.role.code === 'physiotherapist' ? 'physiotherapist' : 'therapist',
+        role: updated.role,
+        branches: updated.userBranches.map((ub: any) => ub.branch),
+      });
+    }
+  );
 };

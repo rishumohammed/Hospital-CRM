@@ -4,6 +4,7 @@ import { prisma } from '../../database/client';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { maskPhoneNumber, Permissions, CaseStages, LeadStatuses } from '@hospital-crm/shared';
 import { recordAuditLog } from '../audit/audit.service';
+import { getUserBranchWhere } from '../rbac/scope';
 import { notifyTelecallerCheckIn } from '../notifications/celebration.helper';
 
 const appointmentStatusSchema = z.object({
@@ -65,15 +66,13 @@ export const receptionRoutes: FastifyPluginAsync = async (fastify: FastifyInstan
           where.consultationMode = q.consultationMode;
         }
 
-        const roleCode = String(user.roleCode || '').toLowerCase();
-        if (!['owner', 'admin', 'super_admin'].includes(roleCode)) {
-          if (user.branchIds && user.branchIds.length > 0) {
-            where.branchId = { in: user.branchIds };
-          }
-        }
-        if (q.branchId) {
-          const bId = parseInt(q.branchId, 10);
-          if (!isNaN(bId)) where.branchId = bId;
+        const requestedBranchId = q.branchId ? parseInt(q.branchId, 10) : undefined;
+        const branchWhere = getUserBranchWhere(
+          user,
+          requestedBranchId && !isNaN(requestedBranchId) ? requestedBranchId : undefined
+        );
+        if (branchWhere !== undefined) {
+          where.branchId = branchWhere;
         }
 
         if (q.search && q.search.trim()) {

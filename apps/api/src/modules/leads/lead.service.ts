@@ -1,5 +1,5 @@
 import { prisma } from '../../database/client';
-import { UserContext, scopeWhere, hasPermission, getEffectiveScope } from '../rbac/scope';
+import { UserContext, scopeWhere, hasPermission, getEffectiveScope, intersectBranchFilter } from '../rbac/scope';
 import {
   normalizePhoneNumber,
   maskPhoneNumber,
@@ -747,7 +747,12 @@ export async function listLeads(
     where.departmentId = params.departmentId;
   }
   if (params.branchId) {
-    where.branchId = params.branchId;
+    where.branchId = intersectBranchFilter(
+      where.branchId,
+      params.branchId,
+      user,
+      targetLeadType === 'product' ? Permissions.PRODUCT_LEAD_VIEW : Permissions.LEAD_VIEW
+    );
   }
   if (params.unassigned) {
     where.ownerId = null;

@@ -373,6 +373,8 @@ export const advanceCaseStageSchema = z.object({
   closureCodeId: z.number().int().positive().optional().nullable(),
   bedId: z.number().int().positive().optional().nullable(),
   wardBed: z.string().max(120).optional().nullable(),
+  treatingDoctorId: z.number().int().positive().optional().nullable(),
+  dutyDoctorId: z.number().int().positive().optional().nullable(),
   careType: z
     .enum([
       CareTypes.CONSULTATION_ONLY,
@@ -708,14 +710,18 @@ export const createVisitScheduleSchema = z
     endDate: z.string().optional().nullable(),
     total_sessions: z.number().int().positive().max(150).optional().nullable(),
     totalSessions: z.number().int().positive().max(150).optional().nullable(),
-    window_start: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format HH:MM').default('09:00'),
-    windowStart: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format HH:MM').optional(),
-    window_end: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format HH:MM').default('11:00'),
-    windowEnd: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid time format HH:MM').optional(),
+    window_start: z.string().regex(/^(TBD|([0-1]?[0-9]|2[0-3]):[0-5][0-9])$/, 'Invalid time format HH:MM').default('09:00'),
+    windowStart: z.string().regex(/^(TBD|([0-1]?[0-9]|2[0-3]):[0-5][0-9])$/, 'Invalid time format HH:MM').optional(),
+    window_end: z.string().regex(/^(TBD|([0-1]?[0-9]|2[0-3]):[0-5][0-9])$/, 'Invalid time format HH:MM').default('11:00'),
+    windowEnd: z.string().regex(/^(TBD|([0-1]?[0-9]|2[0-3]):[0-5][0-9])$/, 'Invalid time format HH:MM').optional(),
     duration_minutes: z.number().int().positive().default(60),
     durationMinutes: z.number().int().positive().optional(),
     doctor_id: z.number().int().positive().optional().nullable(),
     doctorId: z.number().int().positive().optional().nullable(),
+    therapist_id: z.number().int().positive().optional().nullable(),
+    therapistId: z.number().int().positive().optional().nullable(),
+    room_id: z.number().int().positive().optional().nullable(),
+    roomId: z.number().int().positive().optional().nullable(),
     notes: z.string().max(1000).optional().nullable(),
   })
   .refine(
@@ -812,6 +818,23 @@ export const createExtensionRequestSchema = z.object({
 );
 
 export type CreateExtensionRequestInput = z.infer<typeof createExtensionRequestSchema>;
+
+export const reduceScheduleSchema = z
+  .object({
+    removeSessions: z.number().int().positive().max(150).optional(),
+    newEndDate: z.string().optional(),
+    visitIds: z.array(z.number().int().positive()).optional(),
+    reason: z.string().trim().min(2, 'Reason for reducing schedule is required').max(500),
+  })
+  .refine(
+    (data) =>
+      (data.removeSessions !== undefined && data.removeSessions > 0) ||
+      Boolean(data.newEndDate) ||
+      Boolean(data.visitIds && data.visitIds.length > 0),
+    { message: 'Provide removeSessions, newEndDate, or visitIds' }
+  );
+
+export type ReduceScheduleInput = z.infer<typeof reduceScheduleSchema>;
 
 export const decideExtensionRequestSchema = z.object({
   decision: z.enum([ExtensionRequestStatuses.APPROVED, ExtensionRequestStatuses.REJECTED]),
@@ -1518,6 +1541,7 @@ export const assignVisitTherapistSchema = z.object({
   therapistId: z.coerce.number().int().positive().nullable(),
   roomId: z.coerce.number().int().positive().optional().nullable(),
   applyTo: z.enum(['single', 'future']).default('single'),
+  reason: z.string().trim().max(500).optional(),
 });
 
 export type SwitchVisitTherapyInput = z.infer<typeof switchVisitTherapySchema>;

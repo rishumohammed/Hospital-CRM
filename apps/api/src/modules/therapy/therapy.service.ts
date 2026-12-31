@@ -10,6 +10,7 @@ import {
   UpsertTreatmentPackageInput,
 } from '@hospital-crm/shared';
 import { createInvoice } from '../finance/invoice.service';
+import { getUserBranchWhere, UserContext } from '../rbac/scope';
 
 async function generateSessionNumber(tx: any): Promise<string> {
   const now = new Date();
@@ -29,19 +30,23 @@ async function generateSessionNumber(tx: any): Promise<string> {
   return `${prefix}${String(nextSeq).padStart(4, '0')}`;
 }
 
-export async function listTherapySessions(filters: {
-  date?: string;
-  executionStatus?: string;
-  paymentStatus?: string;
-  therapyId?: number;
-  therapistId?: number;
-  branchId?: number;
-  category?: 'therapy' | 'physiotherapy';
-  search?: string;
-}) {
+export async function listTherapySessions(
+  filters: {
+    date?: string;
+    executionStatus?: string;
+    paymentStatus?: string;
+    therapyId?: number;
+    therapistId?: number;
+    branchId?: number;
+    category?: 'therapy' | 'physiotherapy';
+    search?: string;
+  },
+  user?: UserContext
+) {
   const where: any = {};
 
-  if (filters.branchId) where.branchId = Number(filters.branchId);
+  const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
+  if (branchWhere !== undefined) where.branchId = branchWhere;
   if (filters.therapyId) where.therapyId = Number(filters.therapyId);
   if (filters.therapistId) where.therapistId = Number(filters.therapistId);
   if (filters.category) where.therapy = { category: filters.category };
@@ -462,19 +467,24 @@ export async function deleteTreatmentPackage(id: number) {
 
 // ==================== UNIFIED DAILY TIMETABLE ====================
 
-export async function getDailyTimetable(filters: {
-  date?: string;
-  branchId?: number;
-  category?: 'therapy' | 'physiotherapy';
-  therapistId?: number;
-}) {
+export async function getDailyTimetable(
+  filters: {
+    date?: string;
+    branchId?: number;
+    category?: 'therapy' | 'physiotherapy';
+    therapistId?: number;
+  },
+  user?: UserContext
+) {
   const { start: dayStart, end: dayEnd } = dayRangeInTz(filters.date || new Date());
+
+  const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
 
   const sessionWhere: any = {
     scheduledDate: { gte: dayStart, lte: dayEnd },
     executionStatus: { not: 'cancelled' },
   };
-  if (filters.branchId) sessionWhere.branchId = filters.branchId;
+  if (branchWhere !== undefined) sessionWhere.branchId = branchWhere;
   if (filters.therapistId) sessionWhere.therapistId = filters.therapistId;
   if (filters.category) sessionWhere.therapy = { category: filters.category };
 
@@ -483,7 +493,7 @@ export async function getDailyTimetable(filters: {
     status: { notIn: ['cancelled', 'excused'] },
     case: {
       archivedAt: null,
-      ...(filters.branchId ? { branchId: filters.branchId } : {}),
+      ...(branchWhere !== undefined ? { branchId: branchWhere } : {}),
     },
   };
   if (filters.therapistId) visitWhere.therapistId = filters.therapistId;

@@ -5,6 +5,8 @@ interface LabTestSeedItem {
   name: string;
   price: number;
   category: 'blood_test' | 'scan' | 'x_ray' | 'urine' | 'other';
+  parentName?: string;
+  sortOrder?: number;
   sacCode?: string;
   gstRate?: number;
 }
@@ -19,30 +21,30 @@ const LAB_TESTS: LabTestSeedItem[] = [
 
   // RFT & sub-tests
   { name: 'RFT', price: 400, category: 'blood_test' },
-  { name: 'UREA', price: 100, category: 'blood_test' },
-  { name: 'CREATININE', price: 100, category: 'blood_test' },
-  { name: 'URIC ACID', price: 50, category: 'blood_test' },
+  { name: 'UREA', price: 100, category: 'blood_test', parentName: 'RFT', sortOrder: 1 },
+  { name: 'CREATININE', price: 100, category: 'blood_test', parentName: 'RFT', sortOrder: 2 },
+  { name: 'URIC ACID', price: 50, category: 'blood_test', parentName: 'RFT', sortOrder: 3 },
 
   // LFT & sub-tests
   { name: 'LFT', price: 400, category: 'blood_test' },
-  { name: 'TOTAL BILIRUBIN', price: 50, category: 'blood_test' },
-  { name: 'DIRECT BILIRUBIN', price: 0, category: 'blood_test' },
-  { name: 'INDIRECT BILIRUBIN', price: 0, category: 'blood_test' },
-  { name: 'SGOT', price: 100, category: 'blood_test' },
-  { name: 'SGPT', price: 100, category: 'blood_test' },
-  { name: 'ALKALINE PHOSPHATASE', price: 50, category: 'blood_test' },
-  { name: 'ALBUMIN', price: 50, category: 'blood_test' },
-  { name: 'TOTAL PROTEIN', price: 50, category: 'blood_test' },
-  { name: 'GLOBULIN', price: 0, category: 'blood_test' },
-  { name: 'A/G RATIO', price: 0, category: 'blood_test' },
+  { name: 'TOTAL BILIRUBIN', price: 50, category: 'blood_test', parentName: 'LFT', sortOrder: 1 },
+  { name: 'DIRECT BILIRUBIN', price: 0, category: 'blood_test', parentName: 'LFT', sortOrder: 2 },
+  { name: 'INDIRECT BILIRUBIN', price: 0, category: 'blood_test', parentName: 'LFT', sortOrder: 3 },
+  { name: 'SGOT', price: 100, category: 'blood_test', parentName: 'LFT', sortOrder: 4 },
+  { name: 'SGPT', price: 100, category: 'blood_test', parentName: 'LFT', sortOrder: 5 },
+  { name: 'ALKALINE PHOSPHATASE', price: 50, category: 'blood_test', parentName: 'LFT', sortOrder: 6 },
+  { name: 'ALBUMIN', price: 50, category: 'blood_test', parentName: 'LFT', sortOrder: 7 },
+  { name: 'TOTAL PROTEIN', price: 50, category: 'blood_test', parentName: 'LFT', sortOrder: 8 },
+  { name: 'GLOBULIN', price: 0, category: 'blood_test', parentName: 'LFT', sortOrder: 9 },
+  { name: 'A/G RATIO', price: 0, category: 'blood_test', parentName: 'LFT', sortOrder: 10 },
 
   // LIPID PROFILE & sub-tests
   { name: 'LIPID PROFILE', price: 400, category: 'blood_test' },
-  { name: 'TOTAL CHOLESTEROL', price: 90, category: 'blood_test' },
-  { name: 'TRIGLYCERIDE', price: 100, category: 'blood_test' },
-  { name: 'HDL', price: 100, category: 'blood_test' },
-  { name: 'LDL', price: 50, category: 'blood_test' },
-  { name: 'VLDL', price: 50, category: 'blood_test' },
+  { name: 'TOTAL CHOLESTEROL', price: 90, category: 'blood_test', parentName: 'LIPID PROFILE', sortOrder: 1 },
+  { name: 'TRIGLYCERIDE', price: 100, category: 'blood_test', parentName: 'LIPID PROFILE', sortOrder: 2 },
+  { name: 'HDL', price: 100, category: 'blood_test', parentName: 'LIPID PROFILE', sortOrder: 3 },
+  { name: 'LDL', price: 50, category: 'blood_test', parentName: 'LIPID PROFILE', sortOrder: 4 },
+  { name: 'VLDL', price: 50, category: 'blood_test', parentName: 'LIPID PROFILE', sortOrder: 5 },
 
   { name: 'RH GROUPING', price: 100, category: 'blood_test' },
   { name: 'COMPLETE BLOOD COUNT', price: 300, category: 'blood_test' },
@@ -82,10 +84,13 @@ async function main() {
 
   let created = 0;
   let updated = 0;
+  const parentIdMap = new Map<string, number>();
 
   for (const item of LAB_TESTS) {
     const sacCode = item.sacCode ?? '999312';
     const gstRate = item.gstRate ?? 0;
+    const parentId = item.parentName ? (parentIdMap.get(item.parentName) ?? null) : null;
+    const sortOrder = item.sortOrder ?? 0;
 
     const existing = await prisma.labTest.findUnique({
       where: { name: item.name },
@@ -94,20 +99,23 @@ async function main() {
 
     if (dryRun) {
       if (existing) {
-        console.log(`[UPDATE] ${item.name} -> ₹${item.price} (${item.category})`);
+        parentIdMap.set(item.name, existing.id);
+        console.log(`[UPDATE] ${item.name} -> ₹${item.price} (${item.category})${item.parentName ? ` [under ${item.parentName}]` : ''}`);
         updated++;
       } else {
-        console.log(`[CREATE] ${item.name} -> ₹${item.price} (${item.category})`);
+        console.log(`[CREATE] ${item.name} -> ₹${item.price} (${item.category})${item.parentName ? ` [under ${item.parentName}]` : ''}`);
         created++;
       }
       continue;
     }
 
-    await prisma.labTest.upsert({
+    const saved = await prisma.labTest.upsert({
       where: { name: item.name },
       create: {
         name: item.name,
         category: item.category,
+        parentId,
+        sortOrder,
         sacCode,
         gstRate,
         price: item.price,
@@ -115,12 +123,14 @@ async function main() {
       },
       update: {
         category: item.category,
+        ...(parentId !== null ? { parentId, sortOrder } : {}),
         sacCode,
         gstRate,
         price: item.price,
         isActive: true,
       },
     });
+    parentIdMap.set(item.name, saved.id);
 
     if (existing) {
       updated++;

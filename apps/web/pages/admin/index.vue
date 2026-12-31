@@ -34,7 +34,7 @@
           + Add New Role
         </button>
         <button
-          v-if="activeTab === 'therapists' && canManageUsers"
+          v-if="activeTab === 'therapists' && canManageTherapists"
           @click="openCreateTherapistModal"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
@@ -312,7 +312,7 @@
     </div>
 
     <!-- TAB: THERAPISTS DIRECTORY -->
-    <div v-if="activeTab === 'therapists' && (canManageUsers || canManageSettings)" class="space-y-4">
+    <div v-if="activeTab === 'therapists' && canManageTherapists" class="space-y-4">
       <!-- KPI Metrics & Direct Link to Performance Ledger Banner -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
@@ -433,7 +433,11 @@
                       ID #{{ t.id }}
                     </span>
                   </div>
-                  <div class="text-xs text-slate-500 mt-0.5">{{ t.email }} • {{ t.mobile }}</div>
+                  <div v-if="t.email || t.mobile" class="text-xs text-slate-500 mt-0.5">
+                    <span v-if="t.email">{{ t.email }}</span>
+                    <span v-if="t.email && t.mobile"> • </span>
+                    <span v-if="t.mobile">{{ t.mobile }}</span>
+                  </div>
                 </td>
                 <td class="py-3.5 px-4">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
@@ -486,7 +490,7 @@
                     </NuxtLink>
                     <button
                       type="button"
-                      @click="openEditUserModal(t)"
+                      @click="openEditTherapistModal(t)"
                       class="p-1.5 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                       title="Edit therapist details or branch allocation"
                     >
@@ -1304,7 +1308,7 @@
           <button @click="showLabTestForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div class="md:col-span-2">
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Test / Scan Name *</label>
             <input v-model="labTestForm.name" type="text" placeholder="e.g. Complete Blood Count (CBC)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
@@ -1320,8 +1324,35 @@
             </select>
           </div>
           <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Unit</label>
+            <input v-model="labTestForm.unit" type="text" placeholder="e.g. mg/dL, g/dL, %" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Ref. Range</label>
+            <input v-model="labTestForm.referenceRange" type="text" placeholder="e.g. 13.0 - 17.0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Fee (₹)</label>
             <input v-model.number="labTestForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Main / Parent Test</label>
+            <select v-model="labTestForm.parentId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null">None (Standalone / Main Test)</option>
+              <option
+                v-for="parentOpt in labTestParentOptions"
+                :key="parentOpt.id"
+                :value="parentOpt.id"
+              >
+                {{ parentOpt.name }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
+            <input v-model.number="labTestForm.sortOrder" type="number" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
@@ -1352,6 +1383,7 @@
             <tr class="border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <th class="px-4 py-3">Test / Scan Name</th>
               <th class="px-4 py-3">Category</th>
+              <th class="px-4 py-3">Unit / Ref. Range</th>
               <th class="px-4 py-3 text-right">Fee</th>
               <th class="px-4 py-3 text-right">GST</th>
               <th class="px-4 py-3">Status</th>
@@ -1360,11 +1392,34 @@
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 text-sm">
             <tr v-if="labTestsCatalog.length === 0">
-              <td colspan="6" class="px-4 py-8 text-center text-xs text-slate-400">No lab tests configured yet.</td>
+              <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">No lab tests configured yet.</td>
             </tr>
             <tr v-for="lt in labTestsCatalog" :key="lt.id" class="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
-              <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ lt.name }}</td>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                  <span>{{ lt.name }}</span>
+                  <span
+                    v-if="lt.subTests && lt.subTests.length > 0"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                  >
+                    Panel ({{ lt.subTests.length }} sub-tests)
+                  </span>
+                  <span
+                    v-if="lt.parent"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"
+                  >
+                    Under: {{ lt.parent.name }}
+                  </span>
+                </div>
+              </td>
               <td class="px-4 py-3 text-xs text-slate-500 capitalize">{{ String(lt.category || '').replace('_', ' ') }}</td>
+              <td class="px-4 py-3 text-xs text-slate-500">
+                <span v-if="lt.unit || lt.referenceRange">
+                  {{ lt.unit || '—' }}
+                  <span v-if="lt.referenceRange" class="text-slate-400"> • {{ lt.referenceRange }}</span>
+                </span>
+                <span v-else class="text-slate-400">—</span>
+              </td>
               <td class="px-4 py-3 text-right font-semibold font-mono text-slate-900 dark:text-white">₹{{ Number(lt.price || 0).toFixed(2) }}</td>
               <td class="px-4 py-3 text-right text-xs text-slate-500">{{ Number(lt.gstRate || 0) }}%</td>
               <td class="px-4 py-3">
@@ -4182,6 +4237,104 @@
         </div>
       </div>
     </div>
+
+    <!-- Add / Edit Therapist Modal (No Login Account Required) -->
+    <UModal v-model="showTherapistModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">
+              {{ editingTherapistId ? 'Edit Therapist' : 'Add New Therapist' }}
+            </h2>
+            <p class="text-xs text-slate-500">Managed by Therapist Head — no login account required.</p>
+          </div>
+          <button type="button" @click="showTherapistModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name *</label>
+            <input
+              v-model="therapistForm.name"
+              type="text"
+              placeholder="e.g. Anjali Nair"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Type *</label>
+              <select
+                v-model="therapistForm.category"
+                class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+              >
+                <option value="therapist">Therapist</option>
+                <option value="physiotherapist">Physiotherapist</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Mobile</label>
+              <input
+                v-model="therapistForm.mobile"
+                type="text"
+                placeholder="Optional contact number"
+                class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Assigned Branches</label>
+            <div class="flex flex-wrap gap-2">
+              <label
+                v-for="b in branches"
+                :key="b.id"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  :value="b.id"
+                  v-model="therapistForm.branchIds"
+                  class="rounded text-teal-600"
+                />
+                <span>{{ b.name || b.code }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Status</label>
+            <select
+              v-model="therapistForm.status"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <p v-if="therapistModalError" class="text-xs font-semibold text-rose-600">{{ therapistModalError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            @click="showTherapistModal = false"
+            class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="savingTherapist"
+            @click="saveTherapist"
+            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {{ savingTherapist ? 'Saving...' : (editingTherapistId ? 'Update Therapist' : 'Create Therapist') }}
+          </button>
+        </div>
+      </div>
+    </UModal>
 </template>
 
 <script setup lang="ts">
@@ -4231,6 +4384,15 @@ const canManageSettings = computed(() => {
   return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('settings.manage');
 });
 
+const canManageTherapists = computed(() => {
+  return (
+    canManageUsers.value ||
+    canManageSettings.value ||
+    authStore.hasPermission('therapy.manage') ||
+    authStore.hasPermission('schedule.manage')
+  );
+});
+
 const canViewAudit = computed(() => {
   const role = userRoleCode.value;
   return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('audit.view');
@@ -4262,7 +4424,7 @@ const tabList = computed(() => {
   const list: { id: TabType; label: string; description: string; icon: string; group: 'Staff & Access' | 'Hospital & Clinical' | 'Operations & System' }[] = [];
   if (canManageUsers.value) list.push({ id: 'users', label: 'Users Directory', description: 'Create staff accounts, assign roles, branches, and operational teams.', icon: 'i-heroicons-users', group: 'Staff & Access' });
   if (canManageRoles.value) list.push({ id: 'roles', label: 'Roles & Permissions', description: 'Configure system roles, module permissions, and phone masking.', icon: 'i-heroicons-shield-check', group: 'Staff & Access' });
-  if (canManageUsers.value || canManageSettings.value) list.push({ id: 'therapists', label: 'Therapists Directory', description: 'Manage therapy staff profiles and clinical specializations.', icon: 'i-heroicons-sparkles', group: 'Staff & Access' });
+  if (canManageTherapists.value) list.push({ id: 'therapists', label: 'Therapists Directory', description: 'Manage therapy & physiotherapy staff profiles (no login account required).', icon: 'i-heroicons-sparkles', group: 'Staff & Access' });
   if (canManageSettings.value) list.push({ id: 'doctors', label: 'Doctors Directory', description: 'Manage treating doctors, departments, and consultation schedules.', icon: 'i-heroicons-user-plus', group: 'Staff & Access' });
   if (canManageSettings.value) list.push({ id: 'branches', label: 'Hospital Branches', description: 'Configure hospital branches, GSTIN details, and campus hours.', icon: 'i-heroicons-building-office-2', group: 'Hospital & Clinical' });
   if (canManageSettings.value) list.push({ id: 'rooms', label: 'Rooms & Beds', description: 'Manage room types, wards/rooms, and live bed availability.', icon: 'i-heroicons-home-modern', group: 'Hospital & Clinical' });
@@ -5142,7 +5304,12 @@ const isTherapistUser = (u: any) => {
   );
 };
 
+const therapistsDirectory = ref<any[]>([]);
+
 const therapistUsers = computed(() => {
+  if (therapistsDirectory.value.length > 0) {
+    return therapistsDirectory.value;
+  }
   return users.value.filter((u: any) => isTherapistUser(u));
 });
 
@@ -5166,19 +5333,77 @@ const filteredTherapists = computed(() => {
   });
 });
 
+const showTherapistModal = ref(false);
+const editingTherapistId = ref<number | null>(null);
+const savingTherapist = ref(false);
+const therapistModalError = ref('');
+const therapistForm = ref({
+  name: '',
+  category: 'therapist' as 'therapist' | 'physiotherapist',
+  mobile: '',
+  branchIds: [] as number[],
+  status: 'active' as 'active' | 'inactive',
+});
+
 function openCreateTherapistModal() {
-  openCreateUserModal();
-  const therapistRole = roles.value.find(
-    (r: any) => r.code === 'treatment_followup_executive' || r.name?.toLowerCase().includes('therap')
-  );
-  if (therapistRole) {
-    userForm.value.roleId = therapistRole.id;
+  editingTherapistId.value = null;
+  therapistModalError.value = '';
+  therapistForm.value = {
+    name: '',
+    category: 'therapist',
+    mobile: '',
+    branchIds: branches.value.length > 0 ? [branches.value[0].id] : [],
+    status: 'active',
+  };
+  showTherapistModal.value = true;
+}
+
+function openEditTherapistModal(t: any) {
+  editingTherapistId.value = t.id;
+  therapistModalError.value = '';
+  therapistForm.value = {
+    name: t.name || '',
+    category: t.role?.code === 'physiotherapist' || t.category === 'physiotherapist' ? 'physiotherapist' : 'therapist',
+    mobile: t.mobile || '',
+    branchIds: (t.branches || []).map((b: any) => b.id),
+    status: t.status === 'inactive' ? 'inactive' : 'active',
+  };
+  showTherapistModal.value = true;
+}
+
+async function saveTherapist() {
+  if (!therapistForm.value.name.trim()) {
+    therapistModalError.value = 'Therapist name is required.';
+    return;
   }
-  const therapyTeam = teams.value.find(
-    (t: any) => t.code === 'treatment_followup' || t.name?.toLowerCase().includes('therap')
-  );
-  if (therapyTeam) {
-    userForm.value.teamCodes = [therapyTeam.code || therapyTeam.name];
+  savingTherapist.value = true;
+  therapistModalError.value = '';
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const url = editingTherapistId.value
+      ? `${apiBase}/therapists/${editingTherapistId.value}`
+      : `${apiBase}/therapists`;
+    const method = editingTherapistId.value ? 'PATCH' : 'POST';
+    await $fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: {
+        name: therapistForm.value.name.trim(),
+        category: therapistForm.value.category,
+        mobile: therapistForm.value.mobile.trim() || null,
+        branchIds: therapistForm.value.branchIds,
+        status: therapistForm.value.status,
+      },
+    });
+    showTherapistModal.value = false;
+    await loadData();
+  } catch (err: any) {
+    therapistModalError.value = err?.data?.error?.message || 'Failed to save therapist.';
+  } finally {
+    savingTherapist.value = false;
   }
 }
 
@@ -5389,7 +5614,7 @@ async function loadData() {
       ? { Authorization: `Bearer ${authStore.accessToken}` }
       : {};
 
-    const [uRes, rRes, aRes, setRes, bRes, tRes, docRes, deptRes, rbacRes, permRes] = await Promise.all([
+    const [uRes, rRes, aRes, setRes, bRes, tRes, docRes, deptRes, rbacRes, permRes, thRes] = await Promise.all([
       canManageUsers.value ? $fetch<any>(`${apiBase}/users`, { headers, credentials: 'include' }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
       $fetch<any>(`${apiBase}/roles`, { headers, credentials: 'include' }).catch(() => []),
       canViewAudit.value ? $fetch<any>(`${apiBase}/audit-logs`, { headers, credentials: 'include' }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
@@ -5400,9 +5625,11 @@ async function loadData() {
       $fetch<any>(`${apiBase}/picklists/departments`, { headers, credentials: 'include' }).catch(() => []),
       canManageRoles.value ? $fetch<any>(`${apiBase}/roles`, { headers, credentials: 'include' }).catch(() => []) : Promise.resolve([]),
       canManageRoles.value ? $fetch<any>(`${apiBase}/permissions`, { headers, credentials: 'include' }).catch(() => []) : Promise.resolve([]),
+      canManageTherapists.value ? $fetch<any>(`${apiBase}/therapists`, { headers, credentials: 'include' }).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
     ]);
 
     users.value = uRes.items || [];
+    therapistsDirectory.value = thRes?.data || [];
     roles.value = rRes || [];
     rbacRoles.value = Array.isArray(rbacRes) ? rbacRes : [];
     permissionGroups.value = Array.isArray(permRes) ? permRes : [];
@@ -6873,11 +7100,19 @@ const editingLabTestId = ref<number | null>(null);
 const labTestForm = ref({
   name: '',
   category: 'blood_test',
+  unit: '',
+  referenceRange: '',
+  parentId: null as number | null,
+  sortOrder: 0,
   sacCode: '999312',
   gstRate: 0,
   price: 0,
   isActive: true,
 });
+
+const labTestParentOptions = computed(() =>
+  labTestsCatalog.value.filter((lt: any) => lt.id !== editingLabTestId.value && !lt.parentId)
+);
 
 async function fetchLabTestsCatalog() {
   try {
@@ -6896,7 +7131,7 @@ async function fetchLabTestsCatalog() {
 
 function openCreateLabTest() {
   editingLabTestId.value = null;
-  labTestForm.value = { name: '', category: 'blood_test', sacCode: '999312', gstRate: 0, price: 0, isActive: true };
+  labTestForm.value = { name: '', category: 'blood_test', unit: '', referenceRange: '', parentId: null, sortOrder: 0, sacCode: '999312', gstRate: 0, price: 0, isActive: true };
   showLabTestForm.value = true;
 }
 
@@ -6905,6 +7140,10 @@ function openEditLabTest(lt: any) {
   labTestForm.value = {
     name: lt.name || '',
     category: lt.category || 'blood_test',
+    unit: lt.unit || '',
+    referenceRange: lt.referenceRange || '',
+    parentId: lt.parentId || null,
+    sortOrder: Number(lt.sortOrder || 0),
     sacCode: lt.sacCode || '999312',
     gstRate: Number(lt.gstRate || 0),
     price: Number(lt.price || 0),

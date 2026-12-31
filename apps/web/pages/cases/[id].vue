@@ -47,7 +47,7 @@
         </UButton>
 
         <UButton
-          v-if="caseData && caseData.stage !== 'visited' && caseData.stage !== 'completed' && caseData.stage !== 'aftercare_follow_up' && caseData.stage !== 'not_started'"
+          v-if="caseData && ['plan_given', 'counseling_estimate', 'plan_accepted'].includes(caseData.stage)"
           @click="openAdvanceModal"
           color="primary"
           variant="solid"
@@ -275,7 +275,6 @@
         </button>
 
         <button
-          v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'"
           type="button"
           @click="activeCaseTab = 'therapy'"
           :class="[
@@ -286,12 +285,32 @@
           ]"
         >
           <UIcon name="i-heroicons-sparkles" class="w-4 h-4" />
-          <span>Therapy &amp; Visits</span>
+          <span>Therapy</span>
           <span
-            v-if="caseData.schedules?.length"
+            v-if="caseTherapySessions.length + (caseData.schedules?.length || 0) > 0"
             :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'therapy' ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300']"
           >
-            {{ caseData.schedules.length }}
+            {{ caseTherapySessions.length + (caseData.schedules?.length || 0) }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          @click="activeCaseTab = 'physiotherapy'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'physiotherapy'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-bolt" class="w-4 h-4" />
+          <span>Physiotherapy</span>
+          <span
+            v-if="casePhysioSessions.length > 0"
+            :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'physiotherapy' ? 'bg-white/20 text-white' : 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300']"
+          >
+            {{ casePhysioSessions.length }}
           </span>
         </button>
 
@@ -537,133 +556,258 @@
         </div>
       </div>
 
-      <!-- Clinical Module 1: OPD Therapy Course & Daily Attendance Tracker -->
-      <div v-show="activeCaseTab === 'therapy'" v-if="caseData.schedules?.length > 0 || caseData.careType === 'opd_treatment_course' || caseData.careType === 'opd_course'" class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-              <UIcon name="i-heroicons-sparkles" class="w-6 h-6" />
+      <!-- Clinical Module 1: Therapy Sessions & OPD Course Tracker -->
+      <!-- Clinical Module 1: Unified Therapy & Physiotherapy Section -->
+      <div v-show="activeCaseTab === 'therapy' || activeCaseTab === 'physiotherapy'" class="space-y-6">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+              <div
+                :class="[
+                  'w-10 h-10 rounded-xl flex items-center justify-center',
+                  activeCaseTab === 'physiotherapy'
+                    ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400'
+                    : 'bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400',
+                ]"
+              >
+                <UIcon :name="activeCaseTab === 'physiotherapy' ? 'i-heroicons-bolt' : 'i-heroicons-sparkles'" class="w-6 h-6" />
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <span>{{ activeCaseTab === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }}</span>
+                  <span
+                    v-if="currentCategorySchedules.length > 0"
+                    :class="[
+                      'text-xs px-2.5 py-0.5 rounded-full font-semibold',
+                      activeCaseTab === 'physiotherapy'
+                        ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300'
+                        : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300',
+                    ]"
+                  >
+                    {{ currentCategorySchedules.length }} Plan{{ currentCategorySchedules.length === 1 ? '' : 's' }}
+                  </span>
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  Schedule single or multi-day {{ activeCaseTab === 'physiotherapy' ? 'physiotherapy' : 'therapy' }} with a dedicated {{ activeCaseTab === 'physiotherapy' ? 'physiotherapist' : 'therapist' }} throughout.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span>OPD Therapy Course Tracker</span>
-                <span v-if="activeSchedule" class="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
-                  {{ activeSchedule.status === 'completed' ? 'Completed' : 'In Progress' }}
-                </span>
-              </h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                Track daily session punch-in, performing therapist attribution, and patient comfort ratings.
-              </p>
-            </div>
+
+            <UButton
+              v-if="authStore.hasPermission('schedule.manage') || authStore.hasPermission('therapy.manage')"
+              @click="openSetupPlanModal(activeCaseTab === 'physiotherapy' ? 'physiotherapy' : 'therapy')"
+              :color="activeCaseTab === 'physiotherapy' ? 'violet' : 'teal'"
+              variant="solid"
+              icon="i-heroicons-plus"
+              class="min-h-[40px] text-xs font-bold"
+            >
+              Setup {{ activeCaseTab === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }}
+            </UButton>
           </div>
 
-          <div v-if="activeSchedule" class="flex items-center gap-4 text-xs font-semibold">
-            <div class="text-right">
-              <span class="text-slate-500">Progress: </span>
-              <span class="text-teal-700 dark:text-teal-300 font-bold font-mono">{{ attendedVisitsCount }} / {{ totalVisitsCount }} Sessions</span>
-              <span class="ml-1 text-slate-400">({{ progressPercentage }}%)</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Progress Bar -->
-        <div v-if="activeSchedule" class="w-full bg-slate-100 dark:bg-slate-700/60 h-2.5 rounded-full overflow-hidden mb-6">
           <div
-            class="bg-gradient-to-r from-teal-500 to-emerald-500 h-full rounded-full transition-all duration-500"
-            :style="{ width: `${progressPercentage}%` }"
-          ></div>
-        </div>
-
-        <!-- Active Schedule Visits Grid -->
-        <div v-if="activeSchedule && activeSchedule.visits?.length > 0" class="space-y-3">
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div
-              v-for="v in activeSchedule.visits"
-              :key="v.id"
+            v-if="currentCategorySchedules.length === 0 && currentCategoryLegacySessions.length === 0"
+            class="text-center py-8 text-slate-400 text-sm border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl"
+          >
+            <UIcon :name="activeCaseTab === 'physiotherapy' ? 'i-heroicons-bolt' : 'i-heroicons-sparkles'" class="w-8 h-8 text-slate-300 mx-auto mb-2" />
+            <p>No {{ activeCaseTab === 'physiotherapy' ? 'physiotherapy' : 'therapy' }} scheduled for this case yet.</p>
+            <button
+              v-if="authStore.hasPermission('schedule.manage') || authStore.hasPermission('therapy.manage')"
+              type="button"
+              @click="openSetupPlanModal(activeCaseTab === 'physiotherapy' ? 'physiotherapy' : 'therapy')"
               :class="[
-                'p-4 rounded-2xl border transition-all',
-                v.status === 'attended'
-                  ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/40'
-                  : v.status === 'missed'
-                  ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/80 dark:border-rose-800/40'
-                  : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-300'
+                'mt-2 text-xs font-semibold hover:underline cursor-pointer',
+                activeCaseTab === 'physiotherapy' ? 'text-violet-600' : 'text-teal-600',
               ]"
             >
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
-                  Session #{{ v.sessionNumber }}
-                </span>
-                <span
+              + Setup {{ activeCaseTab === 'physiotherapy' ? 'physiotherapy' : 'therapy' }}
+            </button>
+          </div>
+
+          <div v-if="currentCategorySchedules.length > 0" class="space-y-6">
+            <div
+              v-for="sched in currentCategorySchedules"
+              :key="sched.id"
+              class="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-4 bg-slate-50/40 dark:bg-slate-900/30"
+            >
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-base font-bold text-slate-900 dark:text-white">
+                      {{ sched.therapy?.labelEn || 'Treatment Course' }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 capitalize">
+                      {{ sched.status }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {{ sched.windowStart === 'TBD' ? 'Time: Assign in Daily Timetable' : `${sched.windowStart} – ${sched.windowEnd}` }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                    <span class="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
+                      <UIcon name="i-heroicons-user" class="w-3.5 h-3.5 text-teal-600" />
+                      Assigned {{ activeCaseTab === 'physiotherapy' ? 'Physiotherapist' : 'Therapist' }}:
+                      <strong>{{ sched.therapist?.name || 'Unassigned' }}</strong>
+                    </span>
+                    <span>•</span>
+                    <span class="font-mono font-semibold">
+                      {{ getScheduleAttendedCount(sched) }} / {{ getScheduleActiveCount(sched) }} Sessions Completed
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="authStore.hasPermission('schedule.manage') || authStore.hasPermission('therapy.manage')" class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    @click="openExtendPlanModal(sched)"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer"
+                  >
+                    + Increase Days
+                  </button>
+                  <button
+                    type="button"
+                    @click="openReducePlanModal(sched)"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer"
+                  >
+                    − Decrease Days
+                  </button>
+                  <button
+                    v-if="getFirstPlannedVisit(sched)"
+                    type="button"
+                    @click="openEmergencyTherapistModal(sched, getFirstPlannedVisit(sched), 'future')"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                  >
+                    Emergency Therapist Change
+                  </button>
+                </div>
+              </div>
+
+              <div class="w-full bg-slate-200/70 dark:bg-slate-700/60 h-2 rounded-full overflow-hidden">
+                <div
+                  class="bg-gradient-to-r from-teal-500 to-emerald-500 h-full rounded-full transition-all duration-500"
+                  :style="{ width: `${getScheduleProgressPct(sched)}%` }"
+                ></div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div
+                  v-for="v in (sched.visits || []).filter((x: any) => x.status !== 'cancelled')"
+                  :key="v.id"
                   :class="[
-                    'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                    'p-4 rounded-2xl border transition-all bg-white dark:bg-slate-800',
                     v.status === 'attended'
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                      ? 'border-emerald-200 dark:border-emerald-800/50'
                       : v.status === 'missed'
-                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                      : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                      ? 'border-rose-200 dark:border-rose-800/50'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-teal-300'
                   ]"
                 >
-                  {{ v.status }}
-                </span>
-              </div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                      Day #{{ v.sessionNo }}
+                    </span>
+                    <span
+                      :class="[
+                        'text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
+                        v.status === 'attended'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : v.status === 'missed'
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-sky-100 text-sky-800'
+                      ]"
+                    >
+                      {{ v.status }}
+                    </span>
+                  </div>
 
-              <div class="text-xs text-slate-600 dark:text-slate-300 font-medium mb-2 flex items-center gap-1.5">
-                <UIcon name="i-heroicons-calendar" class="w-3.5 h-3.5 text-slate-400" />
-                <span>{{ formatVisitDate(v.scheduledDate) }}</span>
-              </div>
+                  <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 mb-1">
+                    <span>{{ v.therapy?.labelEn || sched.therapy?.labelEn }}</span>
+                    <span
+                      v-if="v.therapyId && v.therapyId !== sched.therapyId"
+                      class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold"
+                    >
+                      Switched
+                    </span>
+                  </div>
 
-              <!-- Attended Details -->
-              <div v-if="v.status === 'attended'" class="text-xs space-y-1 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40">
-                <div class="flex items-center justify-between text-slate-700 dark:text-slate-200 font-semibold">
-                  <span class="flex items-center gap-1 truncate">
-                    <UIcon name="i-heroicons-user" class="w-3 h-3 text-emerald-600" />
-                    {{ v.therapist?.name || 'Therapist' }}
-                  </span>
-                  <span v-if="v.therapistRating" class="text-amber-500 font-bold flex items-center gap-0.5">
-                    {{ v.therapistRating }}
-                    <UIcon name="i-heroicons-star" class="w-3.5 h-3.5 fill-current" />
-                  </span>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-calendar" class="w-3.5 h-3.5" />
+                    <span>{{ formatVisitDate(v.scheduledDate) }}</span>
+                  </div>
+
+                  <div class="text-xs text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+                    <UIcon name="i-heroicons-user" class="w-3.5 h-3.5 text-teal-600" />
+                    <span>{{ v.therapist?.name || sched.therapist?.name || 'Unassigned' }}</span>
+                  </div>
+
+                  <div v-if="v.status === 'planned' || v.status === 'reminded'" class="pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="openAttendanceModal(v)"
+                        class="flex-1 py-1.5 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <UIcon name="i-heroicons-check" class="w-3.5 h-3.5" />
+                        <span>Punch In</span>
+                      </button>
+                      <button
+                        type="button"
+                        @click="openMissedModal(v)"
+                        class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-xs font-semibold cursor-pointer"
+                      >
+                        Missed
+                      </button>
+                    </div>
+                    <div v-if="authStore.hasPermission('schedule.manage') || authStore.hasPermission('visit.mark')" class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        @click="openSwitchTherapyModal(v, sched)"
+                        class="flex-1 py-1 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Change Therapy
+                      </button>
+                      <button
+                        type="button"
+                        @click="openEmergencyTherapistModal(sched, v, 'single')"
+                        class="flex-1 py-1 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Change Therapist
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <p v-if="v.note" class="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                  "{{ v.note }}"
-                </p>
-              </div>
-
-              <!-- Missed Details -->
-              <div v-else-if="v.status === 'missed'" class="text-xs space-y-1 pt-2 border-t border-rose-200/60 dark:border-rose-800/40">
-                <p class="text-rose-700 dark:text-rose-400 font-medium">
-                  Reason: {{ v.missedReason?.reason || 'Missed' }}
-                </p>
-                <p v-if="v.note" class="text-[11px] text-slate-500 italic">
-                  "{{ v.note }}"
-                </p>
-              </div>
-
-              <!-- Scheduled Actions -->
-              <div v-else class="pt-3 border-t border-slate-200/60 dark:border-slate-800 flex items-center gap-2">
-                <button
-                  type="button"
-                  @click="openAttendanceModal(v)"
-                  class="flex-1 py-1.5 px-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-sm transition-all"
-                >
-                  <UIcon name="i-heroicons-check" class="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Punch In</span>
-                </button>
-                <button
-                  type="button"
-                  @click="openMissedModal(v)"
-                  class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-xs font-semibold transition-all"
-                  title="Mark as missed"
-                >
-                  Missed
-                </button>
               </div>
             </div>
           </div>
-        </div>
 
-        <div v-else class="text-center py-6 text-slate-400 text-sm">
-          Therapy course advised. Schedule will be populated once visit dates are finalized by the desk.
+          <!-- Previously Booked Single Sessions (if any exist) -->
+          <div v-if="currentCategoryLegacySessions.length > 0" class="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Single Sessions</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-semibold">
+                    <th class="py-2.5 px-3">Session #</th>
+                    <th class="py-2.5 px-3">Service</th>
+                    <th class="py-2.5 px-3">Scheduled</th>
+                    <th class="py-2.5 px-3">Staff</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Fee</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr v-for="s in currentCategoryLegacySessions" :key="s.id" class="hover:bg-slate-50/50 dark:hover:bg-slate-900/50">
+                    <td class="py-2.5 px-3 font-mono font-semibold text-slate-800 dark:text-slate-100">{{ s.sessionNumber }}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-100">{{ s.therapy?.labelEn || 'Session' }}</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">{{ new Date(s.scheduledDate).toLocaleString() }}</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">{{ s.therapist?.name || 'Unassigned' }}</td>
+                    <td class="py-2.5 px-3 capitalize">{{ String(s.executionStatus || 'queued').replace('_', ' ') }}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-bold">₹{{ Number(s.billingAmount || 0).toLocaleString('en-IN') }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2229,6 +2373,211 @@
       v-model="showDischargeSummaryModal"
       :case-id="caseData?.id || null"
     />
+
+    <!-- Setup IPD/OPD Treatment Plan Modal -->
+    <UModal v-model="showSetupPlanModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">
+            Setup {{ setupPlanCategory === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }} Treatment Plan
+          </h2>
+          <button type="button" @click="showSetupPlanModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              {{ setupPlanCategory === 'physiotherapy' ? 'Physiotherapy' : 'Therapy' }} *
+            </label>
+            <select v-model="setupPlanForm.therapyId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null" disabled>Select service...</option>
+              <option v-for="th in therapyCatalogOptions" :key="th.id" :value="th.id">
+                {{ th.labelEn }} ({{ th.durationMinutes }}m)
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              {{ setupPlanCategory === 'physiotherapy' ? 'Physiotherapist' : 'Therapist' }} *
+            </label>
+            <select v-model="setupPlanForm.therapistId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null" disabled>Select {{ setupPlanCategory === 'physiotherapy' ? 'physiotherapist' : 'therapist' }}...</option>
+              <option v-for="t in therapistOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Start Date *</label>
+              <input v-model="setupPlanForm.startDate" type="date" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Duration (Days / Sessions) *</label>
+              <input v-model.number="setupPlanForm.totalSessions" type="number" min="1" max="150" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+              <div class="flex gap-1.5 mt-1.5">
+                <button v-for="d in [1, 5, 7, 10, 14]" :key="d" type="button" @click="setupPlanForm.totalSessions = d" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-teal-100 text-[11px] font-semibold">
+                  {{ d === 1 ? '1d (Single)' : `${d}d` }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Frequency</label>
+            <select v-model="setupPlanForm.frequencyType" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="daily">Daily</option>
+              <option value="alternate_days">Alternate Days</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Notes</label>
+            <input v-model="setupPlanForm.notes" type="text" placeholder="Clinical instructions..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+
+        <p v-if="planActionError" class="text-xs font-semibold text-rose-600">{{ planActionError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showSetupPlanModal = false" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Cancel</button>
+          <button type="button" :disabled="submittingPlanAction" @click="submitSetupPlan" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ submittingPlanAction ? 'Saving...' : 'Create Plan' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
+
+    <!-- Increase Days Modal -->
+    <UModal v-model="showExtendPlanModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Increase Treatment Days</h2>
+          <button type="button" @click="showExtendPlanModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Additional Days / Sessions *</label>
+            <input v-model.number="extendPlanForm.additionalSessions" type="number" min="1" max="150" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Reason *</label>
+            <input v-model="extendPlanForm.reason" type="text" placeholder="e.g. Patient needs 3 more days of recovery" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+        <p v-if="planActionError" class="text-xs font-semibold text-rose-600">{{ planActionError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showExtendPlanModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="button" :disabled="submittingPlanAction" @click="submitExtendPlan" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ submittingPlanAction ? 'Saving...' : 'Add Days' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
+
+    <!-- Decrease Days Modal -->
+    <UModal v-model="showReducePlanModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Decrease Treatment Days</h2>
+          <button type="button" @click="showReducePlanModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Days / Sessions to Remove *</label>
+            <input v-model.number="reducePlanForm.removeSessions" type="number" min="1" max="150" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Reason *</label>
+            <input v-model="reducePlanForm.reason" type="text" placeholder="e.g. Early discharge / doctor advised stopping" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+        <p v-if="planActionError" class="text-xs font-semibold text-rose-600">{{ planActionError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showReducePlanModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="button" :disabled="submittingPlanAction" @click="submitReducePlan" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ submittingPlanAction ? 'Removing...' : 'Remove Days' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
+
+    <!-- Switch Therapy Mid-Course Modal -->
+    <UModal v-model="showSwitchTherapyModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Change Therapy Mid-Treatment</h2>
+          <button type="button" @click="showSwitchTherapyModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">New Service *</label>
+            <select v-model="switchTherapyForm.therapyId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null" disabled>Select new service...</option>
+              <option v-for="th in therapyCatalogOptions" :key="th.id" :value="th.id">{{ th.labelEn }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Apply To</label>
+            <select v-model="switchTherapyForm.applyTo" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="future">This day &amp; all remaining days</option>
+              <option value="single">This day only</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Reason *</label>
+            <input v-model="switchTherapyForm.reason" type="text" placeholder="e.g. Doctor switched therapy based on response" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+        <p v-if="planActionError" class="text-xs font-semibold text-rose-600">{{ planActionError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showSwitchTherapyModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="button" :disabled="submittingPlanAction" @click="submitSwitchTherapy" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ submittingPlanAction ? 'Updating...' : 'Update Therapy' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
+
+    <!-- Emergency Therapist Change Modal -->
+    <UModal v-model="showEmergencyTherapistModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-rose-700 dark:text-rose-400">Emergency Therapist Change</h2>
+          <button type="button" @click="showEmergencyTherapistModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <p class="text-xs text-slate-500">
+          Patients normally keep the same therapist throughout treatment. Use this only for emergencies or staff unavailability.
+        </p>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Replacement Staff *</label>
+            <select v-model="emergencyTherapistForm.therapistId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null" disabled>Select replacement...</option>
+              <option v-for="t in therapistOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Scope</label>
+            <select v-model="emergencyTherapistForm.applyTo" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option value="single">This day only (emergency cover)</option>
+              <option value="future">All remaining days</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Emergency Reason *</label>
+            <input v-model="emergencyTherapistForm.reason" type="text" placeholder="e.g. Primary therapist on emergency leave" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+        <p v-if="planActionError" class="text-xs font-semibold text-rose-600">{{ planActionError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showEmergencyTherapistModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="button" :disabled="submittingPlanAction" @click="submitEmergencyTherapist" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ submittingPlanAction ? 'Saving...' : 'Confirm Change' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -2255,7 +2604,256 @@ const submittingOutcome = ref(false);
 const showBpModal = ref(false);
 const showDiagnosisModal = ref(false);
 const showDischargeSummaryModal = ref(false);
-const activeCaseTab = ref<'overview' | 'therapy' | 'labs' | 'pharmacy' | 'timeline'>('overview');
+const activeCaseTab = ref<'overview' | 'therapy' | 'physiotherapy' | 'labs' | 'pharmacy' | 'timeline'>('overview');
+
+const caseTherapySessions = computed(() =>
+  (caseData.value?.therapySessions || []).filter((s: any) => s.therapy?.category !== 'physiotherapy')
+);
+const casePhysioSessions = computed(() =>
+  (caseData.value?.therapySessions || []).filter((s: any) => s.therapy?.category === 'physiotherapy')
+);
+
+const therapyCatalogOptions = ref<any[]>([]);
+const therapistOptions = ref<any[]>([]);
+
+const currentCategoryLegacySessions = computed(() =>
+  activeCaseTab.value === 'physiotherapy' ? casePhysioSessions.value : caseTherapySessions.value
+);
+
+const currentCategorySchedules = computed(() => {
+  const isPhysio = activeCaseTab.value === 'physiotherapy';
+  return (caseData.value?.schedules || []).filter(
+    (s: any) => s.status !== 'cancelled' && (isPhysio ? s.therapy?.category === 'physiotherapy' : s.therapy?.category !== 'physiotherapy')
+  );
+});
+
+function getScheduleActiveCount(sched: any) {
+  return (sched.visits || []).filter((v: any) => v.status !== 'cancelled').length;
+}
+function getScheduleAttendedCount(sched: any) {
+  return (sched.visits || []).filter((v: any) => v.status === 'attended').length;
+}
+function getScheduleProgressPct(sched: any) {
+  const total = getScheduleActiveCount(sched);
+  return total > 0 ? Math.round((getScheduleAttendedCount(sched) / total) * 100) : 0;
+}
+function getFirstPlannedVisit(sched: any) {
+  return (sched.visits || []).find((v: any) => v.status === 'planned' || v.status === 'reminded') || null;
+}
+
+const showSetupPlanModal = ref(false);
+const setupPlanCategory = ref<'therapy' | 'physiotherapy'>('therapy');
+const submittingPlanAction = ref(false);
+const planActionError = ref('');
+const setupPlanForm = ref({
+  therapyId: null as number | null,
+  therapistId: null as number | null,
+  startDate: new Date().toLocaleDateString('en-CA'),
+  totalSessions: 7,
+  frequencyType: 'daily',
+  windowStart: 'TBD',
+  windowEnd: 'TBD',
+  notes: '',
+});
+
+async function loadPlanCatalogAndStaff(category: 'therapy' | 'physiotherapy') {
+  const headers: Record<string, string> = authStore.token ? { authorization: `Bearer ${authStore.token}` } : {};
+  const [catalogRes, therapistsRes] = await Promise.all([
+    $fetch<any>(`${config.public.apiBase}/therapy/catalog?category=${category}`, { headers, credentials: 'include' }),
+    $fetch<any>(`${config.public.apiBase}/therapists?category=${category}&activeOnly=true`, { headers, credentials: 'include' }),
+  ]);
+  therapyCatalogOptions.value = catalogRes?.data || [];
+  therapistOptions.value = therapistsRes?.data || [];
+}
+
+async function openSetupPlanModal(category: 'therapy' | 'physiotherapy') {
+  setupPlanCategory.value = category;
+  planActionError.value = '';
+  setupPlanForm.value = {
+    therapyId: null,
+    therapistId: null,
+    startDate: new Date().toLocaleDateString('en-CA'),
+    totalSessions: 7,
+    frequencyType: 'daily',
+    windowStart: 'TBD',
+    windowEnd: 'TBD',
+    notes: '',
+  };
+  showSetupPlanModal.value = true;
+  await loadPlanCatalogAndStaff(category);
+}
+
+async function submitSetupPlan() {
+  if (!setupPlanForm.value.therapyId || !setupPlanForm.value.therapistId) {
+    planActionError.value = 'Please select both a service and a dedicated therapist.';
+    return;
+  }
+  submittingPlanAction.value = true;
+  planActionError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/cases/${caseData.value.id}/schedules`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        setting: caseData.value.careType === 'in_patient' ? 'inpatient' : 'opd',
+        therapyId: setupPlanForm.value.therapyId,
+        therapistId: setupPlanForm.value.therapistId,
+        startDate: setupPlanForm.value.startDate,
+        totalSessions: Number(setupPlanForm.value.totalSessions || 7),
+        frequencyType: setupPlanForm.value.frequencyType,
+        windowStart: setupPlanForm.value.windowStart,
+        windowEnd: setupPlanForm.value.windowEnd,
+        notes: setupPlanForm.value.notes || undefined,
+      },
+    });
+    showSetupPlanModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    planActionError.value = err?.data?.error?.message || 'Failed to create treatment plan.';
+  } finally {
+    submittingPlanAction.value = false;
+  }
+}
+
+const activePlanSchedule = ref<any>(null);
+const activePlanVisit = ref<any>(null);
+
+const showExtendPlanModal = ref(false);
+const extendPlanForm = ref({ additionalSessions: 2, reason: '' });
+function openExtendPlanModal(sched: any) {
+  activePlanSchedule.value = sched;
+  planActionError.value = '';
+  extendPlanForm.value = { additionalSessions: 2, reason: '' };
+  showExtendPlanModal.value = true;
+}
+async function submitExtendPlan() {
+  if (!extendPlanForm.value.reason.trim()) {
+    planActionError.value = 'Reason is required.';
+    return;
+  }
+  submittingPlanAction.value = true;
+  planActionError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/schedules/${activePlanSchedule.value.id}/extend`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        additionalSessions: Number(extendPlanForm.value.additionalSessions || 1),
+        reason: extendPlanForm.value.reason.trim(),
+      },
+    });
+    showExtendPlanModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    planActionError.value = err?.data?.error?.message || 'Failed to extend plan.';
+  } finally {
+    submittingPlanAction.value = false;
+  }
+}
+
+const showReducePlanModal = ref(false);
+const reducePlanForm = ref({ removeSessions: 1, reason: '' });
+function openReducePlanModal(sched: any) {
+  activePlanSchedule.value = sched;
+  planActionError.value = '';
+  reducePlanForm.value = { removeSessions: 1, reason: '' };
+  showReducePlanModal.value = true;
+}
+async function submitReducePlan() {
+  if (!reducePlanForm.value.reason.trim()) {
+    planActionError.value = 'Reason is required.';
+    return;
+  }
+  submittingPlanAction.value = true;
+  planActionError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/schedules/${activePlanSchedule.value.id}/reduce`, {
+      method: 'POST',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: {
+        removeSessions: Number(reducePlanForm.value.removeSessions || 1),
+        reason: reducePlanForm.value.reason.trim(),
+      },
+    });
+    showReducePlanModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    planActionError.value = err?.data?.error?.message || 'Failed to reduce plan.';
+  } finally {
+    submittingPlanAction.value = false;
+  }
+}
+
+const showSwitchTherapyModal = ref(false);
+const switchTherapyForm = ref({ therapyId: null as number | null, applyTo: 'future' as 'single' | 'future', reason: '' });
+async function openSwitchTherapyModal(visit: any, sched: any) {
+  activePlanVisit.value = visit;
+  activePlanSchedule.value = sched;
+  planActionError.value = '';
+  switchTherapyForm.value = { therapyId: visit.therapyId || sched.therapyId, applyTo: 'future', reason: '' };
+  showSwitchTherapyModal.value = true;
+  const cat = sched.therapy?.category === 'physiotherapy' ? 'physiotherapy' : 'therapy';
+  await loadPlanCatalogAndStaff(cat);
+}
+async function submitSwitchTherapy() {
+  if (!switchTherapyForm.value.therapyId || !switchTherapyForm.value.reason.trim()) {
+    planActionError.value = 'Service and reason are required.';
+    return;
+  }
+  submittingPlanAction.value = true;
+  planActionError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/visits/${activePlanVisit.value.id}/switch-therapy`, {
+      method: 'PATCH',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: switchTherapyForm.value,
+    });
+    showSwitchTherapyModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    planActionError.value = err?.data?.error?.message || 'Failed to switch therapy.';
+  } finally {
+    submittingPlanAction.value = false;
+  }
+}
+
+const showEmergencyTherapistModal = ref(false);
+const emergencyTherapistForm = ref({ therapistId: null as number | null, applyTo: 'single' as 'single' | 'future', reason: '' });
+async function openEmergencyTherapistModal(sched: any, visit: any, defaultApplyTo: 'single' | 'future') {
+  activePlanSchedule.value = sched;
+  activePlanVisit.value = visit;
+  planActionError.value = '';
+  emergencyTherapistForm.value = { therapistId: null, applyTo: defaultApplyTo, reason: '' };
+  showEmergencyTherapistModal.value = true;
+  const cat = sched.therapy?.category === 'physiotherapy' ? 'physiotherapy' : 'therapy';
+  await loadPlanCatalogAndStaff(cat);
+}
+async function submitEmergencyTherapist() {
+  if (!emergencyTherapistForm.value.therapistId || !emergencyTherapistForm.value.reason.trim()) {
+    planActionError.value = 'Replacement staff and emergency reason are required.';
+    return;
+  }
+  submittingPlanAction.value = true;
+  planActionError.value = '';
+  try {
+    await $fetch(`${config.public.apiBase}/visits/${activePlanVisit.value.id}/assign-therapist`, {
+      method: 'PATCH',
+      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      credentials: 'include',
+      body: emergencyTherapistForm.value,
+    });
+    showEmergencyTherapistModal.value = false;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    planActionError.value = err?.data?.error?.message || 'Failed to change therapist.';
+  } finally {
+    submittingPlanAction.value = false;
+  }
+}
 
 const showAdvanceModal = ref(false);
 const submittingAdvance = ref(false);

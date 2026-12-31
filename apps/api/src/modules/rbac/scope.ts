@@ -90,6 +90,74 @@ export function hasPermission(user: UserContext, permission: string): boolean {
 }
 
 /**
+ * Safely intersects a client-requested branchId filter with an existing
+ * scopeWhere branchId constraint so a branch-restricted user cannot bypass
+ * isolation by passing ?branchId=<other>.
+ */
+export function intersectBranchFilter(
+  existingBranchWhere: any,
+  requestedBranchId: number | undefined,
+  user: Pick<UserContext, 'roleCode' | 'branchIds' | 'permissions' | 'grants'>,
+  permission?: string | string[]
+): any {
+  if (!requestedBranchId) {
+    return existingBranchWhere;
+  }
+
+  if (
+    existingBranchWhere &&
+    typeof existingBranchWhere === 'object' &&
+    Array.isArray(existingBranchWhere.in)
+  ) {
+    return existingBranchWhere.in.includes(requestedBranchId) ? requestedBranchId : -1;
+  }
+
+  if (typeof existingBranchWhere === 'number') {
+    return existingBranchWhere === requestedBranchId ? requestedBranchId : -1;
+  }
+
+  const perms = Array.isArray(permission) ? permission : permission ? [permission] : [];
+  const isAllScope =
+    ['owner', 'super_admin'].includes(String(user.roleCode || '').toLowerCase()) ||
+    perms.some((p) => getEffectiveScope(user as UserContext, p) === 'all');
+
+  if (isAllScope) {
+    return requestedBranchId;
+  }
+
+  if (user.branchIds && user.branchIds.length > 0) {
+    return user.branchIds.includes(requestedBranchId) ? requestedBranchId : -1;
+  }
+
+  return requestedBranchId;
+}
+
+/**
+ * Returns a Prisma branchId filter for modules that do not use scopeWhere.
+ * Admins/owners/auditors can filter by any branch or view all; branch-assigned
+ * users are restricted to their assigned branchIds.
+ */
+export function getUserBranchWhere(
+  user: { roleCode?: string; role?: any; branchIds?: number[] },
+  requestedBranchId?: number,
+  allowAllRoles: string[] = ['owner', 'super_admin', 'admin', 'auditor']
+): number | { in: number[] } | undefined {
+  const roleCode = String(user.roleCode || user.role?.code || user.role || '').toLowerCase();
+  if (allowAllRoles.includes(roleCode)) {
+    return requestedBranchId || undefined;
+  }
+
+  if (user.branchIds && user.branchIds.length > 0) {
+    if (requestedBranchId) {
+      return user.branchIds.includes(requestedBranchId) ? requestedBranchId : -1;
+    }
+    return { in: user.branchIds };
+  }
+
+  return requestedBranchId || undefined;
+}
+
+/**
  * Generates the Prisma `where` clause for the given user, resource, and permission.
  * Never trusts client input for scoping.
  *
@@ -286,6 +354,7 @@ export function scopeWhere(
     if (resource === 'order') {
       return {
         OR: [
+          { branchId: { in: branches } },
           { lead: { branchId: { in: branches } } },
           { createdBy: { userBranches: { some: { branchId: { in: branches } } } } },
         ],
