@@ -137,14 +137,6 @@
 
             <div class="flex items-center gap-2">
               <button
-                v-if="getPanelSubTests(lab.testName).length > 0"
-                type="button"
-                @click="loadPanelSubTestsIntoDraft(lab.id, lab.testName)"
-                class="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer"
-              >
-                Load Panel Sub-Tests ({{ getPanelSubTests(lab.testName).length }})
-              </button>
-              <button
                 type="button"
                 @click="addRow(lab.id)"
                 class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
@@ -159,6 +151,55 @@
               >
                 {{ savingLabId === lab.id ? 'Saving...' : 'Save Test' }}
               </button>
+            </div>
+          </div>
+
+          <!-- Panel Sub-Tests Selector (Select All / Deselect All / Pick Specific) -->
+          <div
+            v-if="getPanelSubTests(lab.testName).length > 0"
+            class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Sub-Tests under {{ lab.testName }} ({{ selectedSubTestsCount(lab.id, lab.testName) }} / {{ getPanelSubTests(lab.testName).length }})
+              </span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="selectAllPanelSubTests(lab.id, lab.testName)"
+                  class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 text-[11px] font-semibold cursor-pointer"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  @click="deselectAllPanelSubTests(lab.id, lab.testName)"
+                  class="px-2.5 py-1 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer"
+                >
+                  Deselect All
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <label
+                v-for="sub in getPanelSubTests(lab.testName)"
+                :key="sub.name"
+                :class="[
+                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors',
+                  isSubTestSelected(lab.id, sub.name)
+                    ? 'bg-teal-50 border-teal-300 text-teal-800 dark:bg-teal-950/40 dark:border-teal-700 dark:text-teal-200'
+                    : 'bg-white border-slate-200 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400',
+                ]"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isSubTestSelected(lab.id, sub.name)"
+                  @change="togglePanelSubTest(lab.id, sub)"
+                  class="rounded text-teal-600"
+                />
+                <span>{{ sub.name }}</span>
+              </label>
             </div>
           </div>
 
@@ -417,13 +458,69 @@ function buildRowsFromCatalog(testName: string, catalogDefaults?: CatalogEntry):
   return [createBlankRow(testName || '', catalogDefaults?.unit || '', catalogDefaults?.referenceRange || '')];
 }
 
-function loadPanelSubTestsIntoDraft(labId: number, testName: string) {
-  const entry = catalogLookup.value.get(String(testName || '').trim().toLowerCase());
-  if (!entry?.subTests?.length) return;
+function isSubTestSelected(labId: number, subName: string): boolean {
+  const rows = draftReports[labId]?.rows || [];
+  const norm = subName.trim().toLowerCase();
+  return rows.some((r) => r.parameter.trim().toLowerCase() === norm);
+}
+
+function selectedSubTestsCount(labId: number, testName: string): number {
+  const subs = getPanelSubTests(testName);
+  return subs.filter((s) => isSubTestSelected(labId, s.name)).length;
+}
+
+function togglePanelSubTest(
+  labId: number,
+  sub: { name: string; unit?: string | null; referenceRange?: string | null }
+) {
   if (!draftReports[labId]) {
     draftReports[labId] = { rows: [], impression: '' };
   }
-  draftReports[labId].rows = buildRowsFromCatalog(testName, entry);
+  const rows = draftReports[labId].rows;
+  const norm = sub.name.trim().toLowerCase();
+  const idx = rows.findIndex((r) => r.parameter.trim().toLowerCase() === norm);
+  if (idx >= 0) {
+    rows.splice(idx, 1);
+  } else {
+    rows.push(createBlankRow(sub.name, sub.unit || '', sub.referenceRange || ''));
+  }
+}
+
+function selectAllPanelSubTests(labId: number, testName: string) {
+  const subs = getPanelSubTests(testName);
+  if (!subs.length) return;
+  if (!draftReports[labId]) {
+    draftReports[labId] = { rows: [], impression: '' };
+  }
+  const existingByName = new Map(
+    draftReports[labId].rows.map((r) => [r.parameter.trim().toLowerCase(), r])
+  );
+  const nextRows: ReportRow[] = [];
+  for (const sub of subs) {
+    const existing = existingByName.get(sub.name.trim().toLowerCase());
+    if (existing) {
+      nextRows.push(existing);
+    } else {
+      nextRows.push(createBlankRow(sub.name, sub.unit || '', sub.referenceRange || ''));
+    }
+  }
+  // Keep any custom-added parameters that are not part of the panel list
+  const panelNames = new Set(subs.map((s) => s.name.trim().toLowerCase()));
+  for (const r of draftReports[labId].rows) {
+    if (r.parameter.trim() && !panelNames.has(r.parameter.trim().toLowerCase())) {
+      nextRows.push(r);
+    }
+  }
+  draftReports[labId].rows = nextRows;
+}
+
+function deselectAllPanelSubTests(labId: number, testName: string) {
+  const subs = getPanelSubTests(testName);
+  if (!draftReports[labId]) return;
+  const panelNames = new Set(subs.map((s) => s.name.trim().toLowerCase()));
+  draftReports[labId].rows = draftReports[labId].rows.filter(
+    (r) => !panelNames.has(r.parameter.trim().toLowerCase())
+  );
 }
 
 function parseClinicalNotesToDraft(
