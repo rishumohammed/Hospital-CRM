@@ -1936,10 +1936,28 @@ model LabTest {
 
   parent         LabTest?  @relation("LabTestPanel", fields: [parentId], references: [id], onDelete: SetNull)
   subTests       LabTest[] @relation("LabTestPanel")
+  panelChildren  LabTestPanelItem[] @relation("LabTestPanelParents")
+  panelParents   LabTestPanelItem[] @relation("LabTestPanelChildren")
 
   @@index([isActive])
   @@index([parentId])
   @@map("lab_tests")
+}
+
+model LabTestPanelItem {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  parentId  Int      @map("parent_id") @db.UnsignedInt
+  childId   Int      @map("child_id") @db.UnsignedInt
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  parent LabTest @relation("LabTestPanelParents", fields: [parentId], references: [id], onDelete: Cascade)
+  child  LabTest @relation("LabTestPanelChildren", fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, childId])
+  @@index([parentId])
+  @@index([childId])
+  @@map("lab_test_panel_items")
 }
 
 // ============================================================

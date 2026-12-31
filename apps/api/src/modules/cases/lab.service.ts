@@ -31,6 +31,8 @@ export interface ListHospitalLabsQuery {
 }
 
 export interface UpdateLabInput {
+  testName?: string;
+  category?: 'blood_test' | 'scan' | 'x_ray' | 'urine' | 'other';
   status?: 'ordered' | 'sample_collected' | 'report_uploaded' | 'reviewed';
   reportUrl?: string | null;
   reportFileName?: string | null;
@@ -192,6 +194,8 @@ export async function updateLabInvestigation(
   }
 
   const updateData: any = { updatedAt: new Date() };
+  if (input.testName !== undefined) updateData.testName = input.testName;
+  if (input.category !== undefined) updateData.category = input.category;
   if (input.status !== undefined) updateData.status = input.status;
   if (input.reportUrl !== undefined) updateData.reportUrl = input.reportUrl;
   if (input.reportFileName !== undefined) updateData.reportFileName = input.reportFileName;
@@ -279,6 +283,51 @@ export async function updateLabInvestigation(
   });
 
   return updated;
+}
+
+export async function deleteLabInvestigation(
+  labId: number,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+): Promise<{ deleted: boolean }> {
+  const lab = await prisma.labInvestigation.findUnique({
+    where: { id: labId },
+  });
+
+  if (!lab) {
+    const err = new Error('Lab investigation not found');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+
+  const authorizedCase = await prisma.case.findFirst({
+    where: {
+      id: lab.caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+    },
+  });
+
+  if (!authorizedCase) {
+    const err = new Error('Access denied to delete lab investigation');
+    (err as any).statusCode = 403;
+    throw err;
+  }
+
+  await prisma.labInvestigation.delete({ where: { id: labId } });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'LAB_INVESTIGATION_DELETED',
+    entity: 'lab_investigation',
+    entityId: labId,
+    before: { testName: lab.testName, caseId: lab.caseId, billingAmount: lab.billingAmount },
+    ip,
+    userAgent,
+  });
+
+  return { deleted: true };
 }
 
 export async function listHospitalLabs(

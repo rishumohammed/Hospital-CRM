@@ -1336,32 +1336,90 @@
             <input v-model.number="labTestForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Main / Parent Test</label>
-            <select v-model="labTestForm.parentId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-              <option :value="null">None (Standalone / Main Test)</option>
-              <option
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Parent Panels (Optional — can select multiple)
+            </label>
+            <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 space-y-1">
+              <p v-if="labTestParentOptions.length === 0" class="text-xs text-slate-400 px-1 py-1">No other tests available.</p>
+              <label
                 v-for="parentOpt in labTestParentOptions"
                 :key="parentOpt.id"
-                :value="parentOpt.id"
+                class="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-xs cursor-pointer"
               >
-                {{ parentOpt.name }}
-              </option>
-            </select>
+                <input
+                  v-model="labTestForm.parentIds"
+                  type="checkbox"
+                  :value="parentOpt.id"
+                  class="rounded text-teal-600"
+                />
+                <span class="text-slate-800 dark:text-slate-200">{{ parentOpt.name }}</span>
+              </label>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
-            <input v-model.number="labTestForm.sortOrder" type="number" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
-            <select v-model.number="labTestForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-              <option :value="0">0% (Exempt)</option>
-              <option :value="5">5%</option>
-              <option :value="12">12%</option>
-              <option :value="18">18%</option>
-            </select>
+
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
+                <input v-model.number="labTestForm.sortOrder" type="number" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
+                <select v-model.number="labTestForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                  <option :value="0">0% (Exempt)</option>
+                  <option :value="5">5%</option>
+                  <option :value="12">12%</option>
+                  <option :value="18">18%</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Child Sub-Tests ({{ labTestForm.childIds.length }})
+              </label>
+              <div class="flex gap-2">
+                <select
+                  v-model="formSelectedChildToAdd"
+                  class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                >
+                  <option :value="null">-- Select test to add as child --</option>
+                  <option
+                    v-for="cand in labTestFormChildCandidates"
+                    :key="cand.id"
+                    :value="cand.id"
+                  >
+                    {{ cand.name }}{{ cand.unit ? ` (${cand.unit})` : '' }}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  @click="addChildToForm"
+                  :disabled="!formSelectedChildToAdd"
+                  class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold"
+                >
+                  + Add
+                </button>
+              </div>
+              <div v-if="labTestFormSelectedChildren.length > 0" class="mt-2 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                <span
+                  v-for="child in labTestFormSelectedChildren"
+                  :key="child.id"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+                >
+                  <span>{{ child.name }}</span>
+                  <button
+                    type="button"
+                    @click="removeChildFromForm(child.id)"
+                    class="text-indigo-500 hover:text-rose-600 font-bold leading-none"
+                    title="Remove sub-test"
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1398,17 +1456,21 @@
               <td class="px-4 py-3">
                 <div class="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
                   <span>{{ lt.name }}</span>
-                  <span
+                  <button
                     v-if="lt.subTests && lt.subTests.length > 0"
-                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                    type="button"
+                    @click="openManageSubTestsModal(lt)"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-200 dark:hover:bg-indigo-900 cursor-pointer"
+                    title="Click to manage child sub-tests"
                   >
                     Panel ({{ lt.subTests.length }} sub-tests)
-                  </span>
+                  </button>
                   <span
-                    v-if="lt.parent"
+                    v-for="p in (lt.parents && lt.parents.length ? lt.parents : (lt.parent ? [lt.parent] : []))"
+                    :key="p.id"
                     class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"
                   >
-                    Under: {{ lt.parent.name }}
+                    Under: {{ p.name }}
                   </span>
                 </div>
               </td>
@@ -1428,12 +1490,101 @@
                 </span>
               </td>
               <td class="px-4 py-3 text-right space-x-3">
+                <button @click="openManageSubTestsModal(lt)" class="text-xs font-semibold text-indigo-600 hover:underline">Sub-Tests</button>
                 <button @click="openEditLabTest(lt)" class="text-xs font-semibold text-teal-600 hover:underline">Edit</button>
                 <button @click="deleteLabTest(lt.id)" class="text-xs font-semibold text-rose-500 hover:underline">Delete</button>
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Manage Sub-Tests Modal -->
+      <div
+        v-if="manageSubTestsParent"
+        class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+        @click.self="manageSubTestsParent = null"
+      >
+        <div class="w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">
+                Manage Sub-Tests — {{ manageSubTestsParent.name }}
+              </h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                Add or remove child tests under this parent panel. The same child test can belong to multiple parents.
+              </p>
+            </div>
+            <button @click="manageSubTestsParent = null" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+          </div>
+
+          <div class="flex gap-2">
+            <select
+              v-model="modalSelectedChildToAdd"
+              class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            >
+              <option :value="null">-- Select existing test to add --</option>
+              <option
+                v-for="cand in manageModalChildCandidates"
+                :key="cand.id"
+                :value="cand.id"
+              >
+                {{ cand.name }}{{ cand.unit ? ` (${cand.unit})` : '' }}
+              </option>
+            </select>
+            <button
+              type="button"
+              @click="addChildToManageModal"
+              :disabled="!modalSelectedChildToAdd"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold"
+            >
+              + Add Child
+            </button>
+          </div>
+
+          <div class="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60 border border-slate-200 dark:border-slate-700 rounded-xl">
+            <div v-if="manageModalSelectedChildren.length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+              No child sub-tests linked to this panel yet.
+            </div>
+            <div
+              v-for="child in manageModalSelectedChildren"
+              :key="child.id"
+              class="flex items-center justify-between gap-3 px-3.5 py-2 text-xs"
+            >
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-800 dark:text-slate-200 truncate">{{ child.name }}</div>
+                <div v-if="child.unit || child.referenceRange" class="text-[11px] text-slate-500 truncate">
+                  {{ [child.unit, child.referenceRange].filter(Boolean).join(' • ') }}
+                </div>
+              </div>
+              <button
+                type="button"
+                @click="removeChildFromManageModal(child.id)"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+            <button
+              type="button"
+              @click="manageSubTestsParent = null"
+              class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              @click="saveManageSubTests"
+              :disabled="savingSubTestsModal"
+              class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-semibold"
+            >
+              {{ savingSubTestsModal ? 'Saving...' : 'Save Sub-Tests' }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -7097,12 +7248,14 @@ async function deleteTreatmentPackage(id: number) {
 const labTestsCatalog = ref<any[]>([]);
 const showLabTestForm = ref(false);
 const editingLabTestId = ref<number | null>(null);
+const formSelectedChildToAdd = ref<number | null>(null);
 const labTestForm = ref({
   name: '',
   category: 'blood_test',
   unit: '',
   referenceRange: '',
-  parentId: null as number | null,
+  parentIds: [] as number[],
+  childIds: [] as number[],
   sortOrder: 0,
   sacCode: '999312',
   gstRate: 0,
@@ -7111,8 +7264,97 @@ const labTestForm = ref({
 });
 
 const labTestParentOptions = computed(() =>
-  labTestsCatalog.value.filter((lt: any) => lt.id !== editingLabTestId.value && !lt.parentId)
+  labTestsCatalog.value.filter(
+    (lt: any) => lt.id !== editingLabTestId.value && !labTestForm.value.childIds.includes(lt.id)
+  )
 );
+
+const labTestFormChildCandidates = computed(() =>
+  labTestsCatalog.value.filter(
+    (lt: any) =>
+      lt.id !== editingLabTestId.value &&
+      !labTestForm.value.childIds.includes(lt.id) &&
+      !labTestForm.value.parentIds.includes(lt.id)
+  )
+);
+
+const labTestFormSelectedChildren = computed(() =>
+  labTestForm.value.childIds
+    .map((cid) => labTestsCatalog.value.find((lt: any) => lt.id === cid))
+    .filter(Boolean)
+);
+
+function addChildToForm() {
+  if (!formSelectedChildToAdd.value) return;
+  if (!labTestForm.value.childIds.includes(formSelectedChildToAdd.value)) {
+    labTestForm.value.childIds.push(formSelectedChildToAdd.value);
+  }
+  formSelectedChildToAdd.value = null;
+}
+
+function removeChildFromForm(childId: number) {
+  labTestForm.value.childIds = labTestForm.value.childIds.filter((id) => id !== childId);
+}
+
+const manageSubTestsParent = ref<any | null>(null);
+const manageModalChildIds = ref<number[]>([]);
+const modalSelectedChildToAdd = ref<number | null>(null);
+const savingSubTestsModal = ref(false);
+
+const manageModalChildCandidates = computed(() => {
+  if (!manageSubTestsParent.value) return [];
+  return labTestsCatalog.value.filter(
+    (lt: any) => lt.id !== manageSubTestsParent.value.id && !manageModalChildIds.value.includes(lt.id)
+  );
+});
+
+const manageModalSelectedChildren = computed(() =>
+  manageModalChildIds.value
+    .map((cid) => labTestsCatalog.value.find((lt: any) => lt.id === cid))
+    .filter(Boolean)
+);
+
+function openManageSubTestsModal(lt: any) {
+  manageSubTestsParent.value = lt;
+  manageModalChildIds.value = Array.isArray(lt.subTests) ? lt.subTests.map((s: any) => s.id) : [];
+  modalSelectedChildToAdd.value = null;
+}
+
+function addChildToManageModal() {
+  if (!modalSelectedChildToAdd.value) return;
+  if (!manageModalChildIds.value.includes(modalSelectedChildToAdd.value)) {
+    manageModalChildIds.value.push(modalSelectedChildToAdd.value);
+  }
+  modalSelectedChildToAdd.value = null;
+}
+
+function removeChildFromManageModal(childId: number) {
+  manageModalChildIds.value = manageModalChildIds.value.filter((id) => id !== childId);
+}
+
+async function saveManageSubTests() {
+  if (!manageSubTestsParent.value) return;
+  savingSubTestsModal.value = true;
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/lab-tests/${manageSubTestsParent.value.id}`, {
+      method: 'PATCH',
+      headers,
+      credentials: 'include',
+      body: {
+        childIds: manageModalChildIds.value,
+      },
+    });
+    manageSubTestsParent.value = null;
+    await fetchLabTestsCatalog();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || 'Failed to update sub-tests');
+  } finally {
+    savingSubTestsModal.value = false;
+  }
+}
 
 async function fetchLabTestsCatalog() {
   try {
@@ -7131,18 +7373,27 @@ async function fetchLabTestsCatalog() {
 
 function openCreateLabTest() {
   editingLabTestId.value = null;
-  labTestForm.value = { name: '', category: 'blood_test', unit: '', referenceRange: '', parentId: null, sortOrder: 0, sacCode: '999312', gstRate: 0, price: 0, isActive: true };
+  formSelectedChildToAdd.value = null;
+  labTestForm.value = { name: '', category: 'blood_test', unit: '', referenceRange: '', parentIds: [], childIds: [], sortOrder: 0, sacCode: '999312', gstRate: 0, price: 0, isActive: true };
   showLabTestForm.value = true;
 }
 
 function openEditLabTest(lt: any) {
   editingLabTestId.value = lt.id;
+  formSelectedChildToAdd.value = null;
+  const parentIds = Array.isArray(lt.parentIds)
+    ? [...lt.parentIds]
+    : lt.parentId
+      ? [lt.parentId]
+      : [];
+  const childIds = Array.isArray(lt.subTests) ? lt.subTests.map((s: any) => s.id) : [];
   labTestForm.value = {
     name: lt.name || '',
     category: lt.category || 'blood_test',
     unit: lt.unit || '',
     referenceRange: lt.referenceRange || '',
-    parentId: lt.parentId || null,
+    parentIds,
+    childIds,
     sortOrder: Number(lt.sortOrder || 0),
     sacCode: lt.sacCode || '999312',
     gstRate: Number(lt.gstRate || 0),

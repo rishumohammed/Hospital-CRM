@@ -8,6 +8,7 @@ import {
   listHospitalLabs,
   orderLabInvestigation,
   updateLabInvestigation,
+  deleteLabInvestigation,
 } from './lab.service';
 
 const listHospitalLabsQuerySchema = z.object({
@@ -41,6 +42,8 @@ const createHospitalLabSchema = orderLabSchema.extend({
 });
 
 const updateLabSchema = z.object({
+  testName: z.string().min(2).optional(),
+  category: z.enum(['blood_test', 'scan', 'x_ray', 'urine', 'other']).optional(),
   status: z.enum(['ordered', 'sample_collected', 'report_uploaded', 'reviewed']).optional(),
   reportUrl: z.string().optional().nullable(),
   reportFileName: z.string().optional().nullable(),
@@ -214,6 +217,29 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
       }
     );
 
+    // Delete lab investigation
+    authGroup.delete(
+      '/labs/:labId',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.LAB_MANAGE], 'case')] },
+      async (req, reply) => {
+        const { labId: labIdStr } = req.params as { labId: string };
+        const labId = parseInt(labIdStr, 10);
+        if (isNaN(labId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Lab ID must be an integer' },
+          });
+        }
+
+        const result = await deleteLabInvestigation(
+          labId,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
+      }
+    );
+
     // ==================== LAB TESTS CATALOG (SETTINGS) ====================
 
     const upsertLabTestSchema = z.object({
@@ -222,6 +248,8 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
       unit: z.string().trim().max(50).optional().nullable(),
       referenceRange: z.string().trim().max(150).optional().nullable(),
       parentId: z.coerce.number().int().positive().optional().nullable(),
+      parentIds: z.array(z.coerce.number().int().positive()).optional(),
+      childIds: z.array(z.coerce.number().int().positive()).optional(),
       sortOrder: z.coerce.number().int().min(0).optional().default(0),
       sacCode: z.string().trim().max(20).optional().default('999312'),
       gstRate: z.coerce.number().min(0).max(100).optional().default(0),
@@ -236,7 +264,62 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
         orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }],
         select: { id: true, name: true, unit: true, referenceRange: true, price: true, sortOrder: true },
       },
+      panelParents: {
+        include: {
+          parent: { select: { id: true, name: true } },
+        },
+      },
+      panelChildren: {
+        orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }],
+        include: {
+          child: {
+            select: { id: true, name: true, unit: true, referenceRange: true, price: true, sortOrder: true, isActive: true },
+          },
+        },
+      },
     };
+
+    function formatLabTestCatalogItem(t: any) {
+      const parentMap = new Map<number, { id: number; name: string }>();
+      for (const pp of t.panelParents || []) {
+        if (pp.parent) parentMap.set(pp.parent.id, { id: pp.parent.id, name: pp.parent.name });
+      }
+      if (t.parent && !parentMap.has(t.parent.id)) {
+        parentMap.set(t.parent.id, { id: t.parent.id, name: t.parent.name });
+      }
+      const parents = Array.from(parentMap.values());
+
+      const childMap = new Map<number, any>();
+      for (const pc of t.panelChildren || []) {
+        if (pc.child && pc.child.isActive !== false) {
+          childMap.set(pc.child.id, {
+            id: pc.child.id,
+            name: pc.child.name,
+            unit: pc.child.unit,
+            referenceRange: pc.child.referenceRange,
+            price: pc.child.price,
+            sortOrder: pc.sortOrder ?? pc.child.sortOrder ?? 0,
+          });
+        }
+      }
+      for (const st of t.subTests || []) {
+        if (!childMap.has(st.id)) {
+          childMap.set(st.id, st);
+        }
+      }
+      const subTests = Array.from(childMap.values()).sort(
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id
+      );
+
+      const { panelParents: _pp, panelChildren: _pc, ...rest } = t;
+      return {
+        ...rest,
+        parent: parents[0] || null,
+        parents,
+        parentIds: parents.map((p) => p.id),
+        subTests,
+      };
+    }
 
     authGroup.get('/lab-tests', async (req, reply) => {
       const query = req.query as { includeInactive?: string };
@@ -268,7 +351,7 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
       }
-      return reply.send({ data: tests });
+      return reply.send({ data: tests.map(formatLabTestCatalogItem) });
     });
 
     authGroup.post(
@@ -284,11 +367,46 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
             },
           });
         }
-        const created = await prisma.labTest.create({
-          data: parsed.data,
-          include: labTestInclude,
+        const { parentIds, childIds, ...data } = parsed.data;
+        const effectiveParentIds =
+          parentIds !== undefined
+            ? Array.from(new Set(parentIds))
+            : data.parentId
+              ? [data.parentId]
+              : [];
+        data.parentId = effectiveParentIds[0] ?? null;
+
+        const created = await prisma.$transaction(async (tx) => {
+          const item = await tx.labTest.create({ data });
+          if (effectiveParentIds.length > 0) {
+            await tx.labTestPanelItem.createMany({
+              data: effectiveParentIds.map((pid) => ({
+                parentId: pid,
+                childId: item.id,
+                sortOrder: item.sortOrder,
+              })),
+              skipDuplicates: true,
+            });
+          }
+          if (childIds && childIds.length > 0) {
+            const uniqueChildIds = Array.from(new Set(childIds)).filter((cid) => cid !== item.id);
+            if (uniqueChildIds.length > 0) {
+              await tx.labTestPanelItem.createMany({
+                data: uniqueChildIds.map((cid, idx) => ({
+                  parentId: item.id,
+                  childId: cid,
+                  sortOrder: idx,
+                })),
+                skipDuplicates: true,
+              });
+            }
+          }
+          return tx.labTest.findUniqueOrThrow({
+            where: { id: item.id },
+            include: labTestInclude,
+          });
         });
-        return reply.status(201).send(created);
+        return reply.status(201).send(formatLabTestCatalogItem(created));
       }
     );
 
@@ -310,17 +428,68 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
             },
           });
         }
-        if (parsed.data.parentId && parsed.data.parentId === testId) {
+        const { parentIds, childIds, ...data } = parsed.data;
+        if (
+          (data.parentId && data.parentId === testId) ||
+          (parentIds && parentIds.includes(testId)) ||
+          (childIds && childIds.includes(testId))
+        ) {
           return reply.status(400).send({
-            error: { code: 'VALIDATION_ERROR', message: 'A lab test cannot be its own parent.' },
+            error: { code: 'VALIDATION_ERROR', message: 'A lab test cannot be its own parent or child.' },
           });
         }
-        const updated = await prisma.labTest.update({
-          where: { id: testId },
-          data: parsed.data,
-          include: labTestInclude,
+
+        const updated = await prisma.$transaction(async (tx) => {
+          if (parentIds !== undefined || data.parentId !== undefined) {
+            const nextParentIds =
+              parentIds !== undefined
+                ? Array.from(new Set(parentIds))
+                : data.parentId
+                  ? [data.parentId]
+                  : [];
+            data.parentId = nextParentIds[0] ?? null;
+            await tx.labTestPanelItem.deleteMany({ where: { childId: testId } });
+            if (nextParentIds.length > 0) {
+              await tx.labTestPanelItem.createMany({
+                data: nextParentIds.map((pid) => ({
+                  parentId: pid,
+                  childId: testId,
+                  sortOrder: data.sortOrder ?? 0,
+                })),
+                skipDuplicates: true,
+              });
+            }
+          }
+
+          if (childIds !== undefined) {
+            const nextChildIds = Array.from(new Set(childIds)).filter((cid) => cid !== testId);
+            await tx.labTestPanelItem.deleteMany({ where: { parentId: testId } });
+            if (nextChildIds.length > 0) {
+              await tx.labTestPanelItem.createMany({
+                data: nextChildIds.map((cid, idx) => ({
+                  parentId: testId,
+                  childId: cid,
+                  sortOrder: idx,
+                })),
+                skipDuplicates: true,
+              });
+            }
+            await tx.labTest.updateMany({
+              where: {
+                parentId: testId,
+                ...(nextChildIds.length > 0 ? { id: { notIn: nextChildIds } } : {}),
+              },
+              data: { parentId: null },
+            });
+          }
+
+          return tx.labTest.update({
+            where: { id: testId },
+            data,
+            include: labTestInclude,
+          });
         });
-        return reply.send(updated);
+        return reply.send(formatLabTestCatalogItem(updated));
       }
     );
 

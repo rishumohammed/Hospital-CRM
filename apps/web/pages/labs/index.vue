@@ -878,9 +878,57 @@
             >
               <option value="" disabled>-- Select Test / Scan --</option>
               <option v-for="lt in labTestsCatalog" :key="lt.id" :value="lt.name">
-                {{ lt.name }}
+                {{ lt.name }}{{ lt.subTests?.length ? ` (${lt.subTests.length} sub-tests)` : '' }}
               </option>
             </select>
+          </div>
+
+          <div
+            v-if="selectedOrderCatalogSubTests.length > 0"
+            class="rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/20 p-3 space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-teal-900 dark:text-teal-200">
+                Included Sub-Tests ({{ selectedOrderSubTestNames.length }} / {{ selectedOrderCatalogSubTests.length }})
+              </span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="selectAllOrderSubTests"
+                  class="text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+                >
+                  Select All
+                </button>
+                <span class="text-slate-300 dark:text-slate-600">|</span>
+                <button
+                  type="button"
+                  @click="deselectAllOrderSubTests"
+                  class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:underline"
+                >
+                  Deselect All
+                </button>
+              </div>
+            </div>
+            <div class="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+              <label
+                v-for="sub in selectedOrderCatalogSubTests"
+                :key="sub.id"
+                class="flex items-start gap-2 rounded-lg border border-white/80 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-xs cursor-pointer hover:border-teal-300 dark:hover:border-teal-700"
+              >
+                <input
+                  v-model="selectedOrderSubTestNames"
+                  type="checkbox"
+                  :value="sub.name"
+                  class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium text-slate-800 dark:text-slate-200 truncate">{{ sub.name }}</span>
+                  <span v-if="sub.unit || sub.referenceRange" class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {{ [sub.unit, sub.referenceRange].filter(Boolean).join(' • ') }}
+                  </span>
+                </span>
+              </label>
+            </div>
           </div>
 
           <!-- Clinical Indications / Notes -->
@@ -1355,7 +1403,8 @@ function searchCasesForOrder() {
     try {
       const res = await $fetch<any>(`${apiBase}/cases`, {
         params: { search: q, pageSize: 10 },
-        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+        headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
       });
       caseSearchResults.value = res?.cases || res?.items || [];
       hasSearchedCases.value = true;
@@ -1435,7 +1484,8 @@ function formatDate(dateStr: string | null | undefined) {
 async function loadBranches() {
   try {
     const res = await $fetch<any>(`${apiBase}/branches`, {
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
     branches.value = Array.isArray(res) ? res : res?.data || [];
   } catch (err) {
@@ -1464,7 +1514,8 @@ async function fetchLabs() {
 
     const res = await $fetch<any>(`${apiBase}/labs`, {
       params,
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
 
     if (res) {
@@ -1538,7 +1589,8 @@ async function advanceStatus(lab: any, nextStatus: string) {
     await $fetch(`${apiBase}/labs/${lab.id}`, {
       method: 'PATCH',
       body: { status: nextStatus },
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
     fetchLabs();
   } catch (err: any) {
@@ -1551,7 +1603,8 @@ async function quickMarkPaid(lab: any) {
     await $fetch(`${apiBase}/labs/${lab.id}`, {
       method: 'PATCH',
       body: { paymentStatus: 'paid', paymentMethod: 'cash' },
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
     fetchLabs();
   } catch (err: any) {
@@ -1577,7 +1630,8 @@ async function submitLabUpdate() {
     await $fetch(`${apiBase}/labs/${selectedLab.value.id}`, {
       method: 'PATCH',
       body: payload,
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
 
     isUpdateModalOpen.value = false;
@@ -1589,11 +1643,27 @@ async function submitLabUpdate() {
   }
 }
 
+const selectedOrderSubTestNames = ref<string[]>([]);
+
+const selectedOrderCatalogSubTests = computed(() => {
+  const found = labTestsCatalog.value.find((lt) => lt.name === orderForm.value.testName);
+  return Array.isArray(found?.subTests) ? found.subTests : [];
+});
+
+function selectAllOrderSubTests() {
+  selectedOrderSubTestNames.value = selectedOrderCatalogSubTests.value.map((s: any) => s.name);
+}
+
+function deselectAllOrderSubTests() {
+  selectedOrderSubTestNames.value = [];
+}
+
 async function fetchLabTestsCatalog() {
-  if (labTestsCatalog.value.length > 0) return;
   try {
+    const token = authStore.accessToken;
     const res: any = await $fetch(`${apiBase}/lab-tests`, {
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
     });
     labTestsCatalog.value = res?.data || [];
   } catch {
@@ -1608,11 +1678,17 @@ function onLabTestSelected() {
     orderForm.value.billingAmount = Number(found.price || 0);
     orderForm.value.sacCode = found.sacCode || '999312';
     orderForm.value.gstRate = Number(found.gstRate || 0);
+    selectedOrderSubTestNames.value = Array.isArray(found.subTests)
+      ? found.subTests.map((s: any) => s.name)
+      : [];
+  } else {
+    selectedOrderSubTestNames.value = [];
   }
 }
 
-function openOrderLabModal() {
-  fetchLabTestsCatalog();
+async function openOrderLabModal() {
+  selectedOrderSubTestNames.value = [];
+  await fetchLabTestsCatalog();
   selectedCaseInfo.value = null;
   caseSearchQuery.value = '';
   caseSearchResults.value = [];
@@ -1628,6 +1704,29 @@ function openOrderLabModal() {
     clinicalNotes: '',
   };
   isOrderModalOpen.value = true;
+}
+
+function buildOrderClinicalNotesPayload(): string | undefined {
+  const plainNotes = (orderForm.value.clinicalNotes || '').trim();
+  const subTests = selectedOrderCatalogSubTests.value;
+  if (subTests.length > 0 && selectedOrderSubTestNames.value.length > 0) {
+    const selectedSet = new Set(selectedOrderSubTestNames.value);
+    const rows = subTests
+      .filter((s: any) => selectedSet.has(s.name))
+      .map((s: any) => ({
+        parameter: s.name,
+        value: '',
+        unit: s.unit || '',
+        referenceRange: s.referenceRange || '',
+        flag: 'Normal',
+      }));
+    return JSON.stringify({
+      format: 'lab_report_v1',
+      rows,
+      impression: plainNotes,
+    });
+  }
+  return plainNotes || undefined;
 }
 
 async function submitOrderLab() {
@@ -1651,9 +1750,10 @@ async function submitOrderLab() {
         provider: orderForm.value.provider,
         billingAmount: Number(orderForm.value.billingAmount),
         paymentStatus: orderForm.value.paymentStatus,
-        clinicalNotes: orderForm.value.clinicalNotes || undefined,
+        clinicalNotes: buildOrderClinicalNotesPayload(),
       },
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
     });
 
     isOrderModalOpen.value = false;

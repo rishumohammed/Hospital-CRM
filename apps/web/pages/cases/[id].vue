@@ -325,7 +325,7 @@
           ]"
         >
           <UIcon name="i-heroicons-beaker" class="w-4 h-4" />
-          <span>Labs &amp; Scans</span>
+          <span>Labs</span>
           <span
             v-if="caseData.labInvestigations?.length"
             :class="['px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeCaseTab === 'labs' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300']"
@@ -895,15 +895,36 @@
                   </span>
                 </td>
                 <td class="py-3 px-3 text-right">
-                  <button
-                    v-if="lab.reportUrl || lab.clinicalNotes || ['report_uploaded', 'reviewed'].includes(lab.status)"
-                    type="button"
-                    @click="openReportPreview(lab)"
-                    class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    View Results
-                  </button>
-                  <span v-else class="text-slate-400 text-[11px]">Pending</span>
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <button
+                      v-if="hasLabReportResults(lab)"
+                      type="button"
+                      @click="openReportPreview(lab)"
+                      class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-semibold text-xs transition-colors cursor-pointer"
+                    >
+                      View Results
+                    </button>
+                    <span v-else class="text-slate-400 text-[11px] mr-1">Pending</span>
+
+                    <button
+                      v-if="authStore.hasPermission('case.edit') || authStore.hasPermission('lab.manage')"
+                      type="button"
+                      @click="openEditLabOrderModal(lab)"
+                      class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                      title="Edit test"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      v-if="authStore.hasPermission('case.edit') || authStore.hasPermission('lab.manage')"
+                      type="button"
+                      @click="deleteLabOrder(lab)"
+                      class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 font-semibold text-xs transition-colors cursor-pointer"
+                      title="Delete test"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -1957,7 +1978,7 @@
         <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
           <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <UIcon name="i-heroicons-beaker" class="w-5 h-5 text-indigo-600" />
-            <span>Order Lab Investigation</span>
+            <span>{{ editingLabOrderId ? 'Edit Lab Investigation' : 'Order Lab Investigation' }}</span>
           </h3>
           <button @click="showLabOrderModal = false" class="text-slate-400 hover:text-slate-600">
             <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
@@ -1977,9 +1998,57 @@
             >
               <option value="" disabled>-- Select Test / Scan --</option>
               <option v-for="lt in labTestsCatalog" :key="lt.id" :value="lt.name">
-                {{ lt.name }}
+                {{ lt.name }}{{ lt.subTests?.length ? ` (${lt.subTests.length} sub-tests)` : '' }}
               </option>
             </select>
+          </div>
+
+          <div
+            v-if="selectedCatalogSubTests.length > 0"
+            class="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 p-3 space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                Included Sub-Tests ({{ selectedOrderSubTestNames.length }} / {{ selectedCatalogSubTests.length }})
+              </span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="selectAllOrderSubTests"
+                  class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Select All
+                </button>
+                <span class="text-slate-300 dark:text-slate-600">|</span>
+                <button
+                  type="button"
+                  @click="deselectAllOrderSubTests"
+                  class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:underline"
+                >
+                  Deselect All
+                </button>
+              </div>
+            </div>
+            <div class="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+              <label
+                v-for="sub in selectedCatalogSubTests"
+                :key="sub.id"
+                class="flex items-start gap-2 rounded-lg border border-white/80 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-xs cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700"
+              >
+                <input
+                  v-model="selectedOrderSubTestNames"
+                  type="checkbox"
+                  :value="sub.name"
+                  class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium text-slate-800 dark:text-slate-200 truncate">{{ sub.name }}</span>
+                  <span v-if="sub.unit || sub.referenceRange" class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {{ [sub.unit, sub.referenceRange].filter(Boolean).join(' • ') }}
+                  </span>
+                </span>
+              </label>
+            </div>
           </div>
 
           <div>
@@ -1999,7 +2068,7 @@
               Cancel
             </UButton>
             <UButton type="submit" :loading="submittingLabOrder" color="indigo" class="text-xs font-bold">
-              Place Lab Order
+              {{ editingLabOrderId ? 'Save Changes' : 'Place Lab Order' }}
             </UButton>
           </div>
         </form>
@@ -3592,6 +3661,13 @@ async function fetchClosureCodes() {
   }
 }
 
+function hasLabReportResults(lab: any): boolean {
+  if (lab.reportUrl || ['report_uploaded', 'reviewed'].includes(lab.status)) return true;
+  const parsed = parseLabReport(lab.clinicalNotes);
+  if (!parsed || !Array.isArray(parsed.rows)) return false;
+  return parsed.rows.some((r: any) => String(r?.value || '').trim().length > 0);
+}
+
 function parseLabReport(raw: string | null | undefined): { rows: any[]; impression?: string } | null {
   if (!raw) return null;
   try {
@@ -3718,16 +3794,32 @@ async function submitMissed() {
 }
 
 async function fetchLabTestsCatalog() {
-  if (labTestsCatalog.value.length > 0) return;
   try {
+    const token = authStore.accessToken;
     const res: any = await $fetch(`${config.public.apiBase}/lab-tests`, {
-      headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+      headers: token ? { authorization: `Bearer ${token}` } : {},
       credentials: 'include',
     });
     labTestsCatalog.value = res?.data || [];
   } catch {
     labTestsCatalog.value = [];
   }
+}
+
+const selectedOrderSubTestNames = ref<string[]>([]);
+const existingOrderReportRows = ref<any[]>([]);
+
+const selectedCatalogSubTests = computed(() => {
+  const found = labTestsCatalog.value.find((lt) => lt.name === labOrderForm.value.testName);
+  return Array.isArray(found?.subTests) ? found.subTests : [];
+});
+
+function selectAllOrderSubTests() {
+  selectedOrderSubTestNames.value = selectedCatalogSubTests.value.map((s: any) => s.name);
+}
+
+function deselectAllOrderSubTests() {
+  selectedOrderSubTestNames.value = [];
 }
 
 function onLabTestSelected() {
@@ -3737,11 +3829,21 @@ function onLabTestSelected() {
     labOrderForm.value.billingAmount = Number(found.price || 0);
     labOrderForm.value.sacCode = found.sacCode || '999312';
     labOrderForm.value.gstRate = Number(found.gstRate || 0);
+    selectedOrderSubTestNames.value = Array.isArray(found.subTests)
+      ? found.subTests.map((s: any) => s.name)
+      : [];
+  } else {
+    selectedOrderSubTestNames.value = [];
   }
 }
 
-function openLabOrderModal() {
-  fetchLabTestsCatalog();
+const editingLabOrderId = ref<number | null>(null);
+
+async function openLabOrderModal() {
+  editingLabOrderId.value = null;
+  existingOrderReportRows.value = [];
+  selectedOrderSubTestNames.value = [];
+  await fetchLabTestsCatalog();
   labOrderForm.value = {
     testName: '',
     category: 'blood_test',
@@ -3755,28 +3857,115 @@ function openLabOrderModal() {
   showLabOrderModal.value = true;
 }
 
-async function submitLabOrder() {
-  submittingLabOrder.value = true;
+async function openEditLabOrderModal(lab: any) {
+  editingLabOrderId.value = lab.id;
+  await fetchLabTestsCatalog();
+  const parsed = parseLabReport(lab.clinicalNotes);
+  existingOrderReportRows.value = parsed?.rows || [];
+  const found = labTestsCatalog.value.find((lt) => lt.name === lab.testName);
+  if (parsed && parsed.rows.length > 0) {
+    selectedOrderSubTestNames.value = parsed.rows.map((r: any) => String(r.parameter || '')).filter(Boolean);
+  } else if (found && Array.isArray(found.subTests)) {
+    selectedOrderSubTestNames.value = found.subTests.map((s: any) => s.name);
+  } else {
+    selectedOrderSubTestNames.value = [];
+  }
+  labOrderForm.value = {
+    testName: lab.testName || '',
+    category: lab.category || 'blood_test',
+    provider: lab.provider || 'in_house',
+    billingAmount: Number(lab.billingAmount || 0),
+    sacCode: lab.sacCode || '999312',
+    gstRate: Number(lab.gstRate || 0),
+    clinicalNotes: parsed ? (parsed.impression || '') : (lab.clinicalNotes || ''),
+    paymentStatus: lab.paymentStatus || 'pending',
+  };
+  showLabOrderModal.value = true;
+}
+
+function buildOrderClinicalNotesPayload(): string | undefined {
+  const plainNotes = (labOrderForm.value.clinicalNotes || '').trim();
+  const subTests = selectedCatalogSubTests.value;
+  if (subTests.length > 0 && selectedOrderSubTestNames.value.length > 0) {
+    const selectedSet = new Set(selectedOrderSubTestNames.value);
+    const existingByParam = new Map<string, any>(
+      existingOrderReportRows.value.map((r: any) => [String(r.parameter || ''), r])
+    );
+    const rows = subTests
+      .filter((s: any) => selectedSet.has(s.name))
+      .map((s: any) => {
+        const prev = existingByParam.get(s.name);
+        return {
+          parameter: s.name,
+          value: prev ? String(prev.value || '') : '',
+          unit: s.unit || (prev ? String(prev.unit || '') : ''),
+          referenceRange: s.referenceRange || (prev ? String(prev.referenceRange || '') : ''),
+          flag: prev ? String(prev.flag ?? 'Normal') : 'Normal',
+        };
+      });
+    return JSON.stringify({
+      format: 'lab_report_v1',
+      rows,
+      impression: plainNotes,
+    });
+  }
+  return plainNotes || undefined;
+}
+
+async function deleteLabOrder(lab: any) {
+  if (!confirm(`Delete "${lab.testName}" from this case?`)) return;
   try {
-    await $fetch(`${config.public.apiBase}/cases/${caseId}/labs`, {
-      method: 'POST',
+    await $fetch(`${config.public.apiBase}/labs/${lab.id}`, {
+      method: 'DELETE',
       headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
       credentials: 'include',
-      body: {
-        testName: labOrderForm.value.testName,
-        category: labOrderForm.value.category,
-        provider: labOrderForm.value.provider,
-        billingAmount: Number(labOrderForm.value.billingAmount || 0),
-        sacCode: labOrderForm.value.sacCode || undefined,
-        gstRate: Number(labOrderForm.value.gstRate || 0),
-        clinicalNotes: labOrderForm.value.clinicalNotes || undefined,
-        paymentStatus: labOrderForm.value.paymentStatus,
-      },
     });
-    showLabOrderModal.value = false;
     await fetchCaseDetails();
   } catch (err: any) {
-    alert(err.data?.error?.message || err.message || 'Failed to place lab order');
+    alert(err?.data?.error?.message || err?.message || 'Failed to delete lab investigation');
+  }
+}
+
+async function submitLabOrder() {
+  submittingLabOrder.value = true;
+  const clinicalNotesPayload = buildOrderClinicalNotesPayload();
+  try {
+    if (editingLabOrderId.value) {
+      await $fetch(`${config.public.apiBase}/labs/${editingLabOrderId.value}`, {
+        method: 'PATCH',
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+        credentials: 'include',
+        body: {
+          testName: labOrderForm.value.testName,
+          category: labOrderForm.value.category,
+          billingAmount: Number(labOrderForm.value.billingAmount || 0),
+          sacCode: labOrderForm.value.sacCode || undefined,
+          gstRate: Number(labOrderForm.value.gstRate || 0),
+          clinicalNotes: clinicalNotesPayload,
+        },
+      });
+    } else {
+      await $fetch(`${config.public.apiBase}/cases/${caseId}/labs`, {
+        method: 'POST',
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+        credentials: 'include',
+        body: {
+          testName: labOrderForm.value.testName,
+          category: labOrderForm.value.category,
+          provider: labOrderForm.value.provider,
+          billingAmount: Number(labOrderForm.value.billingAmount || 0),
+          sacCode: labOrderForm.value.sacCode || undefined,
+          gstRate: Number(labOrderForm.value.gstRate || 0),
+          clinicalNotes: clinicalNotesPayload,
+          paymentStatus: labOrderForm.value.paymentStatus,
+        },
+      });
+    }
+    showLabOrderModal.value = false;
+    editingLabOrderId.value = null;
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err.data?.error?.message || err.message || 'Failed to save lab order');
   } finally {
     submittingLabOrder.value = false;
   }
