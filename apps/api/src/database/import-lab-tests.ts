@@ -76,6 +76,33 @@ const LAB_TESTS: LabTestSeedItem[] = [
   { name: 'BT', price: 80, category: 'blood_test' },
   { name: 'CT', price: 80, category: 'blood_test' },
   { name: 'UPT', price: 100, category: 'urine' },
+
+  // CBC & sub-tests
+  { name: 'CBC', price: 300, category: 'blood_test' },
+  { name: 'HB', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 1 },
+  { name: 'TC', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 2 },
+  { name: 'DC', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 3 },
+  { name: 'NEUTROPHIL', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 4 },
+  { name: 'LYMPHOCYTE', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 5 },
+  { name: 'EOSINOPHIL', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 6 },
+  { name: 'PLATELETS', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 7 },
+  { name: 'PCV', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 8 },
+  { name: 'RBC', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 9 },
+  { name: 'MCV', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 10 },
+  { name: 'MCH', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 11 },
+  { name: 'MCHC', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 12 },
+  { name: 'ESR', price: 0, category: 'blood_test', parentName: 'CBC', sortOrder: 13 },
+
+  // Urine Routine Examination sub-tests (row 40 in sheet)
+  { name: 'URINE ALBUMIN', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 1 },
+  { name: 'URINE SUGAR', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 2 },
+  { name: 'PUS CELLS', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 3 },
+  { name: 'EPITHELIAL CELLS', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 4 },
+  { name: 'RBC CELLS', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 5 },
+  { name: 'CAST', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 6 },
+  { name: 'PUS CAST', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 7 },
+  { name: 'EPITHELIAL CAST', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 8 },
+  { name: 'BACTERIA', price: 0, category: 'urine', parentName: 'URINE ROUTINE EXAMINATION', sortOrder: 9 },
 ];
 
 async function main() {
