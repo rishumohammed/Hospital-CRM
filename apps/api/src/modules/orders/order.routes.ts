@@ -17,6 +17,13 @@ import {
   exchangeOrderProducts,
   bookAppointmentFromOrder,
 } from './order.service';
+import {
+  pushOrderToShiprocket,
+  checkCourierServiceability,
+  assignShiprocketAwb,
+  syncShiprocketTracking,
+  handleShiprocketWebhook,
+} from './shiprocket.service';
 
 const createOrderSchema = z.object({
   leadId: z.number().int().positive().optional(),
@@ -478,5 +485,69 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requirePermission([Permissions.ONLINE_CONSULT_ORDERS_VIEW, Permissions.ORDER_VIEW, Permissions.CASE_EDIT, Permissions.LEAD_EDIT])] },
     bookAppointmentHandler
   );
+
+  // Shiprocket Fulfillment Endpoints
+  fastify.post(
+    '/orders/:id/shiprocket/push',
+    { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] },
+    async (request, reply) => {
+      const orderId = parseInt((request.params as { id: string }).id, 10);
+      if (isNaN(orderId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid order ID' } });
+      const body = (request.body || {}) as any;
+      const order = await pushOrderToShiprocket(orderId, body, request.user!);
+      return reply.send({ order });
+    }
+  );
+
+  fastify.get(
+    '/orders/:id/shiprocket/couriers',
+    { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.ORDER_VIEW, Permissions.PHARMACY_DISPENSE])] },
+    async (request, reply) => {
+      const orderId = parseInt((request.params as { id: string }).id, 10);
+      if (isNaN(orderId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid order ID' } });
+      const q = (request.query || {}) as any;
+      const res = await checkCourierServiceability(orderId, {
+        weightKg: q.weightKg ? Number(q.weightKg) : undefined,
+      });
+      return reply.send(res);
+    }
+  );
+
+  fastify.post(
+    '/orders/:id/shiprocket/assign-awb',
+    { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] },
+    async (request, reply) => {
+      const orderId = parseInt((request.params as { id: string }).id, 10);
+      if (isNaN(orderId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid order ID' } });
+      const body = (request.body || {}) as { courierId?: number };
+      const order = await assignShiprocketAwb(
+        orderId,
+        body.courierId ? Number(body.courierId) : undefined,
+        request.user!
+      );
+      return reply.send({ order });
+    }
+  );
+
+  fastify.post(
+    '/orders/:id/shiprocket/sync',
+    { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.ORDER_VIEW, Permissions.PHARMACY_DISPENSE])] },
+    async (request, reply) => {
+      const orderId = parseInt((request.params as { id: string }).id, 10);
+      if (isNaN(orderId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid order ID' } });
+      const res = await syncShiprocketTracking(orderId);
+      return reply.send(res);
+    }
+  );
+};
+
+export const shiprocketWebhookRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post('/webhooks/shiprocket', async (request, reply) => {
+    const token =
+      (request.headers['x-api-key'] as string | undefined) ||
+      (request.headers['x-shiprocket-token'] as string | undefined);
+    const res = await handleShiprocketWebhook(request.body, token);
+    return reply.send(res);
+  });
 };
 

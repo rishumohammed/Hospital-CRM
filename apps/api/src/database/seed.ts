@@ -36,6 +36,7 @@ export async function seedDatabase() {
     { code: Teams.PRODUCT_FULFILLMENT, name: 'Product Fulfillment Team' },
     { code: Teams.LABS, name: 'Labs Team' },
     { code: Teams.PHARMACY, name: 'Pharmacy Team' },
+    { code: Teams.ACCOUNTS_PURCHASE, name: 'Accounts & Purchase Team' },
   ];
 
   const seededTeams: Record<string, any> = {};
@@ -67,6 +68,9 @@ export async function seedDatabase() {
     { code: Roles.PHARMACY_STORE, name: 'Pharmacy Store', maskPhone: false },
     { code: Roles.PRODUCT_FULFILLMENT, name: 'Product Fulfillment', maskPhone: false },
     { code: Roles.REPORT_VIEWER, name: 'Dashboard & Reports Only', maskPhone: false },
+    { code: Roles.THERAPIST, name: 'Therapist', maskPhone: false },
+    { code: Roles.PHYSIOTHERAPIST, name: 'Physiotherapist', maskPhone: false },
+    { code: Roles.ACCOUNTS_PURCHASE_MANAGER, name: 'Accounts & Purchase Manager', maskPhone: false },
   ];
 
   const seededRoles: Record<string, any> = {};
@@ -90,6 +94,43 @@ export async function seedDatabase() {
         permission: p,
         scope: Scopes.ALL,
       })),
+    },
+    // Physiotherapist: Therapy / Physiotherapy / Daily Timetable & Schedule View
+    {
+      roleCode: Roles.PHYSIOTHERAPIST,
+      permissions: [
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.THERAPY_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.THERAPY_MANAGE, scope: Scopes.BRANCH },
+        { permission: Permissions.SCHEDULE_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.CASE_VIEW, scope: Scopes.BRANCH },
+      ],
+    },
+    // Accounts & Purchase Manager: Full Accounts, Expenses, Invoices, Pharmacy & Lab Suppliers & Purchases
+    {
+      roleCode: Roles.ACCOUNTS_PURCHASE_MANAGER,
+      permissions: [
+        { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.ACCOUNTS_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.ACCOUNTS_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.INVOICE_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.INVOICE_CREATE, scope: Scopes.ALL },
+        { permission: Permissions.INVOICE_EDIT, scope: Scopes.ALL },
+        { permission: Permissions.INVOICE_VOID, scope: Scopes.ALL },
+        { permission: Permissions.PAYMENT_RECORD, scope: Scopes.ALL },
+        { permission: Permissions.SUPPLIER_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.SUPPLIER_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.PURCHASE_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.PURCHASE_CREATE, scope: Scopes.ALL },
+        { permission: Permissions.PURCHASE_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.LAB_SUPPLIER_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.LAB_SUPPLIER_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.LAB_PURCHASE_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.LAB_PURCHASE_CREATE, scope: Scopes.ALL },
+        { permission: Permissions.LAB_PURCHASE_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.REPORT_VIEW, scope: Scopes.ALL },
+      ],
     },
     // 2. Admin: settings, user, role, cadence, rules, audit: 'all'; Content is 'none' by default. Catalog management is allowed.
     {
@@ -880,6 +921,7 @@ export async function seedDatabase() {
 
   // 10. Seed Closure Codes (Aftercare Cases)
   const closureCodeDefs = [
+    { code: 'CURED_COMPLETELY', labelEn: 'Cured Completely', labelMl: 'പൂർണ്ണമായും സുഖപ്പെട്ടു', sort: 0 },
     { code: 'IMPROVED', labelEn: 'Improved', labelMl: 'രോഗശമനം ഉണ്ടായി', sort: 1 },
     { code: 'NO_CHANGE', labelEn: 'No Change', labelMl: 'മാറ്റമില്ല', sort: 2 },
     { code: 'REFERRED', labelEn: 'Referred', labelMl: 'റഫർ ചെയ്തു', sort: 3 },

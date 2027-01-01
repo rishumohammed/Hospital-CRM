@@ -22,7 +22,7 @@
     </div>
 
     <!-- KPI Summary Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
       <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
           Total Cases
@@ -67,39 +67,6 @@
           {{ report?.feedback?.average != null ? report.feedback.average + ' / 10' : '—' }}
         </p>
       </div>
-
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Escalations
-        </p>
-        <p
-          :class="[
-            'text-2xl font-semibold mt-1',
-            report?.escalations?.pending > 0 ? 'text-rose-600 animate-pulse' : 'text-slate-700 dark:text-slate-300'
-          ]"
-        >
-          {{ report?.escalations?.pending || 0 }} <span class="text-xs font-normal text-slate-400">pending</span>
-        </p>
-      </div>
-    </div>
-
-    <!-- Active Escalations Alert Banner -->
-    <div
-      v-if="escalations.some((e: any) => e.status === 'pending')"
-      class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900 text-rose-900 dark:text-rose-200 space-y-2 shadow-sm"
-    >
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2 font-semibold text-sm">
-          <UIcon name="i-heroicons-exclamation-triangle" class="w-5 h-5 text-rose-600 animate-bounce" />
-          <span>Pending Clinical Red Flag Escalations Awaiting Doctor Decision (1h SLA)</span>
-        </div>
-        <button
-          @click="activeTab = 'escalations'"
-          class="text-xs font-semibold px-3 py-1 bg-rose-600 text-white rounded-lg hover:bg-rose-700"
-        >
-          View Escalations
-        </button>
-      </div>
     </div>
 
     <!-- Tab Navigation -->
@@ -119,25 +86,6 @@
 
       <button
         type="button"
-        @click="activeTab = 'escalations'"
-        :class="[
-          'px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap min-h-[44px] flex items-center gap-1.5',
-          activeTab === 'escalations'
-            ? 'bg-rose-600 text-white shadow-sm'
-            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-        ]"
-      >
-        <span>{{ t('aftercare.clinical_escalations') }}</span>
-        <span
-          v-if="escalations.filter((e: any) => e.status === 'pending').length > 0"
-          class="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-800 font-semibold"
-        >
-          {{ escalations.filter((e: any) => e.status === 'pending').length }}
-        </span>
-      </button>
-
-      <button
-        type="button"
         @click="activeTab = 'completed'"
         :class="[
           'px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap min-h-[44px]',
@@ -146,7 +94,7 @@
             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
         ]"
       >
-        Completed / Closed
+        Completed / Closed (Last 7 Days)
       </button>
     </div>
 
@@ -154,65 +102,6 @@
     <div v-if="loading" class="py-12 flex justify-center items-center">
       <UIcon name="i-heroicons-arrow-path" class="w-8 h-8 text-emerald-600 animate-spin" />
     </div>
-
-    <!-- Escalations Tab View -->
-    <div v-else-if="activeTab === 'escalations'" class="space-y-4">
-      <div v-if="escalations.length === 0" class="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700">
-        <p class="text-slate-400 text-sm">No clinical escalations recorded.</p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          v-for="esc in escalations"
-          :key="esc.id"
-          class="p-5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-3"
-        >
-          <div class="flex items-center justify-between">
-            <span
-              :class="[
-                'text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full',
-                esc.status === 'pending'
-                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 animate-pulse'
-                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-              ]"
-            >
-              {{ esc.status }}
-            </span>
-            <span class="text-xs text-slate-400 font-mono flex items-center gap-1">
-              Due: {{ new Date(esc.dueAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}
-              <span v-if="new Date(esc.dueAt).getTime() < Date.now() && esc.status === 'pending'" class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-500 text-white font-semibold">
-                OVERDUE ({{ getOverdueDuration(esc.dueAt) }})
-              </span>
-            </span>
-          </div>
-
-          <div>
-            <h4 class="font-semibold text-slate-900 dark:text-slate-100">
-              <NuxtLink :to="`/cases/${esc.caseId}?from=aftercare`" class="hover:text-emerald-600">
-                {{ esc.case?.patient?.name }}
-              </NuxtLink>
-            </h4>
-            <p class="text-xs text-slate-500 font-mono">{{ esc.case?.patient?.mobileNorm }} &bull; Case #{{ esc.caseId }}</p>
-          </div>
-
-          <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-900 dark:text-rose-200">
-            <p class="font-semibold">Red Flag Reason:</p>
-            <p class="mt-0.5">{{ esc.reason }}</p>
-          </div>
-
-          <div v-if="esc.decision" class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs text-emerald-900 dark:text-emerald-200">
-            <p class="font-semibold">Doctor Decision (Dr. {{ esc.decidedUser?.name }}):</p>
-            <p class="mt-0.5">{{ esc.decision }}</p>
-          </div>
-
-          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>Raised by: {{ esc.raisedUser?.name }}</span>
-            <span>{{ new Date(esc.createdAt).toLocaleDateString() }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
 
     <!-- Cases List View -->
     <div v-else class="space-y-4">
@@ -273,32 +162,21 @@
           </div>
 
           <!-- Action Buttons -->
-          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+          <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
             <UButton
               @click="openAftercareCallModal(c)"
               color="emerald"
               variant="solid"
               icon="i-heroicons-clipboard-document-check"
-              class="min-h-[44px] justify-center text-xs"
+              class="min-h-[44px] flex-1 justify-center text-xs"
             >
               {{ t('aftercare.log_aftercare_call') }}
             </UButton>
 
-            <UButton
-              v-if="c.stage !== 'completed'"
-              @click="openCloseCaseModal(c)"
-              color="gray"
-              variant="soft"
-              icon="i-heroicons-check-circle"
-              class="min-h-[44px] justify-center text-xs"
-            >
-              {{ t('aftercare.close_case') }}
-            </UButton>
-
             <NuxtLink
-              v-else
+              v-if="c.stage === 'completed'"
               :to="`/cases/${c.id}?from=aftercare`"
-              class="min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
+              class="min-h-[44px] px-4 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
               View Details
             </NuxtLink>
@@ -494,39 +372,7 @@
             </p>
           </div>
 
-          <!-- 6. Red Flag Clinical Escalation Toggle -->
-          <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 space-y-2">
-            <div class="flex items-center space-x-2">
-              <input
-                id="escToggle"
-                v-model="callForm.escalateToDoctor"
-                type="checkbox"
-                class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
-              />
-              <label for="escToggle" class="text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1">
-                <UIcon name="i-heroicons-exclamation-circle" class="w-4 h-4" />
-                <span>{{ t('aftercare.escalate_to_doctor') }}</span>
-              </label>
-            </div>
-
-            <div v-if="callForm.escalateToDoctor" class="space-y-2 pt-1">
-              <label class="block text-xs font-semibold uppercase text-rose-800 dark:text-rose-300">
-                {{ t('aftercare.escalation_reason') }} *
-              </label>
-              <textarea
-                v-model="callForm.escalationReason"
-                rows="2"
-                required
-                placeholder="Describe fever, acute pain, bleeding, or dangerous symptoms..."
-                class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-xs focus:ring-2 focus:ring-rose-500"
-              ></textarea>
-              <p class="text-[10px] text-rose-600 font-medium">
-                {{ t('aftercare.escalation_sla_notice') }}
-              </p>
-            </div>
-          </div>
-
-          <!-- 7. Review Visit Booking -->
+          <!-- 6. Review Visit Booking -->
           <div class="space-y-2">
             <div class="flex items-center space-x-2">
               <input
@@ -550,6 +396,48 @@
             </div>
           </div>
 
+          <!-- 7. Cured Completely / Close Case Outcome -->
+          <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 space-y-3">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                :checked="isCuredCompletelySelected"
+                @change="toggleCuredCompletely(($event.target as HTMLInputElement).checked)"
+                class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"
+              />
+              <span class="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                Cured Completely (Mark Case Completed &amp; Close)
+              </span>
+            </label>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                Or Close Case With Outcome (Optional)
+              </label>
+              <select
+                v-model="callForm.closureCodeId"
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs min-h-[40px]"
+              >
+                <option :value="null">Keep Active in After Care</option>
+                <option v-for="cc in closureCodes" :key="cc.id" :value="cc.id">
+                  {{ cc.labelEn }}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                Call / Closure Note (Optional)
+              </label>
+              <textarea
+                v-model="callForm.note"
+                rows="2"
+                placeholder="e.g. Patient recovered fully, no further follow-up needed..."
+                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              ></textarea>
+            </div>
+          </div>
+
           <div class="flex items-center justify-end space-x-2 pt-3">
             <UButton
               type="button"
@@ -566,66 +454,7 @@
               color="emerald"
               class="min-h-[44px]"
             >
-              Save After Care Call
-            </UButton>
-          </div>
-        </form>
-      </div>
-    </UModal>
-
-    <!-- Close Case Modal -->
-    <UModal v-model="showCloseModal">
-      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
-        <h3 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
-          {{ t('aftercare.close_case') }}
-        </h3>
-
-        <form @submit.prevent="submitCloseCase" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              {{ t('aftercare.closure_code') }} *
-            </label>
-            <select
-              v-model="closeForm.closureCodeId"
-              required
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm min-h-[44px]"
-            >
-              <option :value="null" disabled>Select Closure Code</option>
-              <option v-for="cc in closureCodes" :key="cc.id" :value="cc.id">
-                {{ cc.labelEn }}
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Closure Note
-            </label>
-            <textarea
-              v-model="closeForm.note"
-              rows="2"
-              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
-              placeholder="e.g. Treatment goal reached, patient advised periodic exercise..."
-            ></textarea>
-          </div>
-
-          <div class="flex items-center justify-end space-x-2 pt-2">
-            <UButton
-              type="button"
-              @click="showCloseModal = false"
-              color="gray"
-              variant="soft"
-              class="min-h-[44px]"
-            >
-              Cancel
-            </UButton>
-            <UButton
-              type="submit"
-              :loading="submittingClose"
-              color="gray"
-              class="min-h-[44px]"
-            >
-              Complete & Close Case
+              {{ callForm.closureCodeId ? 'Save Log & Close Case' : 'Save After Care Call' }}
             </UButton>
           </div>
         </form>
@@ -638,23 +467,19 @@
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
-import { formatDurationHuman } from '~/utils/time-format';
 
 const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 
-const activeTab = ref<'all' | 'escalations' | 'completed'>('all');
+const activeTab = ref<'all' | 'completed'>('all');
 const cases = ref<any[]>([]);
-const escalations = ref<any[]>([]);
 const report = ref<any>(null);
 const closureCodes = ref<any[]>([]);
 const loading = ref(true);
 
 const showCallModal = ref(false);
 const submittingCall = ref(false);
-const showCloseModal = ref(false);
-const submittingClose = ref(false);
 const selectedCase = ref<any>(null);
 
 const callForm = ref({
@@ -665,14 +490,28 @@ const callForm = ref({
   reviewVisitBooked: false,
   reviewVisitDate: '',
   feedbackScore: null as number | null,
-  escalateToDoctor: false,
-  escalationReason: '',
-});
-
-const closeForm = ref({
   closureCodeId: null as number | null,
   note: '',
 });
+
+const curedCompletelyCodeId = computed(() => {
+  const found = closureCodes.value.find(
+    (cc: any) => cc.code === 'CURED_COMPLETELY' || String(cc.labelEn || '').toLowerCase().includes('cured')
+  );
+  return found?.id ?? null;
+});
+
+const isCuredCompletelySelected = computed(
+  () => curedCompletelyCodeId.value != null && callForm.value.closureCodeId === curedCompletelyCodeId.value
+);
+
+function toggleCuredCompletely(checked: boolean) {
+  if (checked && curedCompletelyCodeId.value != null) {
+    callForm.value.closureCodeId = curedCompletelyCodeId.value;
+  } else if (!checked && isCuredCompletelySelected.value) {
+    callForm.value.closureCodeId = null;
+  }
+}
 
 const activeCasesCount = computed(() =>
   (Array.isArray(cases.value) ? cases.value : []).filter((c: any) => c.stage === 'aftercare_follow_up').length
@@ -681,7 +520,12 @@ const activeCasesCount = computed(() =>
 const filteredCases = computed(() => {
   const list = Array.isArray(cases.value) ? cases.value : [];
   if (activeTab.value === 'completed') {
-    return list.filter((c: any) => c.stage === 'completed');
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return list.filter((c: any) => {
+      if (c.stage !== 'completed') return false;
+      const closedAt = new Date(c.updatedAt || c.treatmentCompletedAt || c.createdAt).getTime();
+      return !Number.isNaN(closedAt) && closedAt >= sevenDaysAgo;
+    });
   }
   return list.filter((c: any) => c.stage === 'aftercare_follow_up');
 });
@@ -702,11 +546,6 @@ function formatStage(stage: string) {
   return t(`cases.stages.${stage}`, stage);
 }
 
-function getOverdueDuration(dueAt: string) {
-  const diffMin = Math.round((Date.now() - new Date(dueAt).getTime()) / 60000);
-  return formatDurationHuman(diffMin);
-}
-
 function openAftercareCallModal(c: any) {
   selectedCase.value = c;
   callForm.value = {
@@ -717,19 +556,10 @@ function openAftercareCallModal(c: any) {
     reviewVisitBooked: false,
     reviewVisitDate: '',
     feedbackScore: 8,
-    escalateToDoctor: false,
-    escalationReason: '',
-  };
-  showCallModal.value = true;
-}
-
-function openCloseCaseModal(c: any) {
-  selectedCase.value = c;
-  closeForm.value = {
     closureCodeId: null,
     note: '',
   };
-  showCloseModal.value = true;
+  showCallModal.value = true;
 }
 
 async function loadAllData() {
@@ -739,11 +569,8 @@ async function loadAllData() {
   }
   loading.value = true;
   try {
-    const [casesRes, escRes, repRes, ccRes] = await Promise.all([
+    const [casesRes, repRes, ccRes] = await Promise.all([
       $fetch<any>(`${config.public.apiBase}/cases?stages=aftercare_follow_up,completed&pageSize=100`, {
-        headers: { authorization: `Bearer ${authStore.token}` },
-      }),
-      $fetch<any>(`${config.public.apiBase}/escalations`, {
         headers: { authorization: `Bearer ${authStore.token}` },
       }),
       $fetch<any>(`${config.public.apiBase}/reports/aftercare`, {
@@ -760,13 +587,6 @@ async function loadAllData() {
         ? casesRes.data
         : Array.isArray(casesRes)
           ? casesRes
-          : [];
-    escalations.value = Array.isArray(escRes?.escalations)
-      ? escRes.escalations
-      : Array.isArray(escRes?.data)
-        ? escRes.data
-        : Array.isArray(escRes)
-          ? escRes
           : [];
     report.value = repRes;
     closureCodes.value = Array.isArray(ccRes?.items)
@@ -800,11 +620,13 @@ async function submitAftercareCall() {
           ? new Date(callForm.value.reviewVisitDate).toISOString()
           : null,
         feedbackScore: callForm.value.feedbackScore,
-        escalateToDoctor: callForm.value.escalateToDoctor,
-        escalationReason: callForm.value.escalateToDoctor ? callForm.value.escalationReason : null,
+        escalateToDoctor: false,
+        escalationReason: null,
       },
-      escalateToDoctor: callForm.value.escalateToDoctor,
-      escalationReason: callForm.value.escalateToDoctor ? callForm.value.escalationReason : null,
+      closureCodeId: callForm.value.closureCodeId || null,
+      note: callForm.value.note?.trim() || '',
+      escalateToDoctor: false,
+      escalationReason: null,
     };
 
     await $fetch(`${config.public.apiBase}/interactions/aftercare-call`, {
@@ -819,28 +641,6 @@ async function submitAftercareCall() {
     alert(err.data?.error?.message || err.message || 'Failed to record aftercare call');
   } finally {
     submittingCall.value = false;
-  }
-}
-
-async function submitCloseCase() {
-  if (!selectedCase.value) return;
-  submittingClose.value = true;
-  try {
-    await $fetch(`${config.public.apiBase}/cases/${selectedCase.value.id}/close`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${authStore.token}` },
-      body: {
-        closureCodeId: closeForm.value.closureCodeId,
-        note: closeForm.value.note || undefined,
-      },
-    });
-
-    showCloseModal.value = false;
-    await loadAllData();
-  } catch (err: any) {
-    alert(err.data?.error?.message || err.message || 'Failed to close case');
-  } finally {
-    submittingClose.value = false;
   }
 }
 

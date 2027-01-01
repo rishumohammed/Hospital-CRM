@@ -4,9 +4,42 @@ import { prisma } from '../../database/client';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { getAllSettings, getSetting } from './settings.service';
 import { logAudit } from '../audit/audit.service';
+import {
+  getShiprocketConfig,
+  saveShiprocketConfig,
+  testShiprocketConnection,
+} from '../orders/shiprocket.service';
 
 export const settingsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
+
+  // Shiprocket Integration Settings
+  fastify.get(
+    '/settings/shiprocket',
+    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    async (_request, reply) => {
+      const cfg = await getShiprocketConfig(true);
+      return reply.send({ config: cfg });
+    }
+  );
+
+  fastify.put(
+    '/settings/shiprocket',
+    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    async (request, reply) => {
+      const cfg = await saveShiprocketConfig((request.body || {}) as any, request.user!.id);
+      return reply.send({ config: cfg });
+    }
+  );
+
+  fastify.post(
+    '/settings/shiprocket/test',
+    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    async (request, reply) => {
+      const res = await testShiprocketConnection((request.body || {}) as any);
+      return reply.send(res);
+    }
+  );
 
   // Get all settings
   fastify.get('/settings', async (_request, reply) => {

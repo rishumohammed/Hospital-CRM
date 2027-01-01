@@ -173,6 +173,20 @@ const stats = ref({
     tomorrowCount: 0,
     futureCount: 0,
   },
+  therapist: {
+    totalTherapists: 0,
+    totalSessionsDelivered: 0,
+    totalScheduled: 0,
+    averageRating: 0,
+    completionRate: 0,
+  },
+  physiotherapy: {
+    totalTherapists: 0,
+    totalSessionsDelivered: 0,
+    totalScheduled: 0,
+    averageRating: 0,
+    completionRate: 0,
+  },
 });
 
 const userRole = computed(() => {
@@ -294,6 +308,16 @@ const reportsList = [
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300',
     route: '/reports/gst-summary',
   },
+  {
+    id: 'financial-year',
+    title: 'Financial Year Accounts (Apr–Mar)',
+    category: 'executive',
+    categoryLabel: 'Financial Year',
+    icon: 'i-heroicons-calendar',
+    iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600',
+    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300',
+    route: '/reports/financial-year',
+  },
 ];
 
 const visibleReports = computed(() => {
@@ -397,11 +421,18 @@ function getReportCells(id: string) {
 
   if (id === 'therapist-performance' || id === 'physiotherapy-performance') {
     const isPhysio = id === 'physiotherapy-performance';
+    const d = (isPhysio ? stats.value.physiotherapy : stats.value.therapist) || {
+      totalTherapists: 0,
+      totalSessionsDelivered: 0,
+      totalScheduled: 0,
+      averageRating: 0,
+      completionRate: 0,
+    };
     return [
-      { label: isPhysio ? 'Physio Staff' : 'Active Staff', value: stats.value.therapy.totalCourses || 'All', subtext: isPhysio ? 'Physiotherapists' : 'Therapists' },
-      { label: 'Attendance', value: `${stats.value.therapy.avgAttendanceRate}%`, subtext: 'Delivered', colorClass: 'text-emerald-600 dark:text-emerald-400' },
-      { label: 'Avg Rating', value: '4.8 ★', subtext: 'Patient comfort', colorClass: 'text-amber-500' },
-      { label: 'Adherence', value: `${stats.value.therapy.onTrackCount} Compliant`, subtext: 'On-track cases', colorClass: 'text-teal-600 dark:text-teal-400' },
+      { label: isPhysio ? 'Physio Staff' : 'Active Staff', value: d.totalTherapists ?? 0, subtext: isPhysio ? 'Physiotherapists' : 'Therapists' },
+      { label: 'Completion', value: `${d.completionRate ?? 0}%`, subtext: `${d.totalSessionsDelivered ?? 0} delivered`, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+      { label: 'Avg Rating', value: d.averageRating > 0 ? `${d.averageRating} ★` : '—', subtext: 'Patient comfort', colorClass: 'text-amber-500' },
+      { label: 'Scheduled', value: d.totalScheduled ?? 0, subtext: 'Total sessions', colorClass: 'text-teal-600 dark:text-teal-400' },
     ];
   }
 
@@ -420,6 +451,15 @@ function getReportCells(id: string) {
       { label: 'Booking Rate', value: `${stats.value.marketing.bookingRate}%`, subtext: 'Scheduled OPD', colorClass: 'text-blue-600 dark:text-blue-400' },
       { label: 'Footfall Rate', value: `${stats.value.marketing.visitRate}%`, subtext: 'Showed up', colorClass: 'text-emerald-600 dark:text-emerald-400' },
       { label: 'Est. Collections', value: '₹' + stats.value.marketing.totalRevenue.toLocaleString('en-IN'), subtext: 'Total revenue', colorClass: 'text-slate-900 dark:text-slate-100' },
+    ];
+  }
+
+  if (id === 'financial-year') {
+    return [
+      { label: 'FY Cycle', value: 'Apr – Mar', subtext: 'Indian Financial Year', colorClass: 'text-teal-600 dark:text-teal-400' },
+      { label: 'Quarters', value: 'Q1 – Q4', subtext: 'Quarterly P&L', colorClass: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'Months', value: '12 Months', subtext: 'Cashflow & GST', colorClass: 'text-emerald-600 dark:text-emerald-400' },
+      { label: 'Ledger', value: 'Export CSV', subtext: 'Audit ready' },
     ];
   }
 

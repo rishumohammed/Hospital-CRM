@@ -28,6 +28,15 @@ import {
   getCaseDischargeSummary,
 } from './case.service';
 import {
+  listCasePackages,
+  assignCasePackage,
+  adjustCasePackageDays,
+  generateCasePackageInvoice,
+  addCasePackageExpense,
+  deleteCasePackageExpense,
+  removeCasePackage,
+} from './case-package.service';
+import {
   dispenseCasePrescription,
   getCasePrescriptions,
 } from './case-pharmacy.service';
@@ -495,6 +504,114 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
 
         const summary = await getCaseDischargeSummary(caseId, req.user!);
         return reply.send(summary);
+      }
+    );
+
+    // 15. Case Packages (Per-Day Package Assignment, Day Adjustments, Invoicing & Internal Expenses)
+    authGroup.get(
+      '/cases/:id/packages',
+      { preHandler: [requirePermission(Permissions.CASE_VIEW, 'case')] },
+      async (req, reply) => {
+        const caseId = parseInt((req.params as { id: string }).id, 10);
+        if (isNaN(caseId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid case ID' } });
+        }
+        const rows = await listCasePackages(caseId);
+        return reply.send({ data: rows });
+      }
+    );
+
+    authGroup.post(
+      '/cases/:id/packages',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.INVOICE_CREATE], 'case')] },
+      async (req, reply) => {
+        const caseId = parseInt((req.params as { id: string }).id, 10);
+        const body = req.body as { packageId?: number; days?: number; notes?: string };
+        if (isNaN(caseId) || !body?.packageId || !body?.days) {
+          return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'packageId and days are required' } });
+        }
+        const created = await assignCasePackage(
+          caseId,
+          { packageId: Number(body.packageId), days: Number(body.days), notes: body.notes },
+          req.user!
+        );
+        return reply.status(201).send(created);
+      }
+    );
+
+    authGroup.patch(
+      '/case-packages/:id/days',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.INVOICE_CREATE], 'case')] },
+      async (req, reply) => {
+        const pkgEntryId = parseInt((req.params as { id: string }).id, 10);
+        const body = req.body as { deltaDays?: number; newDays?: number; reason?: string };
+        if (isNaN(pkgEntryId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package entry ID' } });
+        }
+        const updated = await adjustCasePackageDays(pkgEntryId, body || {}, req.user!);
+        return reply.send(updated);
+      }
+    );
+
+    authGroup.post(
+      '/case-packages/:id/invoice',
+      { preHandler: [requirePermission([Permissions.INVOICE_CREATE, Permissions.CASE_EDIT], 'case')] },
+      async (req, reply) => {
+        const pkgEntryId = parseInt((req.params as { id: string }).id, 10);
+        if (isNaN(pkgEntryId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package entry ID' } });
+        }
+        const invoice = await generateCasePackageInvoice(pkgEntryId, req.user!);
+        return reply.status(201).send(invoice);
+      }
+    );
+
+    authGroup.post(
+      '/case-packages/:id/expenses',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.ACCOUNTS_MANAGE], 'case')] },
+      async (req, reply) => {
+        const pkgEntryId = parseInt((req.params as { id: string }).id, 10);
+        const body = req.body as { category?: string; description?: string; amount?: number; expenseDate?: string };
+        if (isNaN(pkgEntryId) || !body?.description?.trim() || body?.amount === undefined) {
+          return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'description and amount are required' } });
+        }
+        const exp = await addCasePackageExpense(
+          pkgEntryId,
+          {
+            category: body.category || 'other',
+            description: body.description,
+            amount: Number(body.amount),
+            expenseDate: body.expenseDate,
+          },
+          req.user!
+        );
+        return reply.status(201).send(exp);
+      }
+    );
+
+    authGroup.delete(
+      '/case-package-expenses/:id',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.ACCOUNTS_MANAGE], 'case')] },
+      async (req, reply) => {
+        const expId = parseInt((req.params as { id: string }).id, 10);
+        if (isNaN(expId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid expense ID' } });
+        }
+        const res = await deleteCasePackageExpense(expId);
+        return reply.send(res);
+      }
+    );
+
+    authGroup.delete(
+      '/case-packages/:id',
+      { preHandler: [requirePermission([Permissions.CASE_EDIT], 'case')] },
+      async (req, reply) => {
+        const pkgEntryId = parseInt((req.params as { id: string }).id, 10);
+        if (isNaN(pkgEntryId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package entry ID' } });
+        }
+        const res = await removeCasePackage(pkgEntryId, req.user!);
+        return reply.send(res);
       }
     );
   });

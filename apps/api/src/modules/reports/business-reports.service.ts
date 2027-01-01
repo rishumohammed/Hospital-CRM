@@ -1,6 +1,6 @@
 import { prisma } from '../../database/client';
-import { UserContext, scopeWhere, getEffectiveScope } from '../rbac/scope';
-import { Permissions, LeadStatuses, maskPhoneNumber } from '@hospital-crm/shared';
+import { UserContext, scopeWhere, getEffectiveScope, getUserBranchWhere } from '../rbac/scope';
+import { Permissions, LeadStatuses, maskPhoneNumber, round2 } from '@hospital-crm/shared';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { startOfDay, endOfDay, format } from 'date-fns';
 import { APP_TIMEZONE, parseBoundaryInTz } from '../../utils/date';
@@ -2007,6 +2007,17 @@ export async function getReportsLandingStats(
     leadsToVisitRate: auditFresh > 0 ? Number(((auditVisited / auditFresh) * 100).toFixed(1)) : 0,
   };
 
+  const [therapyPerf, physioPerf] = await Promise.all([
+    getTherapistPerformanceReport(
+      { startDate: start.toISOString(), endDate: end.toISOString(), branchId: params.branchId, category: 'therapy' },
+      user
+    ),
+    getTherapistPerformanceReport(
+      { startDate: start.toISOString(), endDate: end.toISOString(), branchId: params.branchId, category: 'physiotherapy' },
+      user
+    ),
+  ]);
+
   return {
     period: params.period || 'this_month',
     executive: {
@@ -2029,6 +2040,8 @@ export async function getReportsLandingStats(
       highRiskCount,
       onTrackCount: Math.max(0, totalCourses - highRiskCount),
     },
+    therapist: therapyPerf.summary,
+    physiotherapy: physioPerf.summary,
     pharmacy: {
       totalOrders,
       deliveredOrders,
@@ -2612,15 +2625,20 @@ export async function getDailyBookingsReport(
 export async function getCampReport(
   params: {
     campId?: number;
+    branchId?: number;
     attendanceStatus?: string;
     search?: string;
   },
   user: UserContext
 ) {
   const campWhere: any = { archivedAt: null };
-  const roleCode = String(user.roleCode || '').toLowerCase();
-  if (!['owner', 'admin', 'super_admin'].includes(roleCode) && user.branchIds?.length) {
-    campWhere.OR = [{ branchId: null }, { branchId: { in: user.branchIds } }];
+  if (params.branchId) {
+    campWhere.branchId = params.branchId;
+  } else {
+    const roleCode = String(user.roleCode || '').toLowerCase();
+    if (!['owner', 'admin', 'super_admin'].includes(roleCode) && user.branchIds?.length) {
+      campWhere.OR = [{ branchId: null }, { branchId: { in: user.branchIds } }];
+    }
   }
 
   const camps = await prisma.camp.findMany({
@@ -2787,5 +2805,175 @@ export async function getCampReport(
     },
     registrations: registrations.map(({ rawPhone: _r, ...rest }: any) => rest),
     repeatAttendees: repeatAttendees.map(({ mobileNorm: _m, ...rest }: any) => rest),
+  };
+}
+
+/**
+ * 12. FINANCIAL YEAR (APRIL - MARCH) ACCOUNTS & P&L REPORT
+ */
+export async function getFinancialYearReport(
+  params: { fyStartYear?: number; branchId?: number },
+  user: UserContext
+) {
+  const zonedNow = toZonedTime(new Date(), TIMEZONE);
+  const defaultFyStart = zonedNow.getMonth() >= 3 ? zonedNow.getFullYear() : zonedNow.getFullYear() - 1;
+  const fyStartYear = params.fyStartYear && params.fyStartYear >= 2000 ? params.fyStartYear : defaultFyStart;
+
+  const startStr = `${fyStartYear}-04-01`;
+  const endStr = `${fyStartYear + 1}-03-31`;
+  const start = parseBoundaryInTz(startStr, false, TIMEZONE);
+  const end = parseBoundaryInTz(endStr, true, TIMEZONE);
+
+  const branchWhere = getUserBranchWhere(user, params.branchId);
+  const branchFilter = branchWhere !== undefined ? { branchId: branchWhere } : {};
+
+  const [payments, expenses, invoices] = await Promise.all([
+    prisma.payment.findMany({
+      where: {
+        paymentDate: { gte: start, lte: end },
+        invoice: { status: { not: 'void' } },
+        ...branchFilter,
+      },
+      select: { amount: true, paymentType: true, paymentMethod: true, paymentDate: true },
+    }),
+    prisma.accountExpense.findMany({
+      where: {
+        expenseDate: { gte: start, lte: end },
+        ...branchFilter,
+      },
+      select: { amount: true, category: true, expenseDate: true },
+    }),
+    prisma.invoice.findMany({
+      where: {
+        issueDate: { gte: start, lte: end },
+        status: { not: 'void' },
+        ...branchFilter,
+      },
+      select: { totalAmount: true, totalTax: true, balanceDue: true, issueDate: true },
+    }),
+  ]);
+
+  const monthNames = [
+    'April', 'May', 'June', 'July', 'August', 'September',
+    'October', 'November', 'December', 'January', 'February', 'March',
+  ];
+
+  // Build 12 buckets: Apr (idx 0, calMonth 3) -> Mar (idx 11, calMonth 2)
+  const months = monthNames.map((name, idx) => {
+    const calMonth = (idx + 3) % 12;
+    const calYear = idx < 9 ? fyStartYear : fyStartYear + 1;
+    const quarter = idx < 3 ? 'Q1' : idx < 6 ? 'Q2' : idx < 9 ? 'Q3' : 'Q4';
+    return {
+      index: idx + 1,
+      quarter,
+      monthName: `${name} ${calYear}`,
+      shortLabel: `${name.slice(0, 3)} ${String(calYear).slice(-2)}`,
+      calMonth,
+      calYear,
+      inflows: 0,
+      expenses: 0,
+      refunds: 0,
+      netCashflow: 0,
+      invoiceCount: 0,
+      invoicedAmount: 0,
+      taxCollected: 0,
+    };
+  });
+
+  const getMonthIdx = (d: Date) => {
+    const zd = toZonedTime(d, TIMEZONE);
+    const m = zd.getMonth();
+    return m >= 3 ? m - 3 : m + 9;
+  };
+
+  let totalInflows = 0;
+  let totalRefunds = 0;
+  let totalExpenses = 0;
+  let totalTax = 0;
+  let totalInvoiced = 0;
+  let pendingReceivables = 0;
+  const expenseByCategory: Record<string, number> = {};
+  const methodBreakdown: Record<string, number> = {};
+
+  for (const p of payments) {
+    const amt = Number(p.amount || 0);
+    const idx = getMonthIdx(p.paymentDate);
+    const bucket = months[idx];
+    if (p.paymentType === 'refund') {
+      totalRefunds += amt;
+      if (bucket) bucket.refunds = round2(bucket.refunds + amt);
+    } else {
+      totalInflows += amt;
+      methodBreakdown[p.paymentMethod] = round2((methodBreakdown[p.paymentMethod] || 0) + amt);
+      if (bucket) bucket.inflows = round2(bucket.inflows + amt);
+    }
+  }
+
+  for (const e of expenses) {
+    const amt = Number(e.amount || 0);
+    totalExpenses += amt;
+    expenseByCategory[e.category] = round2((expenseByCategory[e.category] || 0) + amt);
+    const idx = getMonthIdx(e.expenseDate);
+    const bucket = months[idx];
+    if (bucket) bucket.expenses = round2(bucket.expenses + amt);
+  }
+
+  for (const inv of invoices) {
+    const amt = Number(inv.totalAmount || 0);
+    const tax = Number(inv.totalTax || 0);
+    const due = Number(inv.balanceDue || 0);
+    totalInvoiced += amt;
+    totalTax += tax;
+    pendingReceivables += due;
+    const idx = getMonthIdx(inv.issueDate);
+    const bucket = months[idx];
+    if (bucket) {
+      bucket.invoiceCount += 1;
+      bucket.invoicedAmount = round2(bucket.invoicedAmount + amt);
+      bucket.taxCollected = round2(bucket.taxCollected + tax);
+    }
+  }
+
+  for (const m of months) {
+    m.netCashflow = round2(m.inflows - m.expenses - m.refunds);
+  }
+
+  const quarters = ['Q1', 'Q2', 'Q3', 'Q4'].map((q) => {
+    const qMonths = months.filter((m) => m.quarter === q);
+    const inflows = round2(qMonths.reduce((s, m) => s + m.inflows, 0));
+    const qExpenses = round2(qMonths.reduce((s, m) => s + m.expenses, 0));
+    const refunds = round2(qMonths.reduce((s, m) => s + m.refunds, 0));
+    const taxCollected = round2(qMonths.reduce((s, m) => s + m.taxCollected, 0));
+    const rangeLabel =
+      q === 'Q1' ? 'Apr–Jun' : q === 'Q2' ? 'Jul–Sep' : q === 'Q3' ? 'Oct–Dec' : 'Jan–Mar';
+    return {
+      quarter: q,
+      rangeLabel,
+      inflows,
+      expenses: qExpenses,
+      refunds,
+      netCashflow: round2(inflows - qExpenses - refunds),
+      taxCollected,
+    };
+  });
+
+  return {
+    fyStartYear,
+    fyLabel: `FY ${fyStartYear}-${String(fyStartYear + 1).slice(-2)}`,
+    startDate: startStr,
+    endDate: endStr,
+    summary: {
+      totalInflows: round2(totalInflows),
+      totalExpenses: round2(totalExpenses),
+      totalRefunds: round2(totalRefunds),
+      netCashflow: round2(totalInflows - totalExpenses - totalRefunds),
+      totalInvoiced: round2(totalInvoiced),
+      totalTax: round2(totalTax),
+      pendingReceivables: round2(pendingReceivables),
+    },
+    quarters,
+    months,
+    expenseByCategory,
+    methodBreakdown,
   };
 }

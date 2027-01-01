@@ -72,6 +72,15 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
+        <select
+          v-if="branches.length > 1"
+          v-model="selectedBranchId"
+          @change="fetchReport"
+          class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200"
+        >
+          <option :value="null">All Branches</option>
+          <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
         <div v-if="activeView === 'ledger'" class="flex items-center gap-2">
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Year:</label>
           <select
@@ -322,6 +331,7 @@ async function fetchReport() {
   loading.value = true;
   try {
     const params: Record<string, any> = {};
+    if (selectedBranchId.value) params.branchId = selectedBranchId.value;
     if (selectedCampId.value) params.campId = selectedCampId.value;
     if (selectedAttendance.value !== 'all') params.attendanceStatus = selectedAttendance.value;
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
@@ -372,8 +382,19 @@ function handleExportCsv() {
   exportToCsv(`camp_attendance_${selectedCampId.value || 'all'}.csv`, headers, rows);
 }
 
-onMounted(() => {
-  fetchReport();
+const branches = ref<any[]>([]);
+const selectedBranchId = ref<number | null>(null);
+
+async function fetchBranches() {
+  try {
+    const res: any = await api.get('/branches');
+    branches.value = res?.branches || res?.data || (Array.isArray(res) ? res : []);
+  } catch {}
+}
+
+onMounted(async () => {
+  await fetchBranches();
+  await fetchReport();
 });
 </script>
 

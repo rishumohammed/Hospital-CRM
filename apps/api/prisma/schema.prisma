@@ -35,6 +35,8 @@ model Branch {
   expenses      AccountExpense[]
   therapySessions TherapySession[]
   camps         Camp[]
+  labStockItems LabStockItem[]
+  labStockTransactions LabStockTransaction[]
 
   @@map("branches")
 }
@@ -107,18 +109,23 @@ model User {
   refundedOrders     Order[]           @relation("OrderRefunder")
   orderedLabInvestigations LabInvestigation[] @relation("LabOrderedByUser")
   therapistVisits    ScheduledVisit[]  @relation("VisitTherapist")
+  coTherapistVisits  ScheduledVisitTherapist[] @relation("CoTherapistVisits")
   createdInvoices    Invoice[]         @relation("InvoiceCreator")
   recordedPayments   Payment[]         @relation("PaymentRecorder")
   createdCamps       Camp[]            @relation("CampCreator")
   campRegistrations  CampRegistration[] @relation("CampTelecaller")
   recordedExpenses   AccountExpense[]  @relation("ExpenseRecorder")
   assignedTherapySessions TherapySession[] @relation("TherapySessionTherapist")
+  labStockTransactions    LabStockTransaction[] @relation("LabStockTxCreator")
+  recordedLabMaterials    LabInvestigationMaterial[] @relation("LabMaterialRecorder")
   createdTherapySessions  TherapySession[] @relation("TherapySessionCreator")
   updatedCaseDiagnoses   Case[]           @relation("CaseDiagnosisUpdater")
   recordedDiagnoses      CaseDiagnosis[]  @relation("DiagnosisRecorder")
   recordedVitals         PatientVital[]   @relation("VitalRecorder")
   createdProductBatches  ProductBatch[]   @relation("ProductBatchCreator")
   createdPurchases       PurchaseEntry[]  @relation("PurchaseCreator")
+  assignedCasePackages   CasePackage[]    @relation("CasePackageAssignedBy")
+  recordedPkgExpenses    CasePackageExpense[] @relation("CasePackageExpenseRecorder")
 
   @@index([roleId])
   @@index([status])
@@ -492,6 +499,7 @@ model Case {
   therapySessions        TherapySession[]
   diagnoses              CaseDiagnosis[]
   vitals                 PatientVital[]
+  casePackages           CasePackage[]
 
   @@index([patientId])
   @@index([leadId])
@@ -971,6 +979,7 @@ model ScheduledVisit {
   room          Room?         @relation(fields: [roomId], references: [id])
   missedReason  MissedReason? @relation(fields: [missedReasonId], references: [id])
   vitals        PatientVital[]
+  therapists    ScheduledVisitTherapist[]
 
   @@index([scheduleId])
   @@index([caseId])
@@ -978,6 +987,21 @@ model ScheduledVisit {
   @@index([scheduledDate])
   @@index([status])
   @@map("scheduled_visits")
+}
+
+model ScheduledVisitTherapist {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  visitId     Int      @map("visit_id") @db.UnsignedInt
+  therapistId Int      @map("therapist_id") @db.UnsignedInt
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  visit     ScheduledVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  therapist User           @relation("CoTherapistVisits", fields: [therapistId], references: [id], onDelete: Cascade)
+
+  @@unique([visitId, therapistId])
+  @@index([visitId])
+  @@index([therapistId])
+  @@map("scheduled_visit_therapists")
 }
 
 model LabInvestigation {
@@ -1011,6 +1035,7 @@ model LabInvestigation {
   case           Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
   orderedBy      User      @relation("LabOrderedByUser", fields: [orderedById], references: [id])
   invoices       Invoice[]
+  materialsUsed  LabInvestigationMaterial[]
 
   @@index([caseId])
   @@index([status])
@@ -1235,6 +1260,7 @@ model ProductStockHistory {
 model Supplier {
   id            Int             @id @default(autoincrement()) @db.UnsignedInt
   name          String          @unique @db.VarChar(150)
+  supplierType  String          @default("pharmacy") @map("supplier_type") @db.VarChar(20)
   contactPerson String?         @map("contact_person") @db.VarChar(100)
   phone         String?         @db.VarChar(30)
   email         String?         @db.VarChar(120)
@@ -1249,6 +1275,7 @@ model Supplier {
   batches       ProductBatch[]
   purchases     PurchaseEntry[]
 
+  @@index([supplierType])
   @@index([active])
   @@index([archivedAt])
   @@map("suppliers")
@@ -1525,10 +1552,16 @@ model Order {
   customerNotes     String?         @map("customer_notes") @db.Text
 
   // Fulfillment & Courier
-  courierPartnerId  Int?            @map("courier_partner_id") @db.UnsignedInt
-  courierName       String?         @map("courier_name") @db.VarChar(100)
-  trackingNumber    String?         @map("tracking_number") @db.VarChar(100)
-  trackingUrl       String?         @map("tracking_url") @db.VarChar(500)
+  courierPartnerId       Int?            @map("courier_partner_id") @db.UnsignedInt
+  courierName            String?         @map("courier_name") @db.VarChar(100)
+  trackingNumber         String?         @map("tracking_number") @db.VarChar(100)
+  trackingUrl            String?         @map("tracking_url") @db.VarChar(500)
+  shiprocketOrderId      String?         @map("shiprocket_order_id") @db.VarChar(64)
+  shiprocketShipmentId   String?         @map("shiprocket_shipment_id") @db.VarChar(64)
+  shiprocketStatus       String?         @map("shiprocket_status") @db.VarChar(60)
+  shiprocketLabelUrl     String?         @map("shiprocket_label_url") @db.VarChar(500)
+  shiprocketManifestUrl  String?         @map("shiprocket_manifest_url") @db.VarChar(500)
+  shiprocketLastSyncedAt DateTime?       @map("shiprocket_last_synced_at")
 
   // Lifecycle Timestamps
   packedAt          DateTime?       @map("packed_at")
@@ -1717,6 +1750,7 @@ model Invoice {
   createdBy          User             @relation("InvoiceCreator", fields: [createdById], references: [id])
   items              InvoiceItem[]
   payments           Payment[]
+  casePackages       CasePackage[]
 
   @@index([branchId])
   @@index([status])
@@ -1894,9 +1928,58 @@ model TreatmentPackage {
   updatedAt    DateTime               @updatedAt @map("updated_at")
 
   items        TreatmentPackageItem[]
+  casePackages CasePackage[]
 
   @@index([isActive])
   @@map("treatment_packages")
+}
+
+model CasePackage {
+  id           Int              @id @default(autoincrement()) @db.UnsignedInt
+  caseId       Int              @map("case_id") @db.UnsignedInt
+  packageId    Int              @map("package_id") @db.UnsignedInt
+  packageName  String           @map("package_name") @db.VarChar(150)
+  dailyRate    Decimal          @map("daily_rate") @db.Decimal(12, 2)
+  days         Int              @default(1)
+  totalAmount  Decimal          @map("total_amount") @db.Decimal(12, 2)
+  sacCode      String           @default("999311") @map("sac_code") @db.VarChar(20)
+  gstRate      Decimal          @default(0) @map("gst_rate") @db.Decimal(5, 2)
+  taxInclusive Boolean          @default(true) @map("tax_inclusive")
+  invoiceId    Int?             @map("invoice_id") @db.UnsignedInt
+  notes        String?          @db.Text
+  status       String           @default("active") @db.VarChar(30)
+  assignedById Int              @map("assigned_by_id") @db.UnsignedInt
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  case         Case             @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  package      TreatmentPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  invoice      Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  assignedBy   User             @relation("CasePackageAssignedBy", fields: [assignedById], references: [id])
+  expenses     CasePackageExpense[]
+
+  @@index([caseId])
+  @@index([packageId])
+  @@index([invoiceId])
+  @@map("case_packages")
+}
+
+model CasePackageExpense {
+  id            Int         @id @default(autoincrement()) @db.UnsignedInt
+  casePackageId Int         @map("case_package_id") @db.UnsignedInt
+  category      String      @default("other") @db.VarChar(40)
+  description   String      @db.VarChar(255)
+  amount        Decimal     @db.Decimal(12, 2)
+  expenseDate   DateTime    @default(now()) @map("expense_date") @db.Date
+  recordedById  Int         @map("recorded_by_id") @db.UnsignedInt
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  casePackage   CasePackage @relation(fields: [casePackageId], references: [id], onDelete: Cascade)
+  recordedBy    User        @relation("CasePackageExpenseRecorder", fields: [recordedById], references: [id])
+
+  @@index([casePackageId])
+  @@map("case_package_expenses")
 }
 
 model TreatmentPackageItem {
@@ -1958,6 +2041,94 @@ model LabTestPanelItem {
   @@index([parentId])
   @@index([childId])
   @@map("lab_test_panel_items")
+}
+
+model LabStockItem {
+  id              Int       @id @default(autoincrement()) @db.UnsignedInt
+  branchId        Int       @map("branch_id") @db.UnsignedInt
+  name            String    @db.VarChar(150)
+  sku             String?   @db.VarChar(60)
+  category        String    @default("reagent") @db.VarChar(40) // reagent | kit | tube | consumable | glassware | other
+  unit            String    @default("pcs") @db.VarChar(30) // pcs | ml | box | pack | kit | bottle
+  currentQty      Decimal   @default(0) @map("current_qty") @db.Decimal(12, 2)
+  minStockLevel   Decimal   @default(0) @map("min_stock_level") @db.Decimal(12, 2)
+  reorderQty      Decimal   @default(0) @map("reorder_qty") @db.Decimal(12, 2)
+  unitCost        Decimal   @default(0) @map("unit_cost") @db.Decimal(10, 2)
+  supplierName    String?   @map("supplier_name") @db.VarChar(150)
+  storageLocation String?   @map("storage_location") @db.VarChar(100)
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  branch       Branch                @relation(fields: [branchId], references: [id])
+  batches      LabStockBatch[]
+  transactions LabStockTransaction[]
+  usedInLabs   LabInvestigationMaterial[]
+
+  @@unique([branchId, name])
+  @@index([branchId, isActive])
+  @@index([category])
+  @@map("lab_stock_items")
+}
+
+model LabStockBatch {
+  id           Int       @id @default(autoincrement()) @db.UnsignedInt
+  stockItemId  Int       @map("stock_item_id") @db.UnsignedInt
+  batchNumber  String    @map("batch_number") @db.VarChar(80)
+  expiryDate   DateTime? @map("expiry_date") @db.Date
+  qtyRemaining Decimal   @default(0) @map("qty_remaining") @db.Decimal(12, 2)
+  unitCost     Decimal   @default(0) @map("unit_cost") @db.Decimal(10, 2)
+  receivedAt   DateTime  @default(now()) @map("received_at")
+
+  stockItem    LabStockItem          @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  transactions LabStockTransaction[]
+
+  @@unique([stockItemId, batchNumber])
+  @@index([stockItemId, expiryDate])
+  @@map("lab_stock_batches")
+}
+
+model LabStockTransaction {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  stockItemId   Int      @map("stock_item_id") @db.UnsignedInt
+  batchId       Int?     @map("batch_id") @db.UnsignedInt
+  branchId      Int      @map("branch_id") @db.UnsignedInt
+  type          String   @db.VarChar(20) // stock_in | consume | wastage | expired | adjust
+  quantity      Decimal  @db.Decimal(12, 2)
+  balanceAfter  Decimal  @map("balance_after") @db.Decimal(12, 2)
+  referenceType String?  @map("reference_type") @db.VarChar(40) // manual | lab_investigation | purchase
+  referenceId   Int?     @map("reference_id") @db.UnsignedInt
+  note          String?  @db.VarChar(500)
+  createdById   Int?     @map("created_by_id") @db.UnsignedInt
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  stockItem LabStockItem   @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  batch     LabStockBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  branch    Branch         @relation(fields: [branchId], references: [id])
+  createdBy User?          @relation("LabStockTxCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([stockItemId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("lab_stock_transactions")
+}
+
+model LabInvestigationMaterial {
+  id                 Int      @id @default(autoincrement()) @db.UnsignedInt
+  labInvestigationId Int      @map("lab_investigation_id") @db.UnsignedInt
+  stockItemId        Int      @map("stock_item_id") @db.UnsignedInt
+  quantity           Decimal  @db.Decimal(12, 2)
+  unitCost           Decimal  @default(0) @map("unit_cost") @db.Decimal(10, 2)
+  note               String?  @db.VarChar(300)
+  recordedById       Int?     @map("recorded_by_id") @db.UnsignedInt
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  labInvestigation LabInvestigation @relation(fields: [labInvestigationId], references: [id], onDelete: Cascade)
+  stockItem        LabStockItem     @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  recordedBy       User?            @relation("LabMaterialRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([labInvestigationId])
+  @@index([stockItemId])
+  @@map("lab_investigation_materials")
 }
 
 // ============================================================

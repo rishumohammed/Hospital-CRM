@@ -86,35 +86,80 @@
     </div>
 
     <!-- Ledger Filters -->
-    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex flex-col md:flex-row gap-3">
-      <div class="flex-1 relative">
-        <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          v-model="filters.search"
-          type="text"
-          placeholder="Search receipt #, expense #, party, vendor, UTR..."
-          class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
-          @keyup.enter="fetchAll"
-        />
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm space-y-3">
+      <!-- Row 1: Search & Category Filters -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex-1 min-w-[220px] relative">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            v-model="filters.search"
+            type="text"
+            placeholder="Search receipt #, expense #, party, vendor, UTR..."
+            class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            @keyup.enter="fetchAll"
+          />
+        </div>
+
+        <select v-if="branches.length > 1" v-model="filters.branchId" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 max-w-[180px]">
+          <option value="">All Branches</option>
+          <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
+
+        <select v-model="filters.direction" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+          <option value="all">All Transactions</option>
+          <option value="inflow">Inflows Only</option>
+          <option value="outflow">Outflows Only</option>
+        </select>
+
+        <select v-model="filters.paymentMethod" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+          <option value="all">All Methods</option>
+          <option value="cash">Cash</option>
+          <option value="upi">UPI</option>
+          <option value="card">Card</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cheque">Cheque</option>
+          <option value="cod">COD</option>
+        </select>
+
+        <button
+          type="button"
+          @click="resetFilters"
+          title="Reset all filters"
+          class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
+        </button>
       </div>
 
-      <select v-model="filters.direction" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-        <option value="all">All Transactions</option>
-        <option value="inflow">Inflows Only</option>
-        <option value="outflow">Outflows Only</option>
-      </select>
+      <!-- Row 2: Date Range & Quick Presets -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <select v-model="selectedFyStart" @change="onFyChange" class="px-3 py-1.5 text-sm rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 font-semibold">
+            <option v-for="fy in fyOptions" :key="fy.startYear" :value="fy.startYear">{{ fy.label }}</option>
+            <option value="all">All Time</option>
+          </select>
 
-      <select v-model="filters.paymentMethod" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-        <option value="all">All Methods</option>
-        <option value="cash">Cash</option>
-        <option value="upi">UPI</option>
-        <option value="card">Card</option>
-        <option value="bank_transfer">Bank Transfer</option>
-        <option value="cheque">Cheque</option>
-      </select>
+          <input v-model="filters.fromDate" type="date" @change="datePreset = 'custom'; fetchAll()" class="px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          <input v-model="filters.toDate" type="date" @change="datePreset = 'custom'; fetchAll()" class="px-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+        </div>
 
-      <input v-model="filters.fromDate" type="date" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
-      <input v-model="filters.toDate" type="date" @change="fetchAll" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            v-for="p in datePresets"
+            :key="p.value"
+            type="button"
+            @click="applyDatePreset(p.value)"
+            :class="[
+              'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer',
+              datePreset === p.value
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            ]"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Unified Ledger Table -->
@@ -238,6 +283,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { useFinancialYear } from '~/composables/useFinancialYear';
 
 
 const config = useRuntimeConfig();
@@ -256,13 +302,90 @@ const summary = ref<any>({
 });
 const ledger = ref<any[]>([]);
 
+const { fyOptions, defaultFyStartYear, loadFyConfig } = useFinancialYear();
+const selectedFyStart = ref<number | 'all'>(defaultFyStartYear.value);
+const datePreset = ref<'today' | 'week' | 'month' | 'year' | 'fy' | 'all' | 'custom'>('fy');
+
+const datePresets = [
+  { label: 'Today', value: 'today' as const },
+  { label: 'This Week', value: 'week' as const },
+  { label: 'This Month', value: 'month' as const },
+  { label: 'This Year', value: 'year' as const },
+];
+
+function formatYMD(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function applyDatePreset(preset: 'today' | 'week' | 'month' | 'year') {
+  const now = new Date();
+  datePreset.value = preset;
+  if (preset === 'today') {
+    const today = formatYMD(now);
+    filters.fromDate = today;
+    filters.toDate = today;
+  } else if (preset === 'week') {
+    const dayOfWeek = now.getDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  } else if (preset === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  } else if (preset === 'year') {
+    const start = new Date(now.getFullYear(), 0, 1);
+    const end = new Date(now.getFullYear(), 11, 31);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  }
+  fetchAll();
+}
+
+function resetFilters() {
+  filters.search = '';
+  filters.branchId = '';
+  filters.direction = 'all';
+  filters.paymentMethod = 'all';
+  selectedFyStart.value = defaultFyStartYear.value;
+  const activeFy = fyOptions.value.find((f) => f.startYear === selectedFyStart.value) || fyOptions.value[0];
+  filters.fromDate = activeFy?.start || '';
+  filters.toDate = activeFy?.end || '';
+  datePreset.value = 'fy';
+  fetchAll();
+}
+
 const filters = reactive({
   search: '',
+  branchId: '' as string | number,
   direction: 'all',
   paymentMethod: 'all',
-  fromDate: '',
-  toDate: '',
+  fromDate: fyOptions.value[0]?.start || '',
+  toDate: fyOptions.value[0]?.end || '',
 });
+const branches = ref<any[]>([]);
+
+const onFyChange = () => {
+  if (selectedFyStart.value === 'all') {
+    filters.fromDate = '';
+    filters.toDate = '';
+    datePreset.value = 'all';
+  } else {
+    const found = fyOptions.value.find((f) => f.startYear === selectedFyStart.value);
+    if (found) {
+      filters.fromDate = found.start;
+      filters.toDate = found.end;
+    }
+    datePreset.value = 'fy';
+  }
+  fetchAll();
+};
 
 const paymentMethodCards = [
   { key: 'cash', label: 'Cash' },
@@ -296,14 +419,29 @@ const authHeaders = (): Record<string, string> => {
 const formatMoney = (val: any) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDate = (d: string) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 
+const fetchBranches = async () => {
+  try {
+    const res = await fetch(`${apiBase}/branches`, { headers: authHeaders(), credentials: 'include' });
+    if (res.ok) {
+      const json = await res.json();
+      branches.value = json?.branches || json?.data || (Array.isArray(json) ? json : []);
+    }
+  } catch {}
+};
+
 const fetchAll = async () => {
   isLoading.value = true;
   try {
     const sumParams = new URLSearchParams();
+    if (filters.branchId) sumParams.set('branchId', String(filters.branchId));
+    if (filters.direction !== 'all') sumParams.set('direction', filters.direction);
+    if (filters.paymentMethod !== 'all') sumParams.set('paymentMethod', filters.paymentMethod);
+    if (filters.search.trim()) sumParams.set('search', filters.search.trim());
     if (filters.fromDate) sumParams.set('fromDate', filters.fromDate);
     if (filters.toDate) sumParams.set('toDate', filters.toDate);
 
     const ledParams = new URLSearchParams();
+    if (filters.branchId) ledParams.set('branchId', String(filters.branchId));
     if (filters.direction !== 'all') ledParams.set('direction', filters.direction);
     if (filters.paymentMethod !== 'all') ledParams.set('paymentMethod', filters.paymentMethod);
     if (filters.search.trim()) ledParams.set('search', filters.search.trim());
@@ -399,5 +537,15 @@ const exportCsv = () => {
   URL.revokeObjectURL(url);
 };
 
-onMounted(fetchAll);
+onMounted(async () => {
+  await loadFyConfig();
+  selectedFyStart.value = defaultFyStartYear.value;
+  const activeFy = fyOptions.value.find((f) => f.startYear === selectedFyStart.value) || fyOptions.value[0];
+  if (activeFy) {
+    filters.fromDate = activeFy.start;
+    filters.toDate = activeFy.end;
+  }
+  await fetchBranches();
+  await fetchAll();
+});
 </script>

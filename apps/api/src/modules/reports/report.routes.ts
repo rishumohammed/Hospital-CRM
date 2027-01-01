@@ -28,6 +28,7 @@ import {
   getGstSummaryReport,
   getDailyBookingsReport,
   getCampReport,
+  getFinancialYearReport,
 } from './business-reports.service';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 
@@ -801,14 +802,43 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       async (req, reply) => {
         const query = req.query as {
           campId?: string;
+          branchId?: string;
           attendanceStatus?: string;
           search?: string;
         };
         const result = await getCampReport(
           {
             campId: query.campId ? parseInt(query.campId, 10) : undefined,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
             attendanceStatus: query.attendanceStatus,
             search: query.search,
+          },
+          req.user!
+        );
+        return reply.send(result);
+      }
+    );
+
+    // 12. Financial Year (April - March) Report
+    authGroup.get(
+      '/reports/business/financial-year',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.REPORT_VIEW, Permissions.ACCOUNTS_VIEW, Permissions.INVOICE_VIEW],
+            'report'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const query = req.query as {
+          fyStartYear?: string;
+          branchId?: string;
+        };
+        const result = await getFinancialYearReport(
+          {
+            fyStartYear: query.fyStartYear ? parseInt(query.fyStartYear, 10) : undefined,
+            branchId: query.branchId ? parseInt(query.branchId, 10) : undefined,
           },
           req.user!
         );

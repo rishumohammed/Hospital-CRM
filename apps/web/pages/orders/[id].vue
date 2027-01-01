@@ -453,6 +453,91 @@
             <div v-else class="text-xs text-slate-400 italic">
               Package has not been dispatched yet.
             </div>
+
+            <!-- Shiprocket Fulfillment Actions -->
+            <div v-if="canFulfillOrders" class="pt-3 border-t border-slate-100 dark:border-slate-700 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+                  <span>🚀 Shiprocket</span>
+                </span>
+                <span v-if="order.shiprocketStatus" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-semibold text-[10px]">
+                  {{ order.shiprocketStatus }}
+                </span>
+              </div>
+
+              <div v-if="!order.shiprocketOrderId" class="space-y-2">
+                <div class="grid grid-cols-4 gap-1.5 text-[10px]">
+                  <input v-model.number="srPkg.length" type="number" min="1" placeholder="L" title="Length (cm)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  <input v-model.number="srPkg.breadth" type="number" min="1" placeholder="B" title="Breadth (cm)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  <input v-model.number="srPkg.height" type="number" min="1" placeholder="H" title="Height (cm)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                  <input v-model.number="srPkg.weightKg" type="number" min="0.1" step="0.1" placeholder="kg" title="Weight (kg)" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
+                </div>
+                <button
+                  type="button"
+                  @click="pushToShiprocket"
+                  :disabled="srLoading"
+                  class="w-full px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {{ srLoading ? 'Pushing...' : 'Push Order to Shiprocket' }}
+                </button>
+              </div>
+
+              <div v-else-if="!order.trackingNumber" class="space-y-2">
+                <div class="text-[11px] text-slate-500 font-mono">SR Order #{{ order.shiprocketOrderId }}</div>
+                <div class="flex gap-1.5">
+                  <button
+                    type="button"
+                    @click="loadShiprocketCouriers"
+                    :disabled="srLoading"
+                    class="flex-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Check Couriers
+                  </button>
+                  <button
+                    type="button"
+                    @click="assignShiprocketAwb()"
+                    :disabled="srLoading"
+                    class="flex-1 px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    Auto-Assign AWB
+                  </button>
+                </div>
+                <div v-if="srCouriers.length > 0" class="max-h-36 overflow-y-auto space-y-1 pt-1">
+                  <button
+                    v-for="c in srCouriers"
+                    :key="c.courierId"
+                    type="button"
+                    @click="assignShiprocketAwb(c.courierId)"
+                    class="w-full text-left px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-[11px] flex items-center justify-between cursor-pointer"
+                  >
+                    <span class="font-semibold truncate">{{ c.courierName }}</span>
+                    <span class="font-mono text-indigo-600 shrink-0 ml-2">₹{{ c.rate }} ({{ c.estimatedDeliveryDays }}d)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div v-else class="flex flex-wrap gap-2">
+                <a
+                  v-if="order.shiprocketLabelUrl"
+                  :href="order.shiprocketLabelUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex-1 text-center px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
+                >
+                  Download Label
+                </a>
+                <button
+                  type="button"
+                  @click="syncShiprocketStatus"
+                  :disabled="srLoading"
+                  class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-[11px] font-semibold cursor-pointer"
+                >
+                  {{ srLoading ? 'Syncing...' : 'Sync Tracking' }}
+                </button>
+              </div>
+
+              <p v-if="srError" class="text-[11px] text-rose-600 font-semibold">{{ srError }}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -482,23 +567,81 @@
     <!-- DISPATCH MODAL -->
     <div v-if="showDispatchModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
       <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 border border-slate-200 dark:border-slate-700">
-        <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">🚚 Dispatch Shipment</h3>
-        <div class="space-y-3 text-xs">
-          <div>
-            <label class="block font-semibold mb-1">Courier Partner</label>
-            <select v-model="dispatchCourierId" class="w-full min-h-[40px] px-3 py-2 rounded-xl border text-xs">
-              <option v-for="c in couriers" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">🚚 Dispatch Shipment</h3>
+          <button @click="showDispatchModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="inline-flex w-full rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700 text-xs">
+          <button
+            type="button"
+            @click="detailDispatchMode = 'manual'"
+            :class="detailDispatchMode === 'manual' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500'"
+            class="flex-1 py-1.5 rounded-lg font-semibold transition cursor-pointer"
+          >
+            Manual Courier
+          </button>
+          <button
+            type="button"
+            @click="detailDispatchMode = 'shiprocket'"
+            :class="detailDispatchMode === 'shiprocket' ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs' : 'text-slate-500'"
+            class="flex-1 py-1.5 rounded-lg font-semibold transition cursor-pointer"
+          >
+            🚀 Shiprocket
+          </button>
+        </div>
+
+        <div v-if="detailDispatchMode === 'shiprocket'" class="space-y-3 text-xs">
+          <div class="grid grid-cols-4 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">L (cm)</label>
+              <input v-model.number="srPkg.length" type="number" min="1" class="w-full px-2 py-1.5 rounded-xl border font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">B (cm)</label>
+              <input v-model.number="srPkg.breadth" type="number" min="1" class="w-full px-2 py-1.5 rounded-xl border font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">H (cm)</label>
+              <input v-model.number="srPkg.height" type="number" min="1" class="w-full px-2 py-1.5 rounded-xl border font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Wt (kg)</label>
+              <input v-model.number="srPkg.weightKg" type="number" min="0.1" step="0.1" class="w-full px-2 py-1.5 rounded-xl border font-mono" />
+            </div>
           </div>
-          <div>
-            <label class="block font-semibold mb-1">AWB Tracking #</label>
-            <input v-model="dispatchAwb" type="text" placeholder="AWB Number" class="w-full min-h-[40px] px-3 py-2 rounded-xl border font-mono text-xs uppercase" />
+          <p v-if="srError" class="text-[11px] text-rose-600 font-semibold">{{ srError }}</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button @click="showDispatchModal = false" class="px-4 py-2 rounded-xl text-xs">Cancel</button>
+            <button
+              type="button"
+              @click="dispatchDetailViaShiprocket"
+              :disabled="srLoading"
+              class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              {{ srLoading ? 'Processing...' : (order?.shiprocketOrderId ? 'Assign AWB & Dispatch' : 'Dispatch via Shiprocket') }}
+            </button>
           </div>
         </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button @click="showDispatchModal = false" class="px-4 py-2 rounded-xl text-xs">Cancel</button>
-          <button @click="executeDispatch" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Confirm Dispatch</button>
-        </div>
+
+        <template v-else>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block font-semibold mb-1">Courier Partner</label>
+              <select v-model="dispatchCourierId" class="w-full min-h-[40px] px-3 py-2 rounded-xl border text-xs">
+                <option v-for="c in couriers" :key="c.id" :value="c.id">{{ c.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">AWB Tracking #</label>
+              <input v-model="dispatchAwb" type="text" placeholder="AWB Number" class="w-full min-h-[40px] px-3 py-2 rounded-xl border font-mono text-xs uppercase" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button @click="showDispatchModal = false" class="px-4 py-2 rounded-xl text-xs">Cancel</button>
+            <button @click="executeDispatch" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Confirm Dispatch</button>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -1141,6 +1284,104 @@ const printAddressSticker = () => {
     win.document.close();
   }
 };
+
+const detailDispatchMode = ref<'manual' | 'shiprocket'>('manual');
+const srLoading = ref(false);
+const srError = ref('');
+const srCouriers = ref<any[]>([]);
+const srPkg = ref({ length: 15, breadth: 12, height: 8, weightKg: 0.5 });
+
+async function dispatchDetailViaShiprocket() {
+  if (!order.value) return;
+  if (!order.value.shiprocketOrderId) {
+    await pushToShiprocket();
+    if (srError.value) return;
+  }
+  await assignShiprocketAwb();
+  if (!srError.value) showDispatchModal.value = false;
+}
+
+async function pushToShiprocket() {
+  if (!order.value) return;
+  srLoading.value = true;
+  srError.value = '';
+  try {
+    const res = await fetch(`${apiBase}/orders/${order.value.id}/shiprocket/push`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(srPkg.value),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.message || data?.error?.message || 'Failed to push to Shiprocket');
+    await fetchOrderDetails();
+  } catch (err: any) {
+    srError.value = err.message;
+  } finally {
+    srLoading.value = false;
+  }
+}
+
+async function loadShiprocketCouriers() {
+  if (!order.value) return;
+  srLoading.value = true;
+  srError.value = '';
+  try {
+    const res = await fetch(
+      `${apiBase}/orders/${order.value.id}/shiprocket/couriers?weightKg=${srPkg.value.weightKg}`,
+      { headers: getAuthHeaders(), credentials: 'include' }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.message || data?.error?.message || 'Failed to load couriers');
+    srCouriers.value = data?.couriers || [];
+  } catch (err: any) {
+    srError.value = err.message;
+  } finally {
+    srLoading.value = false;
+  }
+}
+
+async function assignShiprocketAwb(courierId?: number) {
+  if (!order.value) return;
+  srLoading.value = true;
+  srError.value = '';
+  try {
+    const res = await fetch(`${apiBase}/orders/${order.value.id}/shiprocket/assign-awb`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(courierId ? { courierId } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.message || data?.error?.message || 'Failed to assign AWB');
+    srCouriers.value = [];
+    await fetchOrderDetails();
+  } catch (err: any) {
+    srError.value = err.message;
+  } finally {
+    srLoading.value = false;
+  }
+}
+
+async function syncShiprocketStatus() {
+  if (!order.value) return;
+  srLoading.value = true;
+  srError.value = '';
+  try {
+    const res = await fetch(`${apiBase}/orders/${order.value.id}/shiprocket/sync`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.message || data?.error?.message || 'Failed to sync tracking');
+    await fetchOrderDetails();
+  } catch (err: any) {
+    srError.value = err.message;
+  } finally {
+    srLoading.value = false;
+  }
+}
 
 onMounted(() => {
   fetchOrderDetails();

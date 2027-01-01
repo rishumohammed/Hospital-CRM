@@ -4,6 +4,7 @@ import { recordAuditLog } from '../audit/audit.service';
 
 export interface SupplierInput {
   name: string;
+  supplierType?: 'pharmacy' | 'lab' | 'both';
   contactPerson?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -13,10 +14,15 @@ export interface SupplierInput {
   active?: boolean;
 }
 
-export async function listSuppliers(params: { search?: string; includeArchived?: boolean } = {}) {
+export async function listSuppliers(params: { search?: string; includeArchived?: boolean; type?: string } = {}) {
   const where: any = {};
   if (!params.includeArchived) {
     where.archivedAt = null;
+  }
+  if (params.type === 'pharmacy') {
+    where.supplierType = { in: ['pharmacy', 'both'] };
+  } else if (params.type === 'lab') {
+    where.supplierType = { in: ['lab', 'both'] };
   }
   if (params.search && params.search.trim()) {
     const q = params.search.trim();
@@ -73,11 +79,17 @@ export async function createSupplier(input: SupplierInput, user: UserContext) {
     throw { statusCode: 409, code: 'DUPLICATE_SUPPLIER', message: `Supplier "${name}" already exists` };
   }
 
+  const supplierType =
+    input.supplierType && ['pharmacy', 'lab', 'both'].includes(input.supplierType)
+      ? input.supplierType
+      : 'pharmacy';
+
   const supplier = existing
     ? await prisma.supplier.update({
         where: { id: existing.id },
         data: {
           name,
+          supplierType,
           contactPerson: input.contactPerson?.trim() || null,
           phone: input.phone?.trim() || null,
           email: input.email?.trim() || null,
@@ -91,6 +103,7 @@ export async function createSupplier(input: SupplierInput, user: UserContext) {
     : await prisma.supplier.create({
         data: {
           name,
+          supplierType,
           contactPerson: input.contactPerson?.trim() || null,
           phone: input.phone?.trim() || null,
           email: input.email?.trim() || null,
@@ -132,10 +145,16 @@ export async function updateSupplier(id: number, input: Partial<SupplierInput>, 
     }
   }
 
+  const nextType =
+    input.supplierType && ['pharmacy', 'lab', 'both'].includes(input.supplierType)
+      ? input.supplierType
+      : existing.supplierType;
+
   const updated = await prisma.supplier.update({
     where: { id },
     data: {
       name: nextName,
+      supplierType: nextType,
       contactPerson: input.contactPerson !== undefined ? input.contactPerson?.trim() || null : existing.contactPerson,
       phone: input.phone !== undefined ? input.phone?.trim() || null : existing.phone,
       email: input.email !== undefined ? input.email?.trim() || null : existing.email,

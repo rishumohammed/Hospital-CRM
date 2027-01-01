@@ -168,7 +168,15 @@
                 :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1', userRoleFilter === 'therapists' ? 'bg-teal-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
               >
                 <span>Therapists</span>
-                <span class="text-[10px] opacity-80">({{ therapistUsers.length }})</span>
+                <span class="text-[10px] opacity-80">({{ therapistOnlyUsers.length }})</span>
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'physiotherapists'"
+                :class="['px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1', userRoleFilter === 'physiotherapists' ? 'bg-violet-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200']"
+              >
+                <span>Physiotherapists</span>
+                <span class="text-[10px] opacity-80">({{ physiotherapistUsers.length }})</span>
               </button>
               <button
                 type="button"
@@ -188,12 +196,12 @@
           </div>
           <div class="flex items-center gap-3">
             <button
-              v-if="userRoleFilter === 'therapists'"
+              v-if="userRoleFilter === 'therapists' || userRoleFilter === 'physiotherapists'"
               type="button"
-              @click="switchTab('therapists')"
+              @click="therapistCategoryFilter = userRoleFilter === 'physiotherapists' ? 'physiotherapist' : 'therapist'; switchTab('therapists')"
               class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span>Open Dedicated Therapists Tab →</span>
+              <span>Open Dedicated {{ userRoleFilter === 'physiotherapists' ? 'Physiotherapists' : 'Therapists' }} Tab →</span>
             </button>
             <span class="text-xs text-slate-500 font-medium">{{ filteredUsers.length }} users shown</span>
           </div>
@@ -372,6 +380,15 @@
           >
             <option :value="null">All Branches</option>
             <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+
+          <select
+            v-model="therapistCategoryFilter"
+            class="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+          >
+            <option value="all">Category: All ({{ therapistUsers.length }})</option>
+            <option value="therapist">Therapists Only ({{ therapistOnlyCount }})</option>
+            <option value="physiotherapist">Physiotherapists Only ({{ physiotherapistCount }})</option>
           </select>
 
           <select
@@ -1214,7 +1231,7 @@
             <input v-model="packageForm.description" type="text" placeholder="Optional package summary..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Package Price (₹)</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Per-Day Amount (₹ / Day)</label>
             <input
               v-model.number="packageForm.totalPrice"
               type="number"
@@ -1266,7 +1283,7 @@
               <th class="px-4 py-3">Package</th>
               <th class="px-4 py-3">Duration</th>
               <th class="px-4 py-3">Items</th>
-              <th class="px-4 py-3 text-right">Price</th>
+              <th class="px-4 py-3 text-right">Per-Day Rate (₹)</th>
               <th class="px-4 py-3 text-right">GST</th>
               <th class="px-4 py-3">Status</th>
               <th class="px-4 py-3 text-right">Actions</th>
@@ -1767,6 +1784,54 @@
           </div>
         </div>
 
+        <!-- Financial Year Settings -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+          <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+            <UIcon name="i-heroicons-calendar-days" class="w-5 h-5 text-slate-500" />
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Financial Year Configuration</h3>
+              <p class="text-xs text-slate-500">Configure the financial year cycle, default active year, and dropdown history for Accounts, Invoices, Expenses &amp; Reports</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">FY Start Month</label>
+              <select
+                v-model.number="settingsForm.financial_year.startMonth"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              >
+                <option :value="4">April (Apr–Mar)</option>
+                <option :value="1">January (Jan–Dec)</option>
+                <option :value="7">July (Jul–Jun)</option>
+                <option :value="10">October (Oct–Sep)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Default Active FY</label>
+              <select
+                v-model="settingsForm.financial_year.activeStartYear"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500"
+              >
+                <option :value="null">Auto (Current Financial Year)</option>
+                <option v-for="y in [2027, 2026, 2025, 2024, 2023, 2022]" :key="y" :value="y">
+                  FY {{ y }}{{ settingsForm.financial_year.startMonth === 1 ? '' : '-' + String(y + 1).slice(-2) }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Years in Dropdown</label>
+              <input
+                v-model.number="settingsForm.financial_year.historyYears"
+                type="number"
+                min="1"
+                max="10"
+                class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+          </div>
+        </div>
+
         <!-- Shipping & Address Sticker Settings -->
         <div class="p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
           <div class="flex items-center space-x-3 pb-3 border-b border-slate-100 dark:border-slate-700">
@@ -1833,6 +1898,100 @@
                 placeholder="0"
                 class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono focus:ring-2 focus:ring-teal-500"
               />
+            </div>
+          </div>
+        </div>
+
+        <!-- Shiprocket Integration Card -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4 md:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700">
+            <div class="flex items-center space-x-3">
+              <UIcon name="i-heroicons-rocket-launch" class="w-5 h-5 text-indigo-600" />
+              <div>
+                <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Shiprocket Integration</h2>
+                <p class="text-xs text-slate-500">Connect Shiprocket API user credentials to push product orders, assign AWB, and sync tracking.</p>
+              </div>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input v-model="shiprocketForm.enabled" type="checkbox" class="rounded text-indigo-600" />
+              <span>Enable Shiprocket</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">API User Email</label>
+              <input v-model="shiprocketForm.email" type="email" placeholder="api-user@company.com" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">API Password</label>
+              <input v-model="shiprocketForm.password" type="password" placeholder="••••••••" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Pickup Location Name</label>
+              <select
+                v-if="shiprocketPickupLocations.length > 0"
+                v-model="shiprocketForm.pickupLocation"
+                @change="onShiprocketPickupChange"
+                class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm"
+              >
+                <option v-for="loc in shiprocketPickupLocations" :key="loc.id" :value="loc.pickupLocation">
+                  {{ loc.pickupLocation }} ({{ loc.pincode }})
+                </option>
+              </select>
+              <input v-else v-model="shiprocketForm.pickupLocation" type="text" placeholder="Primary" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Pickup Pincode</label>
+              <input v-model="shiprocketForm.pickupPincode" type="text" placeholder="673001" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Webhook Secret (x-api-key)</label>
+              <input v-model="shiprocketForm.webhookSecret" type="text" placeholder="Optional secret for /api/v1/webhooks/shiprocket" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono" />
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">L (cm)</label>
+                <input v-model.number="shiprocketForm.defaultLength" type="number" min="1" class="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">B (cm)</label>
+                <input v-model.number="shiprocketForm.defaultBreadth" type="number" min="1" class="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">H (cm)</label>
+                <input v-model.number="shiprocketForm.defaultHeight" type="number" min="1" class="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Wt (kg)</label>
+                <input v-model.number="shiprocketForm.defaultWeightKg" type="number" min="0.1" step="0.1" class="w-full px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div class="text-xs">
+              <span v-if="shiprocketTestMsg" :class="shiprocketTestOk ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'">
+                {{ shiprocketTestMsg }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                @click="testShiprocket"
+                :disabled="testingShiprocket"
+                class="px-3.5 py-2 rounded-xl border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+              >
+                {{ testingShiprocket ? 'Testing...' : 'Test Connection & Load Pickups' }}
+              </button>
+              <button
+                type="button"
+                @click="saveShiprocketSettings"
+                :disabled="savingShiprocket"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {{ savingShiprocket ? 'Saving...' : 'Save Shiprocket Settings' }}
+              </button>
             </div>
           </div>
         </div>
@@ -4948,6 +5107,11 @@ const settingsForm = ref({
     nextNumber: 1,
     padLength: 4,
   },
+  financial_year: {
+    startMonth: 4,
+    activeStartYear: null as number | null,
+    historyYears: 5,
+  },
   shipping_label: {
     senderName: "Samad's Elements Traditional Treatment Centre & Research Institute Private Limited",
     senderAddress: 'Karimpurvila, Poonthura P.O, Thiruvananthapuram',
@@ -5437,7 +5601,17 @@ const eligibleDeleteTargets = computed(() => {
 const userRoleFilter = ref('all');
 const therapistSearch = ref('');
 const therapistBranchFilter = ref<number | null>(null);
+const therapistCategoryFilter = ref<'all' | 'therapist' | 'physiotherapist'>('all');
 const therapistStatusFilter = ref('all');
+
+const isPhysiotherapistUser = (u: any) => {
+  const roleCode = u.role?.code || '';
+  return (
+    roleCode === 'physiotherapist' ||
+    u.category === 'physiotherapist' ||
+    (u.name && u.name.toLowerCase().includes('physio'))
+  );
+};
 
 const isTherapistUser = (u: any) => {
   const roleCode = u.role?.code || '';
@@ -5464,8 +5638,30 @@ const therapistUsers = computed(() => {
   return users.value.filter((u: any) => isTherapistUser(u));
 });
 
+const therapistOnlyUsers = computed(() =>
+  users.value.filter((u: any) => isTherapistUser(u) && !isPhysiotherapistUser(u))
+);
+
+const physiotherapistUsers = computed(() =>
+  users.value.filter((u: any) => isPhysiotherapistUser(u))
+);
+
+const therapistOnlyCount = computed(
+  () => therapistUsers.value.filter((t: any) => !isPhysiotherapistUser(t)).length
+);
+
+const physiotherapistCount = computed(
+  () => therapistUsers.value.filter((t: any) => isPhysiotherapistUser(t)).length
+);
+
 const filteredTherapists = computed(() => {
   return therapistUsers.value.filter((t: any) => {
+    if (therapistCategoryFilter.value === 'therapist' && isPhysiotherapistUser(t)) {
+      return false;
+    }
+    if (therapistCategoryFilter.value === 'physiotherapist' && !isPhysiotherapistUser(t)) {
+      return false;
+    }
     if (therapistStatusFilter.value !== 'all' && t.status !== therapistStatusFilter.value) {
       return false;
     }
@@ -5561,7 +5757,9 @@ async function saveTherapist() {
 const filteredUsers = computed(() => {
   let list = users.value;
   if (userRoleFilter.value === 'therapists') {
-    list = list.filter((u) => isTherapistUser(u));
+    list = list.filter((u) => isTherapistUser(u) && !isPhysiotherapistUser(u));
+  } else if (userRoleFilter.value === 'physiotherapists') {
+    list = list.filter((u) => isPhysiotherapistUser(u));
   } else if (userRoleFilter.value === 'doctors') {
     list = list.filter((u) => u.role?.code === 'doctor' || u.dutyDoctor);
   } else if (userRoleFilter.value === 'telecallers') {
@@ -5797,6 +5995,7 @@ async function loadData() {
       if (setRes.contact_rules) settingsForm.value.contact_rules = { ...settingsForm.value.contact_rules, ...setRes.contact_rules };
       if (setRes.retention_policies) settingsForm.value.retention_policies = { ...settingsForm.value.retention_policies, ...setRes.retention_policies };
       if (setRes.invoice_numbering) settingsForm.value.invoice_numbering = { ...settingsForm.value.invoice_numbering, ...setRes.invoice_numbering };
+      if (setRes.financial_year) settingsForm.value.financial_year = { ...settingsForm.value.financial_year, ...setRes.financial_year };
       if (setRes.shipping_label) settingsForm.value.shipping_label = { ...settingsForm.value.shipping_label, ...setRes.shipping_label };
       if (setRes.testimonial_followup_hours !== undefined) settingsForm.value.testimonial_followup_hours = Number(setRes.testimonial_followup_hours);
       if (Array.isArray(setRes.pipeline_config) && setRes.pipeline_config.length > 0) {
@@ -5847,6 +6046,12 @@ async function saveSettings() {
         headers,
         credentials: 'include',
         body: { value: settingsForm.value.invoice_numbering },
+      }),
+      $fetch(`${apiBase}/settings/financial_year`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: { value: settingsForm.value.financial_year },
       }),
       $fetch(`${apiBase}/settings/shipping_label`, {
         method: 'PATCH',
@@ -6647,6 +6852,7 @@ onMounted(() => {
     return;
   }
   loadData();
+  fetchShiprocketSettings();
   if (activeTab.value === 'audit') {
     fetchAuditLogs();
   } else if (activeTab.value === 'couriers') {
@@ -7241,6 +7447,92 @@ async function deleteTreatmentPackage(id: number) {
     await fetchTreatmentPackages();
   } catch (err: any) {
     alert(err?.data?.error?.message || 'Failed to delete treatment package');
+  }
+}
+
+const shiprocketForm = ref({
+  enabled: false,
+  email: '',
+  password: '',
+  pickupLocation: 'Primary',
+  pickupPincode: '',
+  webhookSecret: '',
+  defaultLength: 15,
+  defaultBreadth: 12,
+  defaultHeight: 8,
+  defaultWeightKg: 0.5,
+});
+const shiprocketPickupLocations = ref<any[]>([]);
+const testingShiprocket = ref(false);
+const savingShiprocket = ref(false);
+const shiprocketTestMsg = ref('');
+const shiprocketTestOk = ref(false);
+
+async function fetchShiprocketSettings() {
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/settings/shiprocket`, { headers, credentials: 'include' });
+    if (res?.config) Object.assign(shiprocketForm.value, res.config);
+  } catch {}
+}
+
+function onShiprocketPickupChange() {
+  const found = shiprocketPickupLocations.value.find(
+    (l) => l.pickupLocation === shiprocketForm.value.pickupLocation
+  );
+  if (found?.pincode) shiprocketForm.value.pickupPincode = String(found.pincode);
+}
+
+async function testShiprocket() {
+  testingShiprocket.value = true;
+  shiprocketTestMsg.value = '';
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    const res: any = await $fetch(`${apiBase}/settings/shiprocket/test`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: shiprocketForm.value,
+    });
+    shiprocketPickupLocations.value = res?.pickupLocations || [];
+    if (shiprocketPickupLocations.value.length > 0 && !shiprocketForm.value.pickupPincode) {
+      shiprocketForm.value.pickupLocation = shiprocketPickupLocations.value[0].pickupLocation;
+      shiprocketForm.value.pickupPincode = String(shiprocketPickupLocations.value[0].pincode || '');
+    }
+    shiprocketTestOk.value = true;
+    shiprocketTestMsg.value = `Connected! Found ${shiprocketPickupLocations.value.length} pickup location(s).`;
+  } catch (err: any) {
+    shiprocketTestOk.value = false;
+    shiprocketTestMsg.value = err?.data?.message || err?.data?.error?.message || 'Connection failed';
+  } finally {
+    testingShiprocket.value = false;
+  }
+}
+
+async function saveShiprocketSettings() {
+  savingShiprocket.value = true;
+  shiprocketTestMsg.value = '';
+  try {
+    const headers: Record<string, string> = authStore.accessToken
+      ? { Authorization: `Bearer ${authStore.accessToken}` }
+      : {};
+    await $fetch(`${apiBase}/settings/shiprocket`, {
+      method: 'PUT',
+      headers,
+      credentials: 'include',
+      body: shiprocketForm.value,
+    });
+    shiprocketTestOk.value = true;
+    shiprocketTestMsg.value = 'Shiprocket settings saved.';
+  } catch (err: any) {
+    shiprocketTestOk.value = false;
+    shiprocketTestMsg.value = err?.data?.message || 'Failed to save Shiprocket settings';
+  } finally {
+    savingShiprocket.value = false;
   }
 }
 

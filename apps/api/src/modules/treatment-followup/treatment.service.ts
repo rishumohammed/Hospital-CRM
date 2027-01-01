@@ -158,6 +158,12 @@ export async function getCaseSchedules(caseId: number, user: UserContext) {
         include: {
           marker: { select: { id: true, name: true } },
           missedReason: true,
+          therapist: { select: { id: true, name: true } },
+          therapists: {
+            include: {
+              therapist: { select: { id: true, name: true } },
+            },
+          },
         },
       },
     },
@@ -1226,7 +1232,13 @@ export async function switchVisitTherapy(
  */
 export async function assignVisitTherapist(
   visitId: number,
-  input: { therapistId: number | null; roomId?: number | null; applyTo: 'single' | 'future'; reason?: string },
+  input: {
+    therapistId: number | null;
+    therapistIds?: number[];
+    roomId?: number | null;
+    applyTo: 'single' | 'future';
+    reason?: string;
+  },
   user: UserContext,
   ip?: string,
   userAgent?: string
@@ -1242,6 +1254,14 @@ export async function assignVisitTherapist(
     throw err;
   }
 
+  const nextTherapistIds =
+    input.therapistIds !== undefined
+      ? Array.from(new Set(input.therapistIds.filter((id) => Number.isInteger(id) && id > 0)))
+      : input.therapistId
+        ? [input.therapistId]
+        : [];
+  const primaryTherapistId = nextTherapistIds[0] ?? null;
+
   const targetVisits =
     input.applyTo === 'future'
       ? await prisma.scheduledVisit.findMany({
@@ -1256,33 +1276,49 @@ export async function assignVisitTherapist(
   const now = new Date();
   await prisma.$transaction(async (tx: any) => {
     for (const tv of targetVisits) {
-      await assertNoTimeOverlap(tx, {
-        patientId: visit.case.patientId,
-        therapistId: input.therapistId,
-        roomId: input.roomId !== undefined ? input.roomId : tv.roomId,
-        scheduledDate: tv.scheduledDate,
-        windowStart: tv.windowStart,
-        windowEnd: tv.windowEnd,
-        durationMinutes: visit.schedule.durationMinutes,
-        excludeVisitId: tv.id,
-      });
+      const checkIds = nextTherapistIds.length > 0 ? nextTherapistIds : [null];
+      for (const tid of checkIds) {
+        await assertNoTimeOverlap(tx, {
+          patientId: visit.case.patientId,
+          therapistId: tid,
+          roomId: input.roomId !== undefined ? input.roomId : tv.roomId,
+          scheduledDate: tv.scheduledDate,
+          windowStart: tv.windowStart,
+          windowEnd: tv.windowEnd,
+          durationMinutes: visit.schedule.durationMinutes,
+          excludeVisitId: tv.id,
+        });
+      }
     }
 
+    const targetIds = targetVisits.map((t) => t.id);
     await tx.scheduledVisit.updateMany({
-      where: { id: { in: targetVisits.map((t) => t.id) } },
+      where: { id: { in: targetIds } },
       data: {
-        therapistId: input.therapistId,
+        therapistId: primaryTherapistId,
         ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
         ...(input.reason ? { note: `Therapist change (${input.applyTo}): ${input.reason}` } : {}),
         updatedAt: now,
       },
     });
 
+    await tx.scheduledVisitTherapist.deleteMany({
+      where: { visitId: { in: targetIds } },
+    });
+    if (nextTherapistIds.length > 0) {
+      await tx.scheduledVisitTherapist.createMany({
+        data: targetIds.flatMap((vid) =>
+          nextTherapistIds.map((tid) => ({ visitId: vid, therapistId: tid }))
+        ),
+        skipDuplicates: true,
+      });
+    }
+
     if (input.applyTo === 'future') {
       await tx.visitSchedule.update({
         where: { id: visit.scheduleId },
         data: {
-          therapistId: input.therapistId,
+          therapistId: primaryTherapistId,
           ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
           updatedAt: now,
         },
@@ -1296,7 +1332,8 @@ export async function assignVisitTherapist(
     entity: 'visit',
     entityId: visitId,
     after: {
-      therapistId: input.therapistId,
+      therapistId: primaryTherapistId,
+      therapistIds: nextTherapistIds,
       roomId: input.roomId,
       applyTo: input.applyTo,
       reason: input.reason,
@@ -1307,6 +1344,74 @@ export async function assignVisitTherapist(
   });
 
   return { updatedCount: targetVisits.length };
+}
+
+export async function allocateVisitTime(
+  visitId: number,
+  input: {
+    windowStart: string;
+    windowEnd: string;
+    therapistId?: number | null;
+    roomId?: number | null;
+  },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const visit = await prisma.scheduledVisit.findUnique({
+    where: { id: visitId },
+    include: { schedule: true, case: true },
+  });
+  if (!visit) {
+    const err: any = new Error('Visit not found');
+    err.statusCode = 404;
+    err.code = 'NOT_FOUND';
+    throw err;
+  }
+
+  const nextTherapistId = input.therapistId !== undefined ? input.therapistId : visit.therapistId;
+  const nextRoomId = input.roomId !== undefined ? input.roomId : visit.roomId;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    await assertNoTimeOverlap(tx, {
+      patientId: visit.case.patientId,
+      therapistId: nextTherapistId,
+      roomId: nextRoomId,
+      scheduledDate: visit.scheduledDate,
+      windowStart: input.windowStart,
+      windowEnd: input.windowEnd,
+      durationMinutes: visit.schedule.durationMinutes,
+      excludeVisitId: visit.id,
+    });
+
+    return tx.scheduledVisit.update({
+      where: { id: visitId },
+      data: {
+        windowStart: input.windowStart,
+        windowEnd: input.windowEnd,
+        ...(input.therapistId !== undefined ? { therapistId: input.therapistId } : {}),
+        ...(input.roomId !== undefined ? { roomId: input.roomId } : {}),
+        updatedAt: new Date(),
+      },
+    });
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'VISIT_TIME_ALLOCATED',
+    entity: 'visit',
+    entityId: visitId,
+    after: {
+      windowStart: input.windowStart,
+      windowEnd: input.windowEnd,
+      therapistId: nextTherapistId,
+      roomId: nextRoomId,
+    },
+    ip,
+    userAgent,
+  });
+
+  return updated;
 }
 
 /**
@@ -1483,6 +1588,42 @@ export async function completeSchedule(
   });
 
   return updated;
+}
+
+/**
+ * Deletes an entire visit schedule and its cascade-linked visits
+ */
+export async function deleteSchedule(
+  scheduleId: number,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const schedule = await prisma.visitSchedule.findUnique({
+    where: { id: scheduleId },
+    include: { therapy: { select: { labelEn: true } } },
+  });
+
+  if (!schedule) {
+    const err = new Error('Schedule not found');
+    (err as any).statusCode = 404;
+    (err as any).code = 'NOT_FOUND';
+    throw err;
+  }
+
+  await prisma.visitSchedule.delete({ where: { id: scheduleId } });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'SCHEDULE_DELETED',
+    entity: 'visit_schedule',
+    entityId: scheduleId,
+    before: { caseId: schedule.caseId, therapy: schedule.therapy?.labelEn },
+    ip,
+    userAgent,
+  });
+
+  return { success: true };
 }
 
 /**

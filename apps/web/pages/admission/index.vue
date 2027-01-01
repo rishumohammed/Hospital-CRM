@@ -100,7 +100,7 @@
       <div
         v-for="c in cases"
         :key="c.id"
-        class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row md:items-center justify-between gap-4"
+        class="bg-white dark:bg-slate-800 rounded-lg p-5 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <!-- Info Column -->
         <div class="flex items-start space-x-4">
@@ -166,14 +166,10 @@
               </span>
             </div>
 
-            <!-- Diagnosis & Latest BP -->
-            <div v-if="c.diagnosis || (c.vitals && c.vitals.length > 0)" class="flex flex-wrap items-center gap-2 mt-2">
-              <span v-if="c.diagnosis" class="text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
-                Dx: {{ c.diagnosis }}
-              </span>
+            <!-- Latest BP -->
+            <div v-if="c.vitals && c.vitals.length > 0" class="flex flex-wrap items-center gap-2 mt-2">
               <span
-                v-if="c.vitals && c.vitals.length > 0"
-                :class="['text-xs px-2.5 py-0.5 rounded-lg font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
+                :class="['text-xs px-2.5 py-0.5 rounded-md font-mono font-semibold', classifyBloodPressure(c.vitals[0].systolic, c.vitals[0].diastolic).badgeClass]"
               >
                 BP: {{ c.vitals[0].systolic }}/{{ c.vitals[0].diastolic }} mmHg
               </span>

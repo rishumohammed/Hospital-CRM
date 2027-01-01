@@ -296,23 +296,35 @@ export const leadRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         });
       }
 
-      const duplicate = await checkDuplicateLead(mobile, altMobile);
-      if (!duplicate) {
-        return reply.send({ duplicate: false });
+      const result = await checkDuplicateLead(mobile, altMobile);
+      if (!result) {
+        return reply.send({
+          duplicate: false,
+          hasActiveLead: false,
+          hasExistingPatients: false,
+          existingPatients: [],
+        });
       }
 
       return reply.send({
-        duplicate: true,
-        existingLead: {
-          id: duplicate.id,
-          name: duplicate.name,
-          mobile: duplicate.mobileNorm,
-          status: duplicate.status,
-          ownerName: duplicate.owner?.name ?? 'Unassigned',
-          branchName: duplicate.branch.name,
-          sourceName: duplicate.source.labelEn,
-          createdAt: duplicate.createdAt,
-        },
+        duplicate: Boolean(result.hasActiveLead),
+        hasActiveLead: Boolean(result.hasActiveLead),
+        hasExistingPatients: Boolean(result.hasExistingPatients),
+        existingPatients: result.existingPatients || [],
+        ...(result.hasActiveLead && result.activeLead
+          ? {
+              existingLead: {
+                id: result.activeLead.id,
+                name: result.activeLead.name,
+                mobile: result.activeLead.mobileNorm,
+                status: result.activeLead.status,
+                ownerName: result.activeLead.owner?.name ?? 'Unassigned',
+                branchName: result.activeLead.branch?.name,
+                sourceName: result.activeLead.source?.labelEn,
+                createdAt: result.activeLead.createdAt,
+              },
+            }
+          : {}),
       });
     });
 

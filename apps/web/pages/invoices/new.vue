@@ -38,26 +38,53 @@
       </div>
 
       <!-- Link Source Picker (for order / case_billing / lab) -->
-      <div v-if="createForm.invoiceType !== 'manual'" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-3">
+      <div v-if="createForm.invoiceType !== 'manual'" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2">
         <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">
           Select {{ formatType(createForm.invoiceType) }} to auto-fill items &amp; party details
         </label>
-        <input
-          v-model="sourceSearch"
-          type="text"
-          placeholder="Search by ID, name, or number..."
-          class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-          @input="fetchSourceOptions"
-        />
-        <select
-          v-model="selectedSourceId"
-          class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-        >
-          <option :value="null">-- Choose record --</option>
-          <option v-for="opt in sourceOptions" :key="opt.id" :value="opt.id">
-            {{ opt.label }}
-          </option>
-        </select>
+        <div class="relative">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            v-model="sourceSearch"
+            type="text"
+            placeholder="Search & select by ID, name, or number..."
+            class="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            @focus="showSourceDropdown = true"
+            @blur="closeSourceDropdown"
+            @input="onSourceSearchInput"
+          />
+          <button
+            v-if="sourceSearch || selectedSourceId"
+            type="button"
+            @mousedown.prevent="clearSelectedSource"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            title="Clear selection"
+          >
+            ✕
+          </button>
+
+          <div
+            v-if="showSourceDropdown"
+            class="absolute z-30 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg divide-y divide-slate-100 dark:divide-slate-700/60"
+          >
+            <div v-if="sourceOptions.length === 0" class="px-3.5 py-3 text-xs text-slate-400 text-center">
+              No matching records found
+            </div>
+            <button
+              v-for="opt in sourceOptions"
+              :key="opt.id"
+              type="button"
+              @mousedown.prevent="selectSourceOption(opt)"
+              :class="[
+                'w-full text-left px-3.5 py-2.5 text-sm hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer flex items-center justify-between gap-2',
+                selectedSourceId === opt.id ? 'bg-teal-50/80 dark:bg-teal-950/50 font-semibold text-teal-700 dark:text-teal-300' : 'text-slate-800 dark:text-slate-200'
+              ]"
+            >
+              <span class="truncate">{{ opt.label }}</span>
+              <UIcon v-if="selectedSourceId === opt.id" name="i-heroicons-check" class="w-4 h-4 text-teal-600 flex-shrink-0" />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -328,6 +355,32 @@ const formError = ref('');
 const sourceSearch = ref('');
 const sourceOptions = ref<any[]>([]);
 const selectedSourceId = ref<number | null>(null);
+const showSourceDropdown = ref(false);
+
+function onSourceSearchInput() {
+  selectedSourceId.value = null;
+  showSourceDropdown.value = true;
+  debouncedFetchSources();
+}
+
+function selectSourceOption(opt: any) {
+  selectedSourceId.value = opt.id;
+  sourceSearch.value = opt.label;
+  showSourceDropdown.value = false;
+}
+
+function clearSelectedSource() {
+  selectedSourceId.value = null;
+  sourceSearch.value = '';
+  showSourceDropdown.value = true;
+  fetchSourceOptions();
+}
+
+function closeSourceDropdown() {
+  setTimeout(() => {
+    showSourceDropdown.value = false;
+  }, 150);
+}
 const treatmentPackages = ref<any[]>([]);
 const selectedPackageId = ref<number | null>(null);
 
@@ -380,6 +433,12 @@ const selectSourceType = (type: any) => {
   if (type !== 'manual') {
     fetchSourceOptions();
   }
+};
+
+let sourceSearchTimer: any = null;
+const debouncedFetchSources = () => {
+  clearTimeout(sourceSearchTimer);
+  sourceSearchTimer = setTimeout(fetchSourceOptions, 200);
 };
 
 const fetchSourceOptions = async () => {

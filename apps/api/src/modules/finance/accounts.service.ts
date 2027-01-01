@@ -32,14 +32,17 @@ export async function getAccountsSummary(
     branchId?: number;
     fromDate?: string;
     toDate?: string;
+    direction?: string;
+    paymentMethod?: string;
+    search?: string;
   },
   user?: UserContext
 ) {
-  const paymentWhere: any = {
+  let paymentWhere: any = {
     invoice: { status: { not: 'void' } },
   };
-  const expenseWhere: any = {};
-  const invoiceWhere: any = {
+  let expenseWhere: any = {};
+  let invoiceWhere: any = {
     status: { not: 'void' },
     balanceDue: { gt: 0 },
   };
@@ -54,18 +57,60 @@ export async function getAccountsSummary(
   if (filters.fromDate || filters.toDate) {
     paymentWhere.paymentDate = {};
     expenseWhere.expenseDate = {};
+    invoiceWhere.issueDate = {};
     if (filters.fromDate) {
       const start = parseBoundaryInTz(filters.fromDate, false);
       paymentWhere.paymentDate.gte = start;
       expenseWhere.expenseDate.gte = start;
+      invoiceWhere.issueDate.gte = start;
     }
     if (filters.toDate) {
       const end = parseBoundaryInTz(filters.toDate, true);
       paymentWhere.paymentDate.lte = end;
       expenseWhere.expenseDate.lte = end;
+      invoiceWhere.issueDate.lte = end;
     }
   }
 
+  if (filters.paymentMethod && filters.paymentMethod !== 'all') {
+    paymentWhere.paymentMethod = filters.paymentMethod;
+    expenseWhere.paymentMethod = filters.paymentMethod;
+  }
+
+  if (filters.direction === 'inflow') {
+    paymentWhere.paymentType = 'payment';
+    expenseWhere = { id: -1 };
+  } else if (filters.direction === 'outflow') {
+    paymentWhere.paymentType = 'refund';
+    invoiceWhere = { id: -1 };
+  }
+
+  if (filters.search?.trim()) {
+    const q = filters.search.trim();
+    if (paymentWhere.id !== -1) {
+      paymentWhere.OR = [
+        { receiptNumber: { contains: q } },
+        { referenceNumber: { contains: q } },
+        { invoice: { partyName: { contains: q } } },
+        { invoice: { invoiceNumber: { contains: q } } },
+      ];
+    }
+    if (expenseWhere.id !== -1) {
+      expenseWhere.OR = [
+        { expenseNumber: { contains: q } },
+        { vendorName: { contains: q } },
+        { referenceNumber: { contains: q } },
+        { category: { contains: q } },
+      ];
+    }
+    if (invoiceWhere.id !== -1) {
+      invoiceWhere.OR = [
+        { invoiceNumber: { contains: q } },
+        { partyName: { contains: q } },
+        { partyPhone: { contains: q } },
+      ];
+    }
+  }
   const [payments, expenses, openInvoices] = await Promise.all([
     prisma.payment.findMany({
       where: paymentWhere,
@@ -191,6 +236,21 @@ export async function getAccountsLedger(
       expenseWhere.expenseDate.lte = end;
     }
   }
+  const q = filters.search?.trim() || '';
+  if (q) {
+    paymentWhere.OR = [
+      { receiptNumber: { contains: q } },
+      { referenceNumber: { contains: q } },
+      { invoice: { partyName: { contains: q } } },
+      { invoice: { invoiceNumber: { contains: q } } },
+    ];
+    expenseWhere.OR = [
+      { expenseNumber: { contains: q } },
+      { vendorName: { contains: q } },
+      { referenceNumber: { contains: q } },
+      { category: { contains: q } },
+    ];
+  }
 
   const [payments, expenses] = await Promise.all([
     filters.direction === 'outflow'
@@ -257,20 +317,9 @@ export async function getAccountsLedger(
     })),
   ];
 
-  const q = filters.search?.trim().toLowerCase() || '';
-  const filtered = q
-    ? entries.filter(
-        (e) =>
-          e.refNumber.toLowerCase().includes(q) ||
-          e.partyName.toLowerCase().includes(q) ||
-          (e.invoiceNumber || '').toLowerCase().includes(q) ||
-          (e.referenceNumber || '').toLowerCase().includes(q)
-      )
-    : entries;
+  entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  return { data: filtered };
+  return { data: entries };
 }
 
 export async function createAccountExpense(input: CreateExpenseInput, user: FinanceUserContext) {
@@ -325,10 +374,16 @@ export async function createAccountExpense(input: CreateExpenseInput, user: Fina
   });
 }
 
-export async function deleteAccountExpense(id: number) {
-  const existing = await prisma.accountExpense.findUnique({ where: { id } });
+export async function deleteAccountExpense(id: number, user?: UserContext) {
+  const branchWhere = user ? getUserBranchWhere(user) : undefined;
+  const existing = await prisma.accountExpense.findFirst({
+    where: {
+      id,
+      ...(branchWhere !== undefined ? { branchId: branchWhere } : {}),
+    },
+  });
   if (!existing) {
-    const err: any = new Error('Expense entry not found');
+    const err: any = new Error('Expense entry not found or access denied');
     err.statusCode = 404;
     throw err;
   }

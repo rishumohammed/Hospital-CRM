@@ -246,13 +246,13 @@
           </div>
         </div>
 
-        <!-- Group: Finance -->
+        <!-- Group: Accounts & Purchase -->
         <div v-if="financeNavItems.length > 0">
           <div
             v-if="!isCollapsed || isMobileMenuOpen"
             class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
           >
-            Finance
+            Accounts &amp; Purchase
           </div>
           <div class="space-y-1">
             <NuxtLink
@@ -642,7 +642,6 @@ const labPharmacyNavItems = computed(() => {
   if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage')) {
     items.push({ to: '/therapy', label: 'Therapy', icon: 'i-heroicons-sparkles' });
     items.push({ to: '/physiotherapy', label: 'Physiotherapy', icon: 'i-heroicons-bolt' });
-    items.push({ to: '/timetable', label: 'Daily Timetable', icon: 'i-heroicons-calendar-days' });
   }
 
   return items;
@@ -680,12 +679,30 @@ const productNavItems = computed(() => {
 const financeNavItems = computed(() => {
   const items: { to: string; label: string; icon: string }[] = [];
 
+  if (authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
+    items.push({ to: '/accounts', label: 'Accounts', icon: 'i-heroicons-banknotes' });
+    items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
+  }
   if (authStore.hasPermission('invoice.view') || authStore.hasPermission('invoice.create')) {
     items.push({ to: '/invoices', label: 'Invoices', icon: 'i-heroicons-document-text' });
   }
-  if (authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
-    items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
-    items.push({ to: '/accounts', label: 'Accounts', icon: 'i-heroicons-banknotes' });
+  if (
+    authStore.hasPermission('supplier.view') ||
+    authStore.hasPermission('supplier.manage') ||
+    authStore.hasPermission('lab_supplier.view') ||
+    authStore.hasPermission('lab_supplier.manage')
+  ) {
+    items.push({ to: '/suppliers', label: 'Suppliers', icon: 'i-heroicons-truck' });
+  }
+  if (
+    authStore.hasPermission('purchase.view') ||
+    authStore.hasPermission('purchase.create') ||
+    authStore.hasPermission('purchase.manage') ||
+    authStore.hasPermission('lab_purchase.view') ||
+    authStore.hasPermission('lab_purchase.create') ||
+    authStore.hasPermission('lab_purchase.manage')
+  ) {
+    items.push({ to: '/purchases', label: 'Purchases', icon: 'i-heroicons-shopping-bag' });
   }
 
   return items;
@@ -723,6 +740,12 @@ const managementNavItems = computed(() => {
 const isActive = (path: string) => {
   if (path === '/') return route.path === '/';
   if (path === '/admin') return route.path === '/admin';
+  if (path === '/products' && (route.path.startsWith('/products/purchases') || route.path.startsWith('/products/suppliers'))) {
+    return false;
+  }
+  if (path === '/labs' && route.path.startsWith('/labs/purchases')) {
+    return false;
+  }
   if ((route.path.startsWith('/cases/') || route.path.startsWith('/leads/')) && typeof route.query.from === 'string') {
     const fromMap: Record<string, string> = {
       reception: '/reception',

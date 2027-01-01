@@ -30,6 +30,15 @@
           type="date"
           class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
         />
+        <select
+          v-if="branches.length > 1"
+          v-model="selectedBranchId"
+          @change="loadReport"
+          class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+        >
+          <option :value="null">All Branches</option>
+          <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+        </select>
         <button
           type="button"
           @click="loadReport"
@@ -170,6 +179,8 @@ const today = formatLocalDateYMD();
 
 const startDate = ref(today);
 const endDate = ref(today);
+const branches = ref<any[]>([]);
+const selectedBranchId = ref<number | null>(null);
 
 const summary = ref({
   invoiceCount: 0,
@@ -187,10 +198,21 @@ const summary = ref({
 const hsnSummary = ref<any[]>([]);
 const invoices = ref<any[]>([]);
 
+async function fetchBranches() {
+  try {
+    const res: any = await api.get('/branches');
+    branches.value = res?.branches || res?.data || (Array.isArray(res) ? res : []);
+  } catch {}
+}
+
 async function loadReport() {
   try {
     const res: any = await api.get('/reports/business/gst-summary', {
-      params: { startDate: startDate.value, endDate: endDate.value },
+      params: {
+        startDate: startDate.value,
+        endDate: endDate.value,
+        ...(selectedBranchId.value ? { branchId: selectedBranchId.value } : {}),
+      },
     });
     if (res) {
       summary.value = res.summary || summary.value;
@@ -228,8 +250,9 @@ function exportCsv() {
   URL.revokeObjectURL(url);
 }
 
-onMounted(() => {
-  loadReport();
+onMounted(async () => {
+  await fetchBranches();
+  await loadReport();
 });
 </script>
 

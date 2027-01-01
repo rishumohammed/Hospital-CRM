@@ -165,8 +165,29 @@ export async function listInvoices(
     ];
   }
 
-  const summaryWhere: any = { status: { not: 'void' } };
-  if (branchWhere !== undefined) summaryWhere.branchId = branchWhere;
+  const summaryWhere: any =
+    filters.status && filters.status !== 'all'
+      ? { ...where }
+      : { ...where, status: { not: 'void' } };
+
+  const overdueWhere: any =
+    filters.status === 'void' || filters.status === 'paid' || filters.status === 'draft'
+      ? { id: -1 }
+      : {
+          AND: [
+            summaryWhere,
+            {
+              OR: [
+                { status: 'overdue' },
+                {
+                  status: { in: ['issued', 'partially_paid'] },
+                  dueDate: { lt: new Date() },
+                  balanceDue: { gt: 0 },
+                },
+              ],
+            },
+          ],
+        };
 
   const [items, total, agg, overdueAgg] = await Promise.all([
     prisma.invoice.findMany({
@@ -193,17 +214,7 @@ export async function listInvoices(
       _count: { id: true },
     }),
     prisma.invoice.aggregate({
-      where: {
-        ...summaryWhere,
-        OR: [
-          { status: 'overdue' },
-          {
-            status: { in: ['issued', 'partially_paid'] },
-            dueDate: { lt: new Date() },
-            balanceDue: { gt: 0 },
-          },
-        ],
-      },
+      where: overdueWhere,
       _sum: { balanceDue: true },
       _count: { id: true },
     }),
@@ -323,12 +334,17 @@ export async function getInvoiceSourceOptions(type: string, search?: string) {
   }
 
   if (type === 'case_billing') {
+    const idDigits = q.replace(/^(case\s*#?|#)/i, '').trim();
+    const numericId = /^\d+$/.test(idDigits) ? Number(idDigits) : null;
     const cases = await prisma.case.findMany({
       where: q
         ? {
-            patient: {
-              OR: [{ name: { contains: q } }, { patientCode: { contains: q } }],
-            },
+            OR: [
+              ...(numericId ? [{ id: numericId }] : []),
+              { patient: { name: { contains: q } } },
+              { patient: { patientCode: { contains: q } } },
+              { patient: { mobileNorm: { contains: q } } },
+            ],
           }
         : {},
       take: 25,
@@ -345,12 +361,17 @@ export async function getInvoiceSourceOptions(type: string, search?: string) {
   }
 
   if (type === 'lab') {
+    const idDigits = q.replace(/^(lab-?|case\s*#?|#)/i, '').trim();
+    const numericId = /^\d+$/.test(idDigits) ? Number(idDigits) : null;
     const labs = await prisma.labInvestigation.findMany({
       where: q
         ? {
             OR: [
+              ...(numericId ? [{ id: numericId }, { caseId: numericId }] : []),
               { testName: { contains: q } },
               { case: { patient: { name: { contains: q } } } },
+              { case: { patient: { patientCode: { contains: q } } } },
+              { case: { patient: { mobileNorm: { contains: q } } } },
             ],
           }
         : {},

@@ -530,6 +530,11 @@ export async function getDailyTimetable(
           },
         },
         therapist: { select: { id: true, name: true } },
+        therapists: {
+          include: {
+            therapist: { select: { id: true, name: true } },
+          },
+        },
         room: { select: { id: true, roomNumber: true, floor: true } },
       },
       orderBy: [{ windowStart: 'asc' }, { id: 'asc' }],
@@ -586,6 +591,12 @@ export async function getDailyTimetable(
       v.windowStart,
       v.windowEnd
     );
+    const coList = (v.therapists || []).map((t: any) => t.therapist).filter(Boolean);
+    const mergedMap = new Map<number, { id: number; name: string }>();
+    if (v.therapist) mergedMap.set(v.therapist.id, v.therapist);
+    for (const ct of coList) mergedMap.set(ct.id, ct);
+    const allTherapists = Array.from(mergedMap.values());
+
     entries.push({
       uid: `visit-${v.id}`,
       source: 'course' as const,
@@ -603,7 +614,9 @@ export async function getDailyTimetable(
       isSwitched: Boolean(v.therapyId && v.therapyId !== v.schedule?.therapy?.id),
       switchReason: v.therapyChangedReason || null,
       therapistId: v.therapistId,
-      therapistName: v.therapist?.name || null,
+      therapistName: allTherapists.length > 0 ? allTherapists.map((t) => t.name).join(', ') : null,
+      therapists: allTherapists,
+      therapistIds: allTherapists.map((t) => t.id),
       roomId: v.roomId,
       roomLabel: v.room ? `Room ${v.room.roomNumber}` : null,
       startTime: win.startLabel,

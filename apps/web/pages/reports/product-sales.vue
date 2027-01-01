@@ -73,6 +73,18 @@
           <button @click="loadData" class="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[11px] font-semibold hover:bg-purple-700 ml-1">Apply</button>
         </div>
 
+        <div v-if="branches.length > 1" class="flex items-center space-x-2">
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Branch:</label>
+          <select
+            v-model="selectedBranchId"
+            @change="loadData"
+            class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-purple-500 min-h-[36px] cursor-pointer"
+          >
+            <option :value="null">All Branches</option>
+            <option v-for="b in branches" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+
         <div v-if="!isOwnScope && telecallers.length > 0" class="flex items-center space-x-2">
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Telecaller:</label>
           <select
@@ -334,7 +346,7 @@
                 :key="`${tc.telecallerName}-${p.sku}`"
                 class="hover:bg-slate-50/70 dark:hover:bg-slate-750/50 transition-colors"
               >
-                <td class="py-2.5 px-4 font-mono text-slate-400">{{ idx + 1 }}</td>
+                <td class="py-2.5 px-4 font-mono text-slate-400">{{ Number(idx) + 1 }}</td>
                 <td class="py-2.5 px-3.5">
                   <div class="font-bold text-slate-900 dark:text-slate-100">{{ p.name }}</div>
                   <div class="text-[10px] font-mono text-slate-400">SKU: {{ p.sku }} • Unit: {{ p.unit }}</div>
@@ -463,6 +475,8 @@ const presetButtons = [
   { key: '7d', label: 'Last 7 Days' },
   { key: 'this_month', label: 'This Month' },
   { key: 'last_month', label: 'Last Month' },
+  { key: 'this_fy', label: 'This FY' },
+  { key: 'last_fy', label: 'Last FY' },
   { key: 'custom', label: 'Custom' },
 ];
 
@@ -543,6 +557,7 @@ async function loadData() {
     }
     if (selectedStatus.value !== 'all') query.status = selectedStatus.value;
     if (selectedTelecallerId.value) query.telecallerId = selectedTelecallerId.value;
+    if (selectedBranchId.value) query.branchId = selectedBranchId.value;
 
     const res = await api.get('/reports/business/product-sales', { params: query });
     isOwnScope.value = Boolean(res.isOwnScope);
@@ -660,7 +675,18 @@ function downloadCsv() {
   exportToCsv(`Samads_Elements_Product_Sales_${activePreset.value}.csv`, headers, exportRows);
 }
 
-onMounted(() => {
+const branches = ref<any[]>([]);
+const selectedBranchId = ref<number | null>(null);
+
+async function fetchBranches() {
+  try {
+    const res: any = await api.get('/branches');
+    branches.value = res?.branches || res?.data || (Array.isArray(res) ? res : []);
+  } catch {}
+}
+
+onMounted(async () => {
+  await fetchBranches();
   selectPreset('this_month');
 });
 </script>

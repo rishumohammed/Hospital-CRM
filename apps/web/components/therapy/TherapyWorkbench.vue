@@ -7,15 +7,8 @@
       </div>
 
       <div class="flex items-center gap-2.5 flex-wrap">
-        <NuxtLink
-          to="/timetable"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-sm font-semibold shadow-2xs transition"
-        >
-          <UIcon name="i-heroicons-calendar-days" class="w-4 h-4 text-teal-600" />
-          Daily Timetable
-        </NuxtLink>
         <button
-          v-if="authStore.hasPermission('therapy.manage')"
+          v-if="!isPhysio && authStore.hasPermission('therapy.manage')"
           @click="openBookModal"
           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm shadow-teal-600/20 transition"
         >
@@ -25,8 +18,43 @@
       </div>
     </div>
 
-    <!-- Status KPI Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    <!-- Unified Module Tabs: Sessions/Queue vs Daily Timetable -->
+    <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-2 print:hidden">
+      <button
+        type="button"
+        @click="activeTab = 'sessions'"
+        :class="[
+          'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer',
+          activeTab === 'sessions'
+            ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/20'
+            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+        ]"
+      >
+        <UIcon :name="emptyIcon" class="w-4 h-4" />
+        <span>{{ isPhysio ? 'Daily Prescribed Queue' : `${title} Sessions` }}</span>
+      </button>
+      <button
+        type="button"
+        @click="activeTab = 'timetable'"
+        :class="[
+          'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer',
+          activeTab === 'timetable'
+            ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/20'
+            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+        ]"
+      >
+        <UIcon name="i-heroicons-calendar-days" class="w-4 h-4" />
+        <span>Daily Timetable</span>
+      </button>
+    </div>
+
+    <div v-if="activeTab === 'timetable'">
+      <DailyTimetableBoard :embedded="true" :default-category="isPhysio ? 'physiotherapy' : 'all'" />
+    </div>
+
+    <div v-show="activeTab === 'sessions'" class="space-y-6">
+    <!-- Status KPI Cards (Therapy walk-ins only) -->
+    <div v-if="!isPhysio" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
       <div
         v-for="kpi in kpiCards"
         :key="kpi.value"
@@ -43,6 +71,88 @@
       </div>
     </div>
 
+    <!-- Daily Prescribed Physiotherapy Queue (Time Allocation) -->
+    <div
+      v-if="isPhysio"
+      class="bg-white dark:bg-slate-800 rounded-2xl border border-violet-200 dark:border-violet-800/60 shadow-sm overflow-hidden"
+    >
+      <div class="px-5 py-3.5 bg-violet-50/60 dark:bg-violet-950/30 border-b border-violet-100 dark:border-violet-800/50 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <UIcon name="i-heroicons-clock" class="w-4 h-4 text-violet-600" />
+            <span>Daily Prescribed Physiotherapy Queue</span>
+            <span v-if="pendingTimeCount > 0" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600 text-white">
+              {{ pendingTimeCount }} Pending Time
+            </span>
+          </h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            Doctor-prescribed patients for {{ dailyQueueDate }}. Allocate daily time slots and physiotherapist for each patient.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            v-model="dailyQueueDate"
+            type="date"
+            @change="fetchDailyQueue"
+            class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          />
+        </div>
+      </div>
+
+      <div v-if="loadingDailyQueue" class="p-6 text-center text-xs text-slate-400">Loading daily prescribed patients...</div>
+      <div v-else-if="dailyQueueItems.length === 0" class="p-6 text-center text-xs text-slate-400">
+        No prescribed physiotherapy sessions scheduled for {{ dailyQueueDate }}.
+      </div>
+      <div v-else class="divide-y divide-slate-100 dark:divide-slate-700/60">
+        <div
+          v-for="item in dailyQueueItems"
+          :key="`${item.kind}-${item.id}`"
+          class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-slate-50/70 dark:hover:bg-slate-700/30"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <NuxtLink :to="`/cases/${item.caseId}`" class="font-bold text-slate-900 dark:text-white hover:text-violet-600 hover:underline">
+                {{ item.patient?.name || 'Patient' }}
+              </NuxtLink>
+              <span class="font-mono text-[11px] text-slate-400">{{ item.patient?.patientCode }}</span>
+              <span
+                v-if="item.startTime === 'TBD'"
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              >
+                Time Pending
+              </span>
+              <span
+                v-else
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+              >
+                {{ item.startTime }} – {{ item.endTime }}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">
+              {{ item.therapy?.labelEn || 'Physiotherapy' }}
+              <span v-if="item.sessionNo"> • Day #{{ item.sessionNo }}</span>
+              <span> • Physio: <strong>{{ item.therapist?.name || 'Unassigned' }}</strong></span>
+              <span v-if="item.room?.name"> • {{ item.room.name }}</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              v-if="item.kind === 'visit' && (authStore.hasPermission('therapy.manage') || authStore.hasPermission('schedule.manage') || authStore.hasPermission('visit.mark'))"
+              type="button"
+              @click="openAllocateTimeModal(item)"
+              :class="item.startTime === 'TBD' ? 'bg-violet-600 hover:bg-violet-700 text-white' : 'border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
+            >
+              {{ item.startTime === 'TBD' ? 'Allocate Time' : 'Change Time' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters & Sessions Table (Therapy walk-ins only) -->
+    <template v-if="!isPhysio">
     <!-- Filters -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex flex-col md:flex-row gap-3">
       <div class="flex-1 relative">
@@ -159,6 +269,8 @@
         </table>
       </div>
     </div>
+    </template>
+    </div>
 
     <!-- Book Session Modal -->
     <UModal v-model="showBookModal">
@@ -258,18 +370,70 @@
         </div>
       </div>
     </UModal>
+
+    <!-- Allocate Daily Time Modal (Physiotherapy) -->
+    <UModal v-model="showAllocateTimeModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">
+              Allocate Daily Time — {{ allocateTarget?.patient?.name }}
+            </h2>
+            <p class="text-[11px] text-slate-500">
+              {{ allocateTarget?.therapy?.labelEn }} • {{ dailyQueueDate }}
+            </p>
+          </div>
+          <button @click="showAllocateTimeModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Start Time *</label>
+              <input v-model="allocateForm.windowStart" type="time" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">End Time *</label>
+              <input v-model="allocateForm.windowEnd" type="time" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Physiotherapist</label>
+            <select v-model="allocateForm.therapistId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="null">Unassigned</option>
+              <option v-for="t in therapists" :key="t.id" :value="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+        </div>
+
+        <p v-if="allocateError" class="text-xs font-semibold text-rose-600">{{ allocateError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showAllocateTimeModal = false" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Cancel</button>
+          <button :disabled="allocatingTime" @click="submitAllocateTime" class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
+            {{ allocatingTime ? 'Saving...' : 'Save Time Slot' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import DailyTimetableBoard from './DailyTimetableBoard.vue';
 
 const props = withDefaults(
   defineProps<{
     category?: 'therapy' | 'physiotherapy';
   }>(),
   { category: 'therapy' }
+);
+
+const route = useRoute();
+const activeTab = ref<'sessions' | 'timetable'>(
+  route.query.tab === 'timetable' ? 'timetable' : 'sessions'
 );
 
 const isPhysio = computed(() => props.category === 'physiotherapy');
@@ -473,9 +637,82 @@ const submitPayment = async () => {
   }
 };
 
+const dailyQueueDate = ref(new Date().toLocaleDateString('en-CA'));
+const loadingDailyQueue = ref(false);
+const dailyQueueItems = ref<any[]>([]);
+const pendingTimeCount = computed(() => dailyQueueItems.value.filter((i) => i.startTime === 'TBD').length);
+
+const showAllocateTimeModal = ref(false);
+const allocateTarget = ref<any | null>(null);
+const allocatingTime = ref(false);
+const allocateError = ref('');
+const allocateForm = reactive({
+  windowStart: '07:00',
+  windowEnd: '07:45',
+  therapistId: null as number | null,
+});
+
+async function fetchDailyQueue() {
+  if (!isPhysio.value) return;
+  loadingDailyQueue.value = true;
+  try {
+    const res = await fetch(
+      `${apiBase}/therapy/timetable?date=${encodeURIComponent(dailyQueueDate.value)}&category=physiotherapy`,
+      { headers: authHeaders(), credentials: 'include' }
+    );
+    if (res.ok) {
+      const json = await res.json();
+      const raw: any[] = json?.entries || [];
+      dailyQueueItems.value = raw.sort((a, b) => {
+        if (a.startTime === 'TBD' && b.startTime !== 'TBD') return -1;
+        if (a.startTime !== 'TBD' && b.startTime === 'TBD') return 1;
+        return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+      });
+    }
+  } finally {
+    loadingDailyQueue.value = false;
+  }
+}
+
+function openAllocateTimeModal(item: any) {
+  allocateTarget.value = item;
+  allocateError.value = '';
+  allocateForm.windowStart = !item.startTime || item.startTime === 'TBD' ? '07:00' : item.startTime;
+  allocateForm.windowEnd = !item.endTime || item.endTime === 'TBD' ? '07:45' : item.endTime;
+  allocateForm.therapistId = item.therapistId || item.therapist?.id || null;
+  showAllocateTimeModal.value = true;
+}
+
+async function submitAllocateTime() {
+  if (!allocateTarget.value) return;
+  allocatingTime.value = true;
+  allocateError.value = '';
+  try {
+    const res = await fetch(`${apiBase}/visits/${allocateTarget.value.id}/allocate-time`, {
+      method: 'PATCH',
+      headers: authHeaders(),
+      credentials: 'include',
+      body: JSON.stringify({
+        windowStart: allocateForm.windowStart,
+        windowEnd: allocateForm.windowEnd,
+        therapistId: allocateForm.therapistId,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      allocateError.value = err?.error?.message || 'Failed to allocate time slot';
+      return;
+    }
+    showAllocateTimeModal.value = false;
+    await fetchDailyQueue();
+  } finally {
+    allocatingTime.value = false;
+  }
+}
+
 onMounted(async () => {
   await fetchMeta();
-  await fetchSessions();
+  await Promise.all([fetchSessions(), fetchDailyQueue()]);
 });
 </script>
 

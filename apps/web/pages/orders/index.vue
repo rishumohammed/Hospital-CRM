@@ -614,6 +614,90 @@
           {{ dispatchError }}
         </div>
 
+        <!-- Mode Switcher: Manual Courier vs Shiprocket -->
+        <div class="inline-flex w-full rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700 text-xs">
+          <button
+            type="button"
+            @click="dispatchMode = 'manual'"
+            :class="dispatchMode === 'manual' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500'"
+            class="flex-1 py-1.5 rounded-lg font-semibold transition cursor-pointer"
+          >
+            Manual Courier
+          </button>
+          <button
+            type="button"
+            @click="dispatchMode = 'shiprocket'"
+            :class="dispatchMode === 'shiprocket' ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs' : 'text-slate-500'"
+            class="flex-1 py-1.5 rounded-lg font-semibold transition cursor-pointer"
+          >
+            🚀 Shiprocket
+          </button>
+        </div>
+
+        <div v-if="dispatchMode === 'shiprocket'" class="space-y-3 text-xs">
+          <div class="grid grid-cols-4 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Length (cm)</label>
+              <input v-model.number="srModalPkg.length" type="number" min="1" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Breadth (cm)</label>
+              <input v-model.number="srModalPkg.breadth" type="number" min="1" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Height (cm)</label>
+              <input v-model.number="srModalPkg.height" type="number" min="1" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Weight (kg)</label>
+              <input v-model.number="srModalPkg.weightKg" type="number" min="0.1" step="0.1" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono" />
+            </div>
+          </div>
+
+          <div v-if="activeOrder?.shiprocketOrderId" class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] flex items-center justify-between">
+            <span class="font-semibold text-indigo-800 dark:text-indigo-200">Shiprocket Order #{{ activeOrder.shiprocketOrderId }}</span>
+            <span class="font-mono text-indigo-600">{{ activeOrder.shiprocketStatus || 'NEW' }}</span>
+          </div>
+
+          <div v-if="srModalCouriers.length > 0" class="max-h-40 overflow-y-auto space-y-1 border border-slate-200 dark:border-slate-700 rounded-xl p-2">
+            <button
+              v-for="c in srModalCouriers"
+              :key="c.courierId"
+              type="button"
+              @click="dispatchViaShiprocket(c.courierId)"
+              :disabled="actionLoading"
+              class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center justify-between text-[11px] cursor-pointer"
+            >
+              <span class="font-semibold text-slate-800 dark:text-slate-200">{{ c.courierName }}</span>
+              <span class="font-mono text-indigo-600">₹{{ c.rate }} ({{ c.estimatedDeliveryDays }}d)</span>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+            <button @click="showDispatchModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold">
+              Cancel
+            </button>
+            <button
+              v-if="activeOrder?.shiprocketOrderId"
+              type="button"
+              @click="loadSrModalCouriers"
+              :disabled="actionLoading"
+              class="px-3.5 py-2 rounded-xl border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+            >
+              Check Couriers
+            </button>
+            <button
+              type="button"
+              @click="dispatchViaShiprocket()"
+              :disabled="actionLoading"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {{ actionLoading ? 'Processing...' : (activeOrder?.shiprocketOrderId ? 'Auto-Assign AWB & Dispatch' : 'Dispatch via Shiprocket') }}
+            </button>
+          </div>
+        </div>
+
+        <template v-else>
         <div class="space-y-3">
           <!-- Courier Partner Dropdown -->
           <div>
@@ -678,6 +762,7 @@
             <span>Confirm Dispatch</span>
           </button>
         </div>
+        </template>
       </div>
     </div>
 
@@ -1030,9 +1115,15 @@ const submitPackOrder = async () => {
 };
 
 // Dispatch Modal Handlers
+const dispatchMode = ref<'manual' | 'shiprocket'>('manual');
+const srModalPkg = ref({ length: 15, breadth: 12, height: 8, weightKg: 0.5 });
+const srModalCouriers = ref<any[]>([]);
+
 const openDispatchModal = (order: any) => {
   activeOrder.value = order;
   dispatchError.value = '';
+  srModalCouriers.value = [];
+  dispatchMode.value = order?.shiprocketOrderId ? 'shiprocket' : 'manual';
   dispatchForm.value = {
     courierPartnerId: courierPartners.value[0]?.id || null,
     trackingNumber: '',
@@ -1040,6 +1131,52 @@ const openDispatchModal = (order: any) => {
   };
   showDispatchModal.value = true;
 };
+
+async function loadSrModalCouriers() {
+  if (!activeOrder.value) return;
+  actionLoading.value = true;
+  dispatchError.value = '';
+  try {
+    const res: any = await $fetch(
+      `${apiBase}/orders/${activeOrder.value.id}/shiprocket/couriers?weightKg=${srModalPkg.value.weightKg}`,
+      { headers: getAuthHeaders(), credentials: 'include' }
+    );
+    srModalCouriers.value = res?.couriers || [];
+  } catch (err: any) {
+    dispatchError.value = err?.data?.message || err?.data?.error?.message || 'Failed to load Shiprocket couriers';
+  } finally {
+    actionLoading.value = false;
+  }
+}
+
+async function dispatchViaShiprocket(courierId?: number) {
+  if (!activeOrder.value) return;
+  actionLoading.value = true;
+  dispatchError.value = '';
+  try {
+    if (!activeOrder.value.shiprocketOrderId) {
+      const pushRes: any = await $fetch(`${apiBase}/orders/${activeOrder.value.id}/shiprocket/push`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: srModalPkg.value,
+      });
+      if (pushRes?.order) activeOrder.value = pushRes.order;
+    }
+    await $fetch(`${apiBase}/orders/${activeOrder.value.id}/shiprocket/assign-awb`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: courierId ? { courierId } : {},
+    });
+    showDispatchModal.value = false;
+    await fetchOrders();
+  } catch (err: any) {
+    dispatchError.value = err?.data?.message || err?.data?.error?.message || 'Shiprocket dispatch failed';
+  } finally {
+    actionLoading.value = false;
+  }
+}
 
 const submitDispatchOrder = async () => {
   if (!activeOrder.value) return;

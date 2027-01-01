@@ -4,11 +4,11 @@
     <div class="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <NuxtLink
-          to="/labs"
+          :to="route.query.labId ? `/labs/${route.query.labId}` : '/labs'"
           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xs"
         >
           <span>←</span>
-          <span>Back to Labs Register</span>
+          <span>{{ route.query.labId ? 'Back to Lab Details' : 'Back to Labs Register' }}</span>
         </NuxtLink>
         <div>
           <h1 class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">

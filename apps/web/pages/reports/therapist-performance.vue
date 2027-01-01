@@ -335,7 +335,7 @@ async function loadData() {
       query.category = selectedCategory.value;
     }
 
-    const res: any = await api.get('/reports/business/therapist-performance', query);
+    const res: any = await api.get('/reports/business/therapist-performance', { params: query });
     if (res) {
       summary.value = res.summary || {
         totalTherapists: 0,

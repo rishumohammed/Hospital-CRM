@@ -1,4 +1,5 @@
 import { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { authenticate, requirePermission } from '../auth/auth.middleware';
 import { Permissions } from '@hospital-crm/shared';
 import {
@@ -28,6 +29,7 @@ import {
   listPendingExtensionRequests,
   completeSchedule,
   cancelSchedule,
+  deleteSchedule,
   previewSchedule,
   shiftScheduleVisits,
   addExtraVisit,
@@ -36,6 +38,7 @@ import {
   rescheduleVisit,
   switchVisitTherapy,
   assignVisitTherapist,
+  allocateVisitTime,
   createTreatmentCheckin,
   getCaseCheckins,
   getTherapies,
@@ -351,6 +354,28 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
       }
     );
 
+    // Delete entire schedule
+    authGroup.delete(
+      '/schedules/:id',
+      { preHandler: [requirePermission([Permissions.SCHEDULE_MANAGE, Permissions.THERAPY_MANAGE], 'schedule')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const scheduleId = parseInt(id, 10);
+        if (isNaN(scheduleId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Schedule ID must be an integer' },
+          });
+        }
+        const res = await deleteSchedule(
+          scheduleId,
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(res);
+      }
+    );
+
     // Shift schedule visits by N days
     authGroup.post(
       '/schedules/:id/shift',
@@ -611,13 +636,57 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
         if (isNaN(visitId)) {
           return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Visit ID must be an integer' } });
         }
-        const parsed = assignVisitTherapistSchema.safeParse(req.body);
+        const rawBody = (req.body || {}) as any;
+        const parsed = assignVisitTherapistSchema.safeParse(rawBody);
         if (!parsed.success) {
           return reply.status(400).send({
             error: { code: 'VALIDATION_ERROR', message: parsed.error.errors[0]?.message || 'Invalid therapist assignment payload' },
           });
         }
-        const result = await assignVisitTherapist(visitId, parsed.data, req.user!, req.ip, req.headers['user-agent']);
+        const therapistIds = Array.isArray(rawBody.therapistIds)
+          ? rawBody.therapistIds.map((id: any) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0)
+          : undefined;
+        const result = await assignVisitTherapist(
+          visitId,
+          { ...parsed.data, ...(therapistIds !== undefined ? { therapistIds } : {}) },
+          req.user!,
+          req.ip,
+          req.headers['user-agent']
+        );
+        return reply.send(result);
+      }
+    );
+
+    const allocateVisitTimeSchema = z.object({
+      windowStart: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid start time HH:MM'),
+      windowEnd: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Invalid end time HH:MM'),
+      therapistId: z.coerce.number().int().positive().optional().nullable(),
+      roomId: z.coerce.number().int().positive().optional().nullable(),
+    });
+
+    // Allocate daily time slot (and optionally physiotherapist/room) to a visit
+    authGroup.patch(
+      '/visits/:id/allocate-time',
+      {
+        preHandler: [
+          requirePermission(
+            [Permissions.VISIT_MARK, Permissions.THERAPY_MANAGE, Permissions.SCHEDULE_MANAGE],
+            'visit'
+          ),
+        ],
+      },
+      async (req, reply) => {
+        const visitId = parseInt((req.params as any).id, 10);
+        if (isNaN(visitId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Visit ID must be an integer' } });
+        }
+        const parsed = allocateVisitTimeSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: { code: 'VALIDATION_ERROR', message: parsed.error.errors[0]?.message || 'Invalid time allocation payload' },
+          });
+        }
+        const result = await allocateVisitTime(visitId, parsed.data, req.user!, req.ip, req.headers['user-agent']);
         return reply.send(result);
       }
     );

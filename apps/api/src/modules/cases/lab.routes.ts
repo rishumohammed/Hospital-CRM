@@ -122,6 +122,43 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
       }
     );
 
+    // Get a single lab investigation by ID
+    authGroup.get(
+      '/labs/:id',
+      { preHandler: [requirePermission([Permissions.LAB_VIEW, Permissions.CASE_VIEW], 'case')] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const labId = parseInt(id, 10);
+        if (isNaN(labId)) {
+          return reply.status(400).send({
+            error: { code: 'INVALID_ID', message: 'Lab ID must be an integer' },
+          });
+        }
+        const lab = await prisma.labInvestigation.findUnique({
+          where: { id: labId },
+          include: {
+            case: {
+              select: {
+                id: true,
+                stage: true,
+                branch: { select: { id: true, name: true, code: true } },
+                patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+              },
+            },
+            orderedBy: { select: { id: true, name: true } },
+            invoices: { select: { id: true, invoiceNumber: true, status: true }, take: 1, orderBy: { id: 'desc' } },
+            _count: { select: { materialsUsed: true } },
+          },
+        });
+        if (!lab) {
+          return reply.status(404).send({
+            error: { code: 'NOT_FOUND', message: 'Lab investigation not found' },
+          });
+        }
+        return reply.send(lab);
+      }
+    );
+
     // List all lab investigations for a specific case
     authGroup.get(
       '/cases/:id/labs',

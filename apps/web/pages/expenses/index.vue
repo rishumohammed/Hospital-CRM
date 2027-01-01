@@ -62,6 +62,11 @@
           />
         </div>
 
+        <select v-model="selectedFyStart" @change="onFyChange" class="px-3 py-2 text-sm rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 font-semibold">
+          <option v-for="fy in fyOptions" :key="fy.startYear" :value="fy.startYear">{{ fy.label }}</option>
+          <option value="all">All Time</option>
+        </select>
+
         <select v-model="filters.paymentMethod" @change="fetchExpenses" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
           <option value="all">All Methods</option>
           <option value="cash">Cash</option>
@@ -230,6 +235,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { useFinancialYear } from '~/composables/useFinancialYear';
 
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
@@ -271,13 +277,30 @@ const digitalTotal = computed(() =>
     .reduce((sum, e) => sum + Number(e.amount || 0), 0)
 );
 
+const { fyOptions, defaultFyStartYear, loadFyConfig } = useFinancialYear();
+const selectedFyStart = ref<number | 'all'>(defaultFyStartYear.value);
+
 const filters = reactive({
   search: '',
   expenseHeaderId: '' as string | number,
   paymentMethod: 'all',
-  fromDate: '',
-  toDate: '',
+  fromDate: fyOptions.value[0]?.start || '',
+  toDate: fyOptions.value[0]?.end || '',
 });
+
+function onFyChange() {
+  if (selectedFyStart.value === 'all') {
+    filters.fromDate = '';
+    filters.toDate = '';
+  } else {
+    const found = fyOptions.value.find((f) => f.startYear === selectedFyStart.value);
+    if (found) {
+      filters.fromDate = found.start;
+      filters.toDate = found.end;
+    }
+  }
+  fetchExpenses();
+}
 
 const showExpenseModal = ref(false);
 const expenseError = ref('');
@@ -385,6 +408,13 @@ const deleteExpense = async (id: number) => {
 };
 
 onMounted(async () => {
+  await loadFyConfig();
+  selectedFyStart.value = defaultFyStartYear.value;
+  const activeFy = fyOptions.value.find((f) => f.startYear === selectedFyStart.value) || fyOptions.value[0];
+  if (activeFy) {
+    filters.fromDate = activeFy.start;
+    filters.toDate = activeFy.end;
+  }
   await fetchHeaders();
   await fetchExpenses();
 });

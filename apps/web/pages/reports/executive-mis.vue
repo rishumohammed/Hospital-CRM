@@ -241,6 +241,8 @@ const presetButtons = [
   { key: '7d', label: 'Last 7 Days' },
   { key: 'this_month', label: 'This Month' },
   { key: 'last_month', label: 'Last Month' },
+  { key: 'this_fy', label: 'This FY' },
+  { key: 'last_fy', label: 'Last FY' },
   { key: 'custom', label: 'Custom' },
 ];
 

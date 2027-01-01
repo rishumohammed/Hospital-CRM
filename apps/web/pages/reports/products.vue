@@ -307,12 +307,13 @@ const healthData = ref<any>(null);
 const fetchReports = async () => {
   isLoading.value = true;
   try {
-    const headers = { Authorization: `Bearer ${authStore.token}` };
+    const token = authStore.accessToken;
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
     const [leadsRes, crossSellRes, demandRes, healthRes] = await Promise.all([
-      fetch(`${apiBase}/reports/product-leads`, { headers }),
-      fetch(`${apiBase}/reports/cross-sell`, { headers }),
-      fetch(`${apiBase}/reports/product-demand`, { headers }),
-      fetch(`${apiBase}/reports/catalog-health`, { headers }),
+      fetch(`${apiBase}/reports/product-leads`, { headers, credentials: 'include' }),
+      fetch(`${apiBase}/reports/cross-sell`, { headers, credentials: 'include' }),
+      fetch(`${apiBase}/reports/product-demand`, { headers, credentials: 'include' }),
+      fetch(`${apiBase}/reports/catalog-health`, { headers, credentials: 'include' }),
     ]);
 
     if (leadsRes.ok) leadsData.value = await leadsRes.json();

@@ -16,6 +16,9 @@ export const Roles = {
   PHARMACY_STORE: 'pharmacy_store',
   PRODUCT_FULFILLMENT: 'product_fulfillment',
   REPORT_VIEWER: 'report_viewer',
+  THERAPIST: 'therapist',
+  PHYSIOTHERAPIST: 'physiotherapist',
+  ACCOUNTS_PURCHASE_MANAGER: 'accounts_purchase_manager',
 } as const;
 
 export type RoleCode = (typeof Roles)[keyof typeof Roles];
@@ -29,6 +32,7 @@ export const Teams = {
   PRODUCT_FULFILLMENT: 'product_fulfillment',
   LABS: 'labs',
   PHARMACY: 'pharmacy',
+  ACCOUNTS_PURCHASE: 'accounts_purchase',
 } as const;
 
 export type TeamCode = (typeof Teams)[keyof typeof Teams];
@@ -101,6 +105,11 @@ export const Permissions = {
   PURCHASE_VIEW: 'purchase.view',
   PURCHASE_CREATE: 'purchase.create',
   PURCHASE_MANAGE: 'purchase.manage',
+  LAB_SUPPLIER_VIEW: 'lab_supplier.view',
+  LAB_SUPPLIER_MANAGE: 'lab_supplier.manage',
+  LAB_PURCHASE_VIEW: 'lab_purchase.view',
+  LAB_PURCHASE_CREATE: 'lab_purchase.create',
+  LAB_PURCHASE_MANAGE: 'lab_purchase.manage',
 
   // Order & Customer Fulfillment Permissions
   ORDER_VIEW: 'order.view',

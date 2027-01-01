@@ -68,6 +68,9 @@ export async function listCaseLabs(caseId: number, user: UserContext): Promise<a
       orderedBy: {
         select: { id: true, name: true, email: true },
       },
+      _count: {
+        select: { materialsUsed: true },
+      },
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -227,6 +230,9 @@ export async function orderLabInvestigation(
     include: {
       orderedBy: {
         select: { id: true, name: true, email: true },
+      },
+      _count: {
+        select: { materialsUsed: true },
       },
     },
   });
@@ -529,6 +535,9 @@ export async function listHospitalLabs(
               select: { id: true, name: true },
             },
           },
+        },
+        _count: {
+          select: { materialsUsed: true },
         },
       },
     }),

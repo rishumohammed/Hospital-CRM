@@ -68,16 +68,26 @@
           <option value="manual">Manual Invoice</option>
         </select>
 
+        <select
+          v-model="selectedFyStart"
+          @change="onFyChange"
+          class="px-3 py-2 text-sm rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 font-semibold"
+        >
+          <option v-for="fy in fyOptions" :key="fy.startYear" :value="fy.startYear">{{ fy.label }}</option>
+          <option value="all">All Time</option>
+        </select>
+
         <input
           v-model="filters.fromDate"
           type="date"
-          @change="applyFilters"
+          @change="datePreset = 'custom'; applyFilters()"
           class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
         />
+
         <input
           v-model="filters.toDate"
           type="date"
-          @change="applyFilters"
+          @change="datePreset = 'custom'; applyFilters()"
           class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
         />
 
@@ -87,22 +97,50 @@
         >
           Filter
         </button>
+
+        <button
+          type="button"
+          @click="resetFilters"
+          title="Reset all filters"
+          class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" />
+        </button>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <button
-          v-for="st in statusTabs"
-          :key="st.value"
-          @click="filters.status = st.value; applyFilters()"
-          :class="[
-            'px-3 py-1 rounded-lg text-xs font-semibold transition',
-            filters.status === st.value
-              ? 'bg-teal-600 text-white'
-              : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-          ]"
-        >
-          {{ st.label }}
-        </button>
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            v-for="st in statusTabs"
+            :key="st.value"
+            @click="filters.status = st.value; applyFilters()"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-semibold transition',
+              filters.status === st.value
+                ? 'bg-teal-600 text-white'
+                : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            ]"
+          >
+            {{ st.label }}
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            v-for="p in datePresets"
+            :key="p.value"
+            type="button"
+            @click="applyDatePreset(p.value)"
+            :class="[
+              'px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer',
+              datePreset === p.value
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            ]"
+          >
+            {{ p.label }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -264,6 +302,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { useAuthStore } from '~/stores/auth';
+import { useFinancialYear } from '~/composables/useFinancialYear';
 
 
 const config = useRuntimeConfig();
@@ -283,14 +322,91 @@ const summary = ref({
   overdueAmount: 0,
 });
 
+const { fyOptions, defaultFyStartYear, loadFyConfig } = useFinancialYear();
+const selectedFyStart = ref<number | 'all'>(defaultFyStartYear.value);
+const datePreset = ref<'today' | 'week' | 'month' | 'year' | 'fy' | 'all' | 'custom'>('fy');
+
+const datePresets = [
+  { label: 'Today', value: 'today' as const },
+  { label: 'This Week', value: 'week' as const },
+  { label: 'This Month', value: 'month' as const },
+  { label: 'This Year', value: 'year' as const },
+];
+
+function formatYMD(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function applyDatePreset(preset: 'today' | 'week' | 'month' | 'year') {
+  const now = new Date();
+  datePreset.value = preset;
+  if (preset === 'today') {
+    const today = formatYMD(now);
+    filters.fromDate = today;
+    filters.toDate = today;
+  } else if (preset === 'week') {
+    const dayOfWeek = now.getDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  } else if (preset === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  } else if (preset === 'year') {
+    const start = new Date(now.getFullYear(), 0, 1);
+    const end = new Date(now.getFullYear(), 11, 31);
+    filters.fromDate = formatYMD(start);
+    filters.toDate = formatYMD(end);
+  }
+  filters.page = 1;
+  fetchInvoices();
+}
+
+function resetFilters() {
+  filters.search = '';
+  filters.status = 'all';
+  filters.invoiceType = 'all';
+  selectedFyStart.value = defaultFyStartYear.value;
+  const activeFy = fyOptions.value.find((f) => f.startYear === selectedFyStart.value) || fyOptions.value[0];
+  filters.fromDate = activeFy?.start || '';
+  filters.toDate = activeFy?.end || '';
+  datePreset.value = 'fy';
+  filters.page = 1;
+  fetchInvoices();
+}
+
 const filters = reactive({
   search: '',
   status: 'all',
   invoiceType: 'all',
-  fromDate: '',
-  toDate: '',
+  fromDate: fyOptions.value[0]?.start || '',
+  toDate: fyOptions.value[0]?.end || '',
   page: 1,
 });
+
+function onFyChange() {
+  if (selectedFyStart.value === 'all') {
+    filters.fromDate = '';
+    filters.toDate = '';
+    datePreset.value = 'all';
+  } else {
+    const found = fyOptions.value.find((f) => f.startYear === selectedFyStart.value);
+    if (found) {
+      filters.fromDate = found.start;
+      filters.toDate = found.end;
+    }
+    datePreset.value = 'fy';
+  }
+  filters.page = 1;
+  fetchInvoices();
+}
 
 const statusTabs = [
   { label: 'All', value: 'all' },
@@ -414,5 +530,14 @@ const submitPayment = async () => {
   }
 };
 
-onMounted(fetchInvoices);
+onMounted(async () => {
+  await loadFyConfig();
+  selectedFyStart.value = defaultFyStartYear.value;
+  const activeFy = fyOptions.value.find((f) => f.startYear === selectedFyStart.value) || fyOptions.value[0];
+  if (activeFy) {
+    filters.fromDate = activeFy.start;
+    filters.toDate = activeFy.end;
+  }
+  await fetchInvoices();
+});
 </script>

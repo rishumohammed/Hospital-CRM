@@ -356,6 +356,20 @@
 
         <button
           type="button"
+          @click="activeCaseTab = 'packages'"
+          :class="[
+            'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
+            activeCaseTab === 'packages'
+              ? 'bg-teal-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60',
+          ]"
+        >
+          <UIcon name="i-heroicons-cube-transparent" class="w-4 h-4" />
+          <span>Packages</span>
+        </button>
+
+        <button
+          type="button"
           @click="activeCaseTab = 'timeline'"
           :class="[
             'px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5',
@@ -679,6 +693,13 @@
                   >
                     Emergency Therapist Change
                   </button>
+                  <button
+                    type="button"
+                    @click="deleteTherapyPlan(sched)"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                  >
+                    Delete Plan
+                  </button>
                 </div>
               </div>
 
@@ -737,7 +758,7 @@
 
                   <div class="text-xs text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-1.5">
                     <UIcon name="i-heroicons-user" class="w-3.5 h-3.5 text-teal-600" />
-                    <span>{{ v.therapist?.name || sched.therapist?.name || 'Unassigned' }}</span>
+                    <span>{{ v.therapists?.length ? v.therapists.map((t: any) => t.therapist?.name).filter(Boolean).join(', ') : (v.therapist?.name || sched.therapist?.name || 'Unassigned') }}</span>
                   </div>
 
                   <div v-if="v.status === 'planned' || v.status === 'reminded'" class="pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1.5">
@@ -909,6 +930,15 @@
                     <button
                       v-if="authStore.hasPermission('case.edit') || authStore.hasPermission('lab.manage')"
                       type="button"
+                      @click="materialsTargetLab = lab"
+                      class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/50 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 font-semibold text-xs transition-colors cursor-pointer"
+                      title="Materials used from Lab Stock"
+                    >
+                      Materials{{ lab._count?.materialsUsed ? ` (${lab._count.materialsUsed})` : '' }}
+                    </button>
+                    <button
+                      v-if="authStore.hasPermission('case.edit') || authStore.hasPermission('lab.manage')"
+                      type="button"
                       @click="openEditLabOrderModal(lab)"
                       class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
                       title="Edit test"
@@ -1010,6 +1040,9 @@
       </div>
 
       <!-- Main Columns: Activity Timeline & Tasks -->
+      <!-- Tab: Packages -->
+      <CasePackagesTab v-if="activeCaseTab === 'packages' && caseData?.id" :case-id="caseData.id" />
+
       <div v-show="activeCaseTab === 'timeline'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Open Tasks Column -->
         <div class="lg:col-span-1 space-y-4">
@@ -2468,12 +2501,16 @@
 
           <div>
             <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              {{ setupPlanCategory === 'physiotherapy' ? 'Physiotherapist' : 'Therapist' }} *
+              {{ setupPlanCategory === 'physiotherapy' ? 'Physiotherapist (Optional — can allocate daily)' : 'Therapist *' }}
             </label>
             <select v-model="setupPlanForm.therapistId" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-              <option :value="null" disabled>Select {{ setupPlanCategory === 'physiotherapy' ? 'physiotherapist' : 'therapist' }}...</option>
+              <option v-if="setupPlanCategory === 'physiotherapy'" :value="null">Unassigned (Physiotherapist allocates daily)</option>
+              <option v-else :value="null" disabled>Select therapist...</option>
               <option v-for="t in therapistOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
             </select>
+            <p v-if="setupPlanCategory === 'physiotherapy'" class="text-[11px] text-violet-600 dark:text-violet-400 mt-1">
+              Daily time slots will be allocated by the Physiotherapist on the Physiotherapy / Daily Timetable page.
+            </p>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -2647,6 +2684,12 @@
         </div>
       </div>
     </UModal>
+    <LabMaterialsModal
+      :lab="materialsTargetLab"
+      :branch-id="caseData?.branchId"
+      @close="materialsTargetLab = null"
+      @updated="fetchCaseDetails"
+    />
   </div>
 </template>
 
@@ -2673,7 +2716,7 @@ const submittingOutcome = ref(false);
 const showBpModal = ref(false);
 const showDiagnosisModal = ref(false);
 const showDischargeSummaryModal = ref(false);
-const activeCaseTab = ref<'overview' | 'therapy' | 'physiotherapy' | 'labs' | 'pharmacy' | 'timeline'>('overview');
+const activeCaseTab = ref<'overview' | 'therapy' | 'physiotherapy' | 'labs' | 'pharmacy' | 'packages' | 'timeline'>('overview');
 
 const caseTherapySessions = computed(() =>
   (caseData.value?.therapySessions || []).filter((s: any) => s.therapy?.category !== 'physiotherapy')
@@ -2753,8 +2796,11 @@ async function openSetupPlanModal(category: 'therapy' | 'physiotherapy') {
 }
 
 async function submitSetupPlan() {
-  if (!setupPlanForm.value.therapyId || !setupPlanForm.value.therapistId) {
-    planActionError.value = 'Please select both a service and a dedicated therapist.';
+  if (!setupPlanForm.value.therapyId || (setupPlanCategory.value !== 'physiotherapy' && !setupPlanForm.value.therapistId)) {
+    planActionError.value =
+      setupPlanCategory.value === 'physiotherapy'
+        ? 'Please select a physiotherapy service.'
+        : 'Please select both a service and a dedicated therapist.';
     return;
   }
   submittingPlanAction.value = true;
@@ -2824,6 +2870,21 @@ async function submitExtendPlan() {
 
 const showReducePlanModal = ref(false);
 const reducePlanForm = ref({ removeSessions: 1, reason: '' });
+async function deleteTherapyPlan(sched: any) {
+  const label = sched.therapy?.labelEn || 'this therapy plan';
+  if (!confirm(`Delete "${label}" and all its scheduled sessions?`)) return;
+  try {
+    await $fetch(`${config.public.apiBase}/schedules/${sched.id}`, {
+      method: 'DELETE',
+      headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+      credentials: 'include',
+    });
+    await fetchCaseDetails();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || err?.message || 'Failed to delete therapy plan');
+  }
+}
+
 function openReducePlanModal(sched: any) {
   activePlanSchedule.value = sched;
   planActionError.value = '';
@@ -3838,6 +3899,7 @@ function onLabTestSelected() {
 }
 
 const editingLabOrderId = ref<number | null>(null);
+const materialsTargetLab = ref<any | null>(null);
 
 async function openLabOrderModal() {
   editingLabOrderId.value = null;

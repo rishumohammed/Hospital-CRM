@@ -178,6 +178,9 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
             branchId: query.branchId ? Number(query.branchId) : undefined,
             fromDate: query.fromDate,
             toDate: query.toDate,
+            direction: query.direction,
+            paymentMethod: query.paymentMethod,
+            search: query.search,
           },
           req.user
         );
@@ -232,7 +235,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
         if (isNaN(expenseId)) {
           return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid expense ID' } });
         }
-        const result = await deleteAccountExpense(expenseId);
+        const result = await deleteAccountExpense(expenseId, req.user);
         return reply.send(result);
       }
     );
