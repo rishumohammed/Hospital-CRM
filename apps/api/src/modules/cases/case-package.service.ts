@@ -197,7 +197,11 @@ export async function adjustCasePackageDays(
   return updated;
 }
 
-export async function generateCasePackageInvoice(casePackageId: number, user: UserContext) {
+export async function generateCasePackageInvoice(
+  casePackageId: number,
+  user: UserContext,
+  options?: { billedDays?: number; reason?: string | null }
+) {
   const cp = await prisma.casePackage.findUnique({
     where: { id: casePackageId },
     include: {
@@ -219,6 +223,36 @@ export async function generateCasePackageInvoice(casePackageId: number, user: Us
     return cp.invoice;
   }
 
+  let billedDays = cp.days;
+  if (options?.billedDays !== undefined && !isNaN(Number(options.billedDays))) {
+    billedDays = Math.max(1, Math.floor(Number(options.billedDays)));
+  }
+
+  const dailyRate = Number(cp.dailyRate || 0);
+  const billedTotal = Number((dailyRate * billedDays).toFixed(2));
+
+  if (billedDays !== cp.days) {
+    await prisma.casePackage.update({
+      where: { id: cp.id },
+      data: {
+        days: billedDays,
+        totalAmount: billedTotal,
+      },
+    });
+    await logAudit(prisma, {
+      userId: user.id,
+      action: 'CASE_PACKAGE_ADJUST_DAYS',
+      entity: 'case_package',
+      entityId: cp.id,
+      before: { days: cp.days, totalAmount: Number(cp.totalAmount) },
+      after: {
+        days: billedDays,
+        totalAmount: billedTotal,
+        reason: options?.reason || 'Billed actual completed treatment days',
+      },
+    });
+  }
+
   const invoice = await createInvoice(
     {
       invoiceType: 'case_billing',
@@ -230,13 +264,13 @@ export async function generateCasePackageInvoice(casePackageId: number, user: Us
       branchId: cp.case.branchId,
       partyName: cp.case.patient.name,
       partyPhone: cp.case.patient.mobileNorm,
-      notes: `Treatment Package: ${cp.packageName} (${cp.days} days)`,
+      notes: `Treatment Package: ${cp.packageName} (${billedDays} days)${options?.reason ? ` — ${options.reason}` : ''}`,
       items: [
         {
-          description: `${cp.packageName} (${cp.days} days @ ₹${Number(cp.dailyRate).toFixed(2)}/day)`,
+          description: `${cp.packageName} (${billedDays} days @ ₹${dailyRate.toFixed(2)}/day)`,
           hsnSac: cp.sacCode || '999311',
-          quantity: cp.days,
-          unitPrice: Number(cp.dailyRate),
+          quantity: billedDays,
+          unitPrice: dailyRate,
           discount: 0,
           gstRate: Number(cp.gstRate || 0),
           taxInclusive: cp.taxInclusive,

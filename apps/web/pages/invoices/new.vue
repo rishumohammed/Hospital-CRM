@@ -288,6 +288,68 @@
       </div>
     </template>
 
+    <!-- Package Coverage (Always Paid) -->
+    <div
+      v-if="['manual', 'case_billing', 'lab'].includes(createForm.invoiceType)"
+      class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-3"
+    >
+      <label class="flex items-start gap-2.5 cursor-pointer">
+        <input
+          v-model="createForm.coveredByPackage"
+          type="checkbox"
+          class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+        />
+        <div>
+          <div class="text-sm font-bold text-slate-900 dark:text-white">
+            Covered under Patient Package (Always Paid)
+          </div>
+          <div class="text-xs text-slate-500">
+            Select a package if this bill is included in the patient's treatment package. It will be marked Paid (₹0.00 due) with no extra cashflow entry.
+          </div>
+        </div>
+      </label>
+
+      <div v-if="createForm.coveredByPackage" class="space-y-3 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div v-if="availableCasePackages.length > 0">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Patient's Assigned Case Package
+            </label>
+            <select
+              v-model="createForm.coveredCasePackageId"
+              @change="onCoveredCasePackageChange"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30"
+            >
+              <option :value="null">-- Select Assigned Package --</option>
+              <option v-for="cp in availableCasePackages" :key="cp.id" :value="cp.id">
+                {{ cp.packageName }} ({{ cp.days }}d • ₹{{ formatMoney(cp.totalAmount) }})
+              </option>
+            </select>
+          </div>
+
+          <div v-if="treatmentPackages.length > 0">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              {{ availableCasePackages.length > 0 ? 'Or Select Package Template' : 'Select Package' }}
+            </label>
+            <select
+              v-model="createForm.coveredPackageName"
+              @change="onCoveredTemplateChange"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            >
+              <option :value="null">-- Select Package --</option>
+              <option v-for="pkg in treatmentPackages" :key="pkg.id" :value="pkg.name">
+                {{ pkg.name }} ({{ pkg.durationDays }}d • ₹{{ formatMoney(pkg.totalPrice) }})
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium">
+          ✓ Everything under this package is included — this invoice will be marked <strong>Paid</strong> with <strong>₹0.00 balance due</strong> and no duplicate cash inflow in Accounts.
+        </div>
+      </div>
+    </div>
+
     <!-- Notes & Submit Bar -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -355,23 +417,41 @@ const formError = ref('');
 const sourceSearch = ref('');
 const sourceOptions = ref<any[]>([]);
 const selectedSourceId = ref<number | null>(null);
+const selectedSourceOption = ref<any>(null);
 const showSourceDropdown = ref(false);
 
 function onSourceSearchInput() {
   selectedSourceId.value = null;
+  selectedSourceOption.value = null;
   showSourceDropdown.value = true;
   debouncedFetchSources();
 }
 
 function selectSourceOption(opt: any) {
   selectedSourceId.value = opt.id;
+  selectedSourceOption.value = opt;
   sourceSearch.value = opt.label;
   showSourceDropdown.value = false;
+
+  if (opt.casePackages && opt.casePackages.length > 0) {
+    const activeCp = opt.casePackages[0];
+    createForm.coveredByPackage = true;
+    createForm.coveredCasePackageId = activeCp.id;
+    createForm.coveredPackageName = activeCp.packageName;
+  } else {
+    createForm.coveredByPackage = false;
+    createForm.coveredCasePackageId = null;
+    createForm.coveredPackageName = null;
+  }
 }
 
 function clearSelectedSource() {
   selectedSourceId.value = null;
+  selectedSourceOption.value = null;
   sourceSearch.value = '';
+  createForm.coveredByPackage = false;
+  createForm.coveredCasePackageId = null;
+  createForm.coveredPackageName = null;
   showSourceDropdown.value = true;
   fetchSourceOptions();
 }
@@ -393,8 +473,26 @@ const createForm = reactive({
   partyGstin: '',
   dueDate: localToday(),
   notes: '',
+  coveredByPackage: false,
+  coveredCasePackageId: null as number | null,
+  coveredPackageName: null as string | null,
   items: [{ description: '', hsnSac: '', quantity: 1, unitPrice: 0, gstRate: 0, discount: 0, taxInclusive: true }],
 });
+
+const availableCasePackages = computed(() => selectedSourceOption.value?.casePackages || []);
+
+const onCoveredCasePackageChange = () => {
+  const cp = availableCasePackages.value.find((p: any) => p.id === createForm.coveredCasePackageId);
+  if (cp) {
+    createForm.coveredPackageName = cp.packageName;
+  }
+};
+
+const onCoveredTemplateChange = () => {
+  if (createForm.coveredPackageName) {
+    createForm.coveredCasePackageId = null;
+  }
+};
 
 const authHeaders = (): Record<string, string> => {
   const token = authStore.token || authStore.accessToken;
@@ -430,6 +528,10 @@ const estimatedGrandTotal = computed(() =>
 const selectSourceType = (type: any) => {
   createForm.invoiceType = type;
   selectedSourceId.value = null;
+  selectedSourceOption.value = null;
+  createForm.coveredByPackage = false;
+  createForm.coveredCasePackageId = null;
+  createForm.coveredPackageName = null;
   if (type !== 'manual') {
     fetchSourceOptions();
   }
@@ -531,6 +633,9 @@ const submitCreateInvoice = async () => {
     invoiceType: createForm.invoiceType,
     notes: createForm.notes || undefined,
     dueDate: createForm.dueDate || undefined,
+    coveredByPackage: createForm.coveredByPackage,
+    coveredCasePackageId: createForm.coveredByPackage ? createForm.coveredCasePackageId : null,
+    coveredPackageName: createForm.coveredByPackage ? createForm.coveredPackageName : null,
   };
 
   if (createForm.invoiceType === 'manual') {

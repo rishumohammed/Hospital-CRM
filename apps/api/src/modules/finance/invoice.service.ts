@@ -351,12 +351,17 @@ export async function getInvoiceSourceOptions(type: string, search?: string) {
       orderBy: { createdAt: 'desc' },
       include: {
         patient: { select: { id: true, name: true, patientCode: true } },
+        casePackages: {
+          select: { id: true, packageName: true, days: true, totalAmount: true, status: true },
+          orderBy: { id: 'desc' },
+        },
       },
     });
     return cases.map((c) => ({
       id: c.id,
       label: `Case #${c.id} — ${c.patient.name} (${c.patient.patientCode}) • Est ₹${Number(c.estimatedAmount || 0).toFixed(2)}`,
       amount: Number(c.estimatedAmount || 0),
+      casePackages: c.casePackages,
     }));
   }
 
@@ -378,14 +383,61 @@ export async function getInvoiceSourceOptions(type: string, search?: string) {
       take: 25,
       orderBy: { orderedAt: 'desc' },
       include: {
-        case: { include: { patient: { select: { id: true, name: true, patientCode: true } } } },
+        case: {
+          include: {
+            patient: { select: { id: true, name: true, patientCode: true } },
+            casePackages: {
+              select: { id: true, packageName: true, days: true, totalAmount: true, status: true },
+              orderBy: { id: 'desc' },
+            },
+          },
+        },
       },
     });
     return labs.map((l) => ({
       id: l.id,
+      caseId: l.caseId,
       label: `LAB-${l.id} — ${l.testName} (${l.case.patient.name}) • ₹${Number(l.billingAmount).toFixed(2)}`,
       amount: Number(l.billingAmount),
       paymentStatus: l.paymentStatus,
+      casePackages: l.case.casePackages,
+    }));
+  }
+
+  if (type === 'case_package') {
+    const idDigits = q.replace(/^(case\s*#?|#)/i, '').trim();
+    const numericId = /^\d+$/.test(idDigits) ? Number(idDigits) : null;
+    const pkgs = await prisma.casePackage.findMany({
+      where: q
+        ? {
+            OR: [
+              ...(numericId ? [{ id: numericId }, { caseId: numericId }] : []),
+              { packageName: { contains: q } },
+              { case: { patient: { name: { contains: q } } } },
+              { case: { patient: { patientCode: { contains: q } } } },
+              { case: { patient: { mobileNorm: { contains: q } } } },
+            ],
+          }
+        : {},
+      take: 25,
+      orderBy: { id: 'desc' },
+      include: {
+        case: {
+          include: {
+            patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
+          },
+        },
+      },
+    });
+    return pkgs.map((cp) => ({
+      id: cp.id,
+      caseId: cp.caseId,
+      patientId: cp.case.patientId,
+      partyName: cp.case.patient.name,
+      partyPhone: cp.case.patient.mobileNorm,
+      packageName: cp.packageName,
+      label: `Case #${cp.caseId} — ${cp.case.patient.name} • ${cp.packageName} (${cp.days}d • ₹${Number(cp.totalAmount).toFixed(2)})`,
+      amount: Number(cp.totalAmount),
     }));
   }
 
@@ -587,16 +639,40 @@ export async function createInvoice(input: CreateInvoiceInput, user: FinanceUser
     const totalDiscount = round2(lineDiscounts + extraDiscount);
     const totalAmount = round2(Math.max(0, docSummary.grandTotal - extraDiscount));
 
+    const coveredByPackage = Boolean(input.coveredByPackage || input.coveredCasePackageId);
+    let coveredCasePackageId: number | null = input.coveredCasePackageId || null;
+    let coveredPackageName: string | null = input.coveredPackageName?.trim() || null;
+
+    if (coveredCasePackageId) {
+      const cp = await tx.casePackage.findUnique({
+        where: { id: coveredCasePackageId },
+        select: { id: true, packageName: true },
+      });
+      if (cp) {
+        coveredPackageName = cp.packageName;
+      }
+    }
+
     let paidAmount = 0;
-    if (input.initialPayment && input.initialPayment.amount > 0) {
+    if (coveredByPackage) {
+      paidAmount = totalAmount;
+    } else if (input.initialPayment && input.initialPayment.amount > 0) {
       paidAmount = round2(Math.min(totalAmount, Number(input.initialPayment.amount)));
     }
     const balanceDue = round2(Math.max(0, totalAmount - paidAmount));
 
     let status: string = input.status || 'issued';
-    if (status !== 'draft') {
+    if (coveredByPackage) {
+      status = 'paid';
+    } else if (status !== 'draft') {
       if (totalAmount > 0 && paidAmount >= totalAmount) status = 'paid';
       else if (paidAmount > 0) status = 'partially_paid';
+    }
+
+    let resolvedNotes = input.notes || null;
+    if (coveredByPackage && coveredPackageName) {
+      const pkgNote = `Covered under Package: ${coveredPackageName}`;
+      resolvedNotes = resolvedNotes ? (resolvedNotes.includes(pkgNote) ? resolvedNotes : `${resolvedNotes}\n${pkgNote}`) : pkgNote;
     }
 
     const invoiceNumber = await generateInvoiceNumber(tx);
@@ -629,9 +705,12 @@ export async function createInvoice(input: CreateInvoiceInput, user: FinanceUser
         balanceDue,
         isInterState,
         placeOfSupply: placeOfSupply || (isInterState ? 'Inter-State' : 'Intra-State'),
+        coveredByPackage,
+        coveredCasePackageId,
+        coveredPackageName,
         issueDate: input.issueDate ? new Date(input.issueDate) : new Date(),
         dueDate: input.dueDate ? new Date(input.dueDate) : null,
-        notes: input.notes || null,
+        notes: resolvedNotes,
         terms: input.terms || null,
         createdById: user.id,
         items: {
@@ -656,7 +735,7 @@ export async function createInvoice(input: CreateInvoiceInput, user: FinanceUser
       include: { items: true },
     });
 
-    if (paidAmount > 0 && input.initialPayment) {
+    if (!coveredByPackage && paidAmount > 0 && input.initialPayment) {
       const receiptNumber = await generateReceiptNumber(tx);
       await tx.payment.create({
         data: {

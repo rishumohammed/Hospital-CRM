@@ -52,9 +52,15 @@
           <div class="text-xl font-bold text-slate-900 dark:text-white">{{ invoice.invoiceNumber }}</div>
           <div class="text-xs text-slate-500">Issue Date: {{ formatDate(invoice.issueDate) }}</div>
           <div v-if="invoice.dueDate" class="text-xs text-slate-500">Due Date: {{ formatDate(invoice.dueDate) }}</div>
-          <div class="pt-1 print:hidden">
+          <div class="pt-1 print:hidden flex items-center flex-wrap gap-2">
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase" :class="statusBadgeClass(invoice.status)">
               {{ invoice.status.replace('_', ' ') }}
+            </span>
+            <span
+              v-if="invoice.coveredByPackage"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800"
+            >
+              📦 Package Covered{{ invoice.coveredPackageName ? `: ${invoice.coveredPackageName}` : '' }}
             </span>
           </div>
         </div>

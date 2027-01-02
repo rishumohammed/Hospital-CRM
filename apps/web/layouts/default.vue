@@ -686,6 +686,7 @@ const financeNavItems = computed(() => {
   }
   if (authStore.hasPermission('expense.view') || authStore.hasPermission('expense.manage') || authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
     items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
+    items.push({ to: '/vendors', label: 'Vendors', icon: 'i-heroicons-building-storefront' });
   }
   if (authStore.hasPermission('invoice.view') || authStore.hasPermission('invoice.create')) {
     items.push({ to: '/invoices', label: 'Invoices', icon: 'i-heroicons-document-text' });

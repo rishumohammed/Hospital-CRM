@@ -13,6 +13,7 @@
       </div>
 
       <button
+        v-if="canAssignPackage"
         type="button"
         @click="openAssignModal"
         class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
@@ -86,7 +87,7 @@
               v-if="!cp.invoice || cp.invoice.status === 'void'"
               type="button"
               :disabled="generatingInvoiceId === cp.id"
-              @click="generateInvoice(cp)"
+              @click="openInvoiceModal(cp)"
               class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {{ generatingInvoiceId === cp.id ? 'Generating...' : 'Generate Invoice' }}
@@ -321,6 +322,73 @@
         </div>
       </div>
     </UModal>
+
+    <!-- MODAL: GENERATE PACKAGE INVOICE (ACTUAL COMPLETED DAYS) -->
+    <UModal v-model="showInvoiceModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-3xl">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Generate Package Invoice</h3>
+            <p class="text-xs text-slate-500">
+              {{ invoiceTarget?.packageName }} &bull; ₹{{ formatMoney(invoiceTarget?.dailyRate) }} / day
+            </p>
+          </div>
+          <button type="button" @click="showInvoiceModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+            <span class="text-slate-500">Suggested Package Days</span>
+            <span class="font-bold text-slate-800 dark:text-slate-200">{{ invoiceTarget?.days }} days (₹{{ formatMoney(invoiceTarget?.totalAmount) }})</span>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Actual Treatment Days Completed / To Bill *
+            </label>
+            <input
+              v-model.number="invoiceForm.billedDays"
+              type="number"
+              min="1"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono"
+            />
+            <p class="text-[11px] text-slate-400 mt-1">
+              If the patient did not complete all suggested days, enter the actual days treated to bill only for those days.
+            </p>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Note / Reason (Optional)</label>
+            <input
+              v-model="invoiceForm.reason"
+              type="text"
+              placeholder="e.g. Discharged early after 6 days of treatment"
+              class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            />
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 flex items-center justify-between">
+            <span class="font-semibold text-teal-800 dark:text-teal-300">Final Invoice Amount</span>
+            <span class="text-base font-extrabold font-mono text-teal-900 dark:text-teal-100">
+              ₹{{ formatMoney(Number(invoiceTarget?.dailyRate || 0) * Math.max(1, Number(invoiceForm.billedDays || 1))) }}
+            </span>
+          </div>
+        </div>
+
+        <p v-if="modalError" class="text-xs font-semibold text-rose-600">{{ modalError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showInvoiceModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Cancel</button>
+          <button
+            type="button"
+            :disabled="generatingInvoiceId !== null"
+            @click="submitInvoiceModal"
+            class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50"
+          >
+            {{ generatingInvoiceId !== null ? 'Generating...' : 'Confirm & Generate Invoice' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -330,7 +398,10 @@ import { useApi } from '~/composables/useApi';
 
 const props = defineProps<{
   caseId: number;
+  caseStage?: string | null;
 }>();
+
+const canAssignPackage = computed(() => !['in_treatment', 'aftercare_follow_up', 'completed'].includes(props.caseStage || ''));
 
 const api = useApi();
 
@@ -441,11 +512,37 @@ async function submitAdjustDays() {
   }
 }
 
-async function generateInvoice(cp: any) {
-  generatingInvoiceId.value = cp.id;
+const showInvoiceModal = ref(false);
+const invoiceTarget = ref<any>(null);
+const invoiceForm = reactive({
+  billedDays: 1,
+  reason: '',
+});
+
+function openInvoiceModal(cp: any) {
+  invoiceTarget.value = cp;
+  invoiceForm.billedDays = Number(cp.days || 1);
+  invoiceForm.reason = '';
+  modalError.value = '';
+  showInvoiceModal.value = true;
+}
+
+async function submitInvoiceModal() {
+  if (!invoiceTarget.value || !invoiceForm.billedDays || invoiceForm.billedDays < 1) {
+    modalError.value = 'Enter valid completed treatment days.';
+    return;
+  }
+  generatingInvoiceId.value = invoiceTarget.value.id;
+  modalError.value = '';
   try {
-    await api.post(`/case-packages/${cp.id}/invoice`, {});
+    await api.post(`/case-packages/${invoiceTarget.value.id}/invoice`, {
+      billedDays: Math.floor(Number(invoiceForm.billedDays)),
+      reason: invoiceForm.reason.trim() || undefined,
+    });
+    showInvoiceModal.value = false;
     await fetchCasePackages();
+  } catch (err: any) {
+    modalError.value = err?.data?.error?.message || err?.message || 'Failed to generate invoice';
   } finally {
     generatingInvoiceId.value = null;
   }

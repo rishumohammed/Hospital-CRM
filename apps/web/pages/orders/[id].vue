@@ -86,6 +86,15 @@
         </button>
 
         <button
+          v-if="canFulfillOrders && ['returned', 'refund_pending'].includes(order.status) && !order.returnReceivedAt"
+          type="button"
+          @click="exceptionModalsRef?.openReturnReceived(order)"
+          class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
+        >
+          <span>✓ Confirm Return Received</span>
+        </button>
+
+        <button
           v-if="canFulfillOrders && (order.status === 'refund_pending' || order.paymentStatus === 'refund_pending')"
           type="button"
           @click="exceptionModalsRef?.openRefund(order)"
@@ -183,12 +192,35 @@
         </div>
 
         <div
-          v-else-if="order.status === 'returned'"
-          class="p-3.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-xs text-orange-900 dark:text-orange-200"
+          v-else-if="order.status === 'returned' || (order.status === 'refund_pending' && order.returnedAt)"
+          class="p-3.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-xs text-orange-900 dark:text-orange-200 space-y-1.5"
         >
-          <strong>Order Returned (Undelivered):</strong> {{ order.returnReason || 'Returned without delivery' }}
-          <span v-if="order.returnedAt"> • {{ formatDate(order.returnedAt) }}</span>
-          <span v-if="order.returnedBy"> by {{ order.returnedBy.name }}</span>
+          <div>
+            <strong>Order Returned (Undelivered):</strong> {{ order.returnReason || 'Returned without delivery' }}
+            <span v-if="order.returnedAt"> • {{ formatDate(order.returnedAt) }}</span>
+            <span v-if="order.returnedBy"> by {{ order.returnedBy.name }}</span>
+          </div>
+          <div v-if="order.returnReceivedAt" class="flex flex-wrap items-center gap-2 pt-1 border-t border-orange-200/70 dark:border-orange-800/70">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200 font-bold text-[11px]">
+              ✓ Return Received Back ({{ (order.returnCondition || 'good').toUpperCase() }})
+            </span>
+            <span>{{ formatDate(order.returnReceivedAt) }}</span>
+            <span v-if="order.returnReceivedBy">by {{ order.returnReceivedBy.name }}</span>
+            <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 text-[11px] font-semibold">
+              {{ order.stockRestored ? 'Stock Restored' : 'Stock Not Restored' }}
+            </span>
+            <span v-if="order.returnReceivedNotes" class="italic text-orange-800 dark:text-orange-300">
+              — "{{ order.returnReceivedNotes }}"
+            </span>
+          </div>
+          <div v-else class="flex items-center gap-2 pt-1 border-t border-orange-200/70 dark:border-orange-800/70">
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 font-bold text-[11px]">
+              ⏳ Awaiting Physical Return
+            </span>
+            <span class="text-orange-800 dark:text-orange-300">
+              Stock will be restored once the parcel is confirmed received back.
+            </span>
+          </div>
         </div>
 
         <div

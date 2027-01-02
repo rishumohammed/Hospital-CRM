@@ -304,7 +304,11 @@
               <option value="upi">UPI / QR Code</option>
               <option value="cash">Cash at Counter</option>
               <option value="card">Card / POS</option>
+              <option value="package">📦 Covered by Package (Always Paid)</option>
             </select>
+            <p v-if="dispenseForm.paymentMethod === 'package'" class="mt-1 text-[11px] text-emerald-600 font-medium">
+              ✓ Covered under patient's package (no extra cash collected).
+            </p>
           </div>
 
           <div>
@@ -388,7 +392,7 @@ const dispenseForm = ref({
   phoneNumber: '',
   externalRxRef: '',
   customerGstin: '',
-  paymentMethod: 'upi' as 'upi' | 'cash' | 'card',
+  paymentMethod: 'upi' as 'upi' | 'cash' | 'card' | 'package',
   discount: 0,
   instantDispense: true,
   shippingAddress: initialChannel === 'counter_otc' ? 'Campus Walk-in OTC Pharmacy Counter' : 'Campus Walk-in OPD Pharmacy Counter',

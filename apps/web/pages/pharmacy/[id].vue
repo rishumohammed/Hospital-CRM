@@ -30,6 +30,14 @@
 
       <div v-if="order" class="flex items-center gap-2 flex-wrap">
         <button
+          v-if="order.paymentStatus !== 'paid' && order.status !== 'cancelled'"
+          type="button"
+          @click="openCollectPayment"
+          class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm cursor-pointer"
+        >
+          💳 Collect Payment
+        </button>
+        <button
           v-if="order.status !== 'delivered' && order.status !== 'cancelled'"
           type="button"
           @click="markDispensed"
@@ -129,6 +137,87 @@
     </template>
 
     <GstTaxInvoiceModal v-model="showInvoiceModal" :order="order" :branch="activeBranch" />
+
+    <!-- Collect Pharmacy Payment Modal -->
+    <UModal v-model="showPaymentModal">
+      <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Collect Pharmacy Payment</h2>
+            <p class="text-xs text-slate-500">
+              Order #{{ order?.orderNumber }} • ₹{{ Number(order?.totalAmount || 0).toLocaleString('en-IN') }}
+            </p>
+          </div>
+          <button type="button" @click="showPaymentModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+            <UIcon name="i-heroicons-x-mark" class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Payment Mode *</label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button
+              v-for="m in [
+                { value: 'upi', label: 'UPI / QR' },
+                { value: 'cash', label: 'Cash' },
+                { value: 'card', label: 'Card / POS' },
+                { value: 'bank_transfer', label: 'Bank Transfer' },
+                { value: 'package', label: '📦 Covered by Package' },
+              ]"
+              :key="m.value"
+              type="button"
+              @click="paymentForm.paymentMethod = m.value as any"
+              :class="[
+                'px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer',
+                paymentForm.paymentMethod === m.value
+                  ? m.value === 'package'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                    : 'border-teal-600 bg-teal-50 text-teal-700'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              ]"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="paymentForm.paymentMethod === 'package'"
+          class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2"
+        >
+          <p class="text-xs text-emerald-800 dark:text-emerald-200 font-medium">
+            ✓ Bill will be marked <strong>Paid (Covered by Package)</strong> with ₹0 extra cash collected.
+          </p>
+          <input
+            v-model="paymentForm.coveredPackageName"
+            type="text"
+            placeholder="Package name (optional)"
+            class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 bg-white dark:bg-slate-900"
+          />
+        </div>
+
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Reference / UTR #</label>
+            <input v-model="paymentForm.referenceNumber" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notes</label>
+            <input v-model="paymentForm.notes" type="text" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900" />
+          </div>
+        </div>
+
+        <p v-if="paymentError" class="text-xs font-semibold text-rose-600">{{ paymentError }}</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showPaymentModal = false" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold cursor-pointer">
+            Cancel
+          </button>
+          <button type="button" :disabled="submittingPayment" @click="submitCollectPayment" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer">
+            {{ submittingPayment ? 'Saving...' : paymentForm.paymentMethod === 'package' ? 'Confirm Package Coverage' : 'Confirm Payment' }}
+          </button>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -176,6 +265,48 @@ async function markDispensed() {
     await loadDetail();
   } catch (err: any) {
     alert(err?.data?.error?.message || err?.message || 'Failed to mark dispensed');
+  }
+}
+
+const showPaymentModal = ref(false);
+const paymentError = ref('');
+const submittingPayment = ref(false);
+const paymentForm = ref({
+  paymentMethod: 'upi' as 'upi' | 'cash' | 'card' | 'bank_transfer' | 'package',
+  coveredPackageName: '',
+  referenceNumber: '',
+  notes: '',
+});
+
+function openCollectPayment() {
+  paymentError.value = '';
+  paymentForm.value = {
+    paymentMethod: 'upi',
+    coveredPackageName: '',
+    referenceNumber: '',
+    notes: '',
+  };
+  showPaymentModal.value = true;
+}
+
+async function submitCollectPayment() {
+  if (!order.value) return;
+  paymentError.value = '';
+  submittingPayment.value = true;
+  try {
+    await api.post(`/orders/${order.value.id}/collect-payment`, {
+      paymentMethod: paymentForm.value.paymentMethod,
+      coveredByPackage: paymentForm.value.paymentMethod === 'package',
+      coveredPackageName: paymentForm.value.coveredPackageName || undefined,
+      referenceNumber: paymentForm.value.referenceNumber || undefined,
+      notes: paymentForm.value.notes || undefined,
+    });
+    showPaymentModal.value = false;
+    await loadDetail();
+  } catch (err: any) {
+    paymentError.value = err?.data?.error?.message || err?.message || 'Failed to collect payment';
+  } finally {
+    submittingPayment.value = false;
   }
 }
 

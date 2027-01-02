@@ -374,6 +374,23 @@
                 <div v-if="order.deliveredAt && order.status === 'delivered'" class="text-[10px] text-slate-400 mt-1">
                   Delivered {{ formatDateOnly(order.deliveredAt) }}
                 </div>
+                <div
+                  v-if="order.status === 'returned' || (order.status === 'refund_pending' && order.returnedAt)"
+                  class="mt-1.5"
+                >
+                  <span
+                    v-if="order.returnReceivedAt"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                  >
+                    ✓ Received Back
+                  </span>
+                  <span
+                    v-else
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                  >
+                    ⏳ Awaiting Return
+                  </span>
+                </div>
               </td>
 
               <!-- Tracking / Out of Stock Details -->
@@ -486,6 +503,16 @@
                     class="min-h-[28px] px-2.5 py-1 rounded-lg text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span>↩ Returned</span>
+                  </button>
+
+                  <!-- Action: Confirm Return Received -->
+                  <button
+                    v-if="canFulfillOrders && ['returned', 'refund_pending'].includes(order.status) && !order.returnReceivedAt"
+                    type="button"
+                    @click="exceptionModalsRef?.openReturnReceived(order)"
+                    class="min-h-[28px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>✓ Return Received</span>
                   </button>
 
                   <!-- Action: Complete Refund -->

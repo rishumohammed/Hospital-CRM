@@ -97,7 +97,7 @@ export function isBranchOpen(date: Date, config: BranchScheduleConfig): boolean 
     return false;
   }
   const dayOfWeek = date.getDay();
-  const openDays = config.openDays && config.openDays.length > 0 ? config.openDays : [1, 2, 3, 4, 5, 6];
+  const openDays = config.openDays && config.openDays.length > 0 ? config.openDays : [0, 1, 2, 3, 4, 5, 6];
   return openDays.includes(dayOfWeek);
 }
 
@@ -135,7 +135,7 @@ export function generateScheduleVisits(input: GenerateVisitsInput): GeneratedVis
   const results: GeneratedVisitPreview[] = [];
   const freq = input.frequencyType;
   const config: BranchScheduleConfig = {
-    openDays: (input.config.openDays || [1, 2, 3, 4, 5, 6]).map(normalizeWeekday),
+    openDays: (input.config.openDays || [0, 1, 2, 3, 4, 5, 6]).map(normalizeWeekday),
     holidays: input.config.holidays || [],
   };
 

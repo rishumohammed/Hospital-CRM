@@ -26,7 +26,7 @@ export async function getBranchScheduleConfig(branchId: number): Promise<BranchS
   const businessHours = (branch?.businessHours as any) || {};
   const openDays = Array.isArray(businessHours.days) && businessHours.days.length > 0
     ? businessHours.days
-    : [1, 2, 3, 4, 5, 6];
+    : [0, 1, 2, 3, 4, 5, 6];
 
   // Fetch branch_holidays setting
   const holidaySetting = await prisma.setting.findUnique({

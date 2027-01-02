@@ -13,9 +13,11 @@ import {
   markOutOfStock,
   cancelOrder,
   returnOrder,
+  confirmReturnReceived,
   completeOrderRefund,
   exchangeOrderProducts,
   bookAppointmentFromOrder,
+  collectOrderPayment,
 } from './order.service';
 import {
   pushOrderToShiprocket,
@@ -36,7 +38,7 @@ const createOrderSchema = z.object({
   state: z.string().optional(),
   pincode: z.string().optional(),
   customerNotes: z.string().optional(),
-  paymentMethod: z.enum(['cod', 'prepaid', 'upi', 'cash', 'card']).default('cod'),
+  paymentMethod: z.enum(['cod', 'prepaid', 'upi', 'cash', 'card', 'package']).default('cod'),
   paymentStatus: z.enum(['pending', 'paid', 'cod_pending', 'failed']).default('pending'),
   shippingCharge: z.number().nonnegative().optional().default(0),
   discount: z.number().nonnegative().optional().default(0),
@@ -272,6 +274,39 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch('/admin/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
   fastify.post('/admin/orders/:id/return', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, returnHandler);
 
+  // 8b-2. Confirm Returned Order Reached Back (Warehouse Receipt + Stock Restore)
+  const confirmReturnReceivedSchema = z.object({
+    condition: z.enum(['good', 'damaged', 'partial']).default('good'),
+    restoreStock: z.boolean().default(true),
+    notes: z.string().max(500).optional(),
+  });
+  const confirmReturnReceivedHandler = async (request: any, reply: any) => {
+    const { id } = request.params as { id: string };
+    const body = confirmReturnReceivedSchema.parse(request.body ?? {});
+    try {
+      const order = await confirmReturnReceived(
+        parseInt(id, 10),
+        body,
+        request.user!,
+        request.ip,
+        request.headers['user-agent'] as string
+      );
+      return reply.send({
+        success: true,
+        message: `Return receipt confirmed for Order ${order.orderNumber}.`,
+        order,
+      });
+    } catch (err: any) {
+      return reply.status(err.statusCode || 400).send({
+        error: { code: 'ORDER_RETURN_RECEIVE_ERROR', message: err.message || 'Unable to confirm return receipt' },
+      });
+    }
+  };
+  fastify.post('/orders/:id/confirm-return-received', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, confirmReturnReceivedHandler);
+  fastify.patch('/orders/:id/confirm-return-received', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, confirmReturnReceivedHandler);
+  fastify.post('/admin/orders/:id/confirm-return-received', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, confirmReturnReceivedHandler);
+  fastify.patch('/admin/orders/:id/confirm-return-received', { preHandler: [requirePermission([Permissions.ORDER_FULFILL, Permissions.ORDER_EDIT, Permissions.PHARMACY_DISPENSE])] }, confirmReturnReceivedHandler);
+
   // 8c. Complete Order Refund (refund_pending -> cancelled + refund_completed)
   const completeRefundSchema = z.object({
     refundAmount: z.coerce.number().nonnegative().optional(),
@@ -345,6 +380,31 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
   fastify.patch('/admin/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
   fastify.post('/admin/orders/:id/exchange', { preHandler: [requirePermission([Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL])] }, exchangeHandler);
+
+  // 8e. Collect Payment (or Mark Covered by Package)
+  const collectPaymentSchema = z.object({
+    paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'package']).default('upi'),
+    coveredByPackage: z.boolean().optional(),
+    coveredPackageName: z.string().max(150).optional(),
+    referenceNumber: z.string().max(100).optional(),
+    notes: z.string().max(500).optional(),
+  });
+  const collectPaymentHandler = async (req: any, reply: any) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid order ID' } });
+    const parsed = collectPaymentSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: { code: 'VALIDATION_ERROR', message: parsed.error.errors[0]?.message || 'Invalid payment payload' },
+      });
+    }
+    const result = await collectOrderPayment(id, parsed.data, req.user, req.ip, req.headers['user-agent']);
+    return reply.send({ success: true, order: result });
+  };
+  fastify.post('/orders/:id/collect-payment', { preHandler: [requirePermission([Permissions.PHARMACY_DISPENSE, Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, collectPaymentHandler);
+  fastify.patch('/orders/:id/collect-payment', { preHandler: [requirePermission([Permissions.PHARMACY_DISPENSE, Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, collectPaymentHandler);
+  fastify.post('/admin/orders/:id/collect-payment', { preHandler: [requirePermission([Permissions.PHARMACY_DISPENSE, Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, collectPaymentHandler);
+  fastify.patch('/admin/orders/:id/collect-payment', { preHandler: [requirePermission([Permissions.PHARMACY_DISPENSE, Permissions.ORDER_EDIT, Permissions.ORDER_FULFILL, Permissions.PAYMENT_RECORD])] }, collectPaymentHandler);
 
   // 9. Public / Active Courier Partners List
   fastify.get(

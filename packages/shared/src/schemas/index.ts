@@ -1395,6 +1395,9 @@ export const createInvoiceSchema = z.object({
   dueDate: z.string().optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
   terms: z.string().max(2000).optional().nullable(),
+  coveredByPackage: z.boolean().optional(),
+  coveredCasePackageId: z.coerce.number().int().positive().optional().nullable(),
+  coveredPackageName: z.string().trim().max(150).optional().nullable(),
 
   items: z.array(invoiceItemInputSchema).optional(),
   initialPayment: z.object({
@@ -1430,15 +1433,20 @@ export const recordPaymentSchema = z.object({
 export const createExpenseSchema = z.object({
   branchId: z.coerce.number().int().positive().optional(),
   expenseHeaderId: z.coerce.number().int().positive().optional().nullable(),
+  vendorId: z.coerce.number().int().positive().optional().nullable(),
   category: z.string().trim().min(1).max(100).optional(),
-  vendorName: z.string().trim().min(2, 'Vendor / payee name is required').max(150),
-  amount: z.coerce.number().positive('Amount must be greater than zero'),
+  vendorName: z.string().trim().max(150).optional().default(''),
+  amount: z.coerce.number().positive('Bill amount must be greater than zero'),
+  paidAmount: z.coerce.number().min(0, 'Paid amount cannot be negative').optional(),
+  applyCredit: z.boolean().optional(),
   paymentMethod: z.enum(['cash', 'upi', 'card', 'bank_transfer', 'cheque']),
   referenceNumber: z.string().trim().max(100).optional().nullable(),
   expenseDate: z.string().optional().nullable(),
   notes: z.string().max(1000).optional().nullable(),
 }).refine((data) => Boolean(data.expenseHeaderId || data.category?.trim()), {
   message: 'Expense header is required',
+}).refine((data) => Boolean(data.vendorId || (data.vendorName && data.vendorName.trim().length >= 2)), {
+  message: 'Vendor or payee name is required',
 });
 
 export const createExpenseHeaderSchema = z.object({

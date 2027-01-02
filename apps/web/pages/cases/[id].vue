@@ -4,7 +4,7 @@
     <div class="flex items-center justify-end">
       <div class="flex items-center space-x-2">
         <UButton
-          v-if="caseData?.stage === 'aftercare_follow_up'"
+          v-if="!isCasesSectionView && caseData?.stage === 'aftercare_follow_up'"
           @click="openAftercareCallModal"
           color="emerald"
           variant="solid"
@@ -15,7 +15,7 @@
         </UButton>
 
         <UButton
-          v-else-if="authStore.hasPermission('interaction.create')"
+          v-else-if="!isCasesSectionView && authStore.hasPermission('interaction.create')"
           @click="showLogCall = true"
           color="teal"
           icon="i-heroicons-phone"
@@ -25,7 +25,7 @@
         </UButton>
 
         <UButton
-          v-if="canRecordOutcome"
+          v-if="!isCasesSectionView && canRecordOutcome"
           @click="showOutcomeModal = true"
           color="primary"
           variant="solid"
@@ -36,7 +36,7 @@
         </UButton>
 
         <UButton
-          v-if="canRecordOutcome && caseData && caseData.consultationLayer !== 'specialist' && ['visited', 'completed', 'plan_given', 'counseling_estimate'].includes(caseData.stage)"
+          v-if="!isCasesSectionView && canRecordOutcome && caseData && caseData.consultationLayer !== 'specialist' && ['visited', 'completed', 'plan_given', 'counseling_estimate'].includes(caseData.stage)"
           @click="openReferSpecialistModal"
           color="violet"
           variant="soft"
@@ -47,7 +47,7 @@
         </UButton>
 
         <UButton
-          v-if="canMarkTreatmentCompleted"
+          v-if="!isCasesSectionView && canMarkTreatmentCompleted"
           @click="openTreatmentModal"
           color="emerald"
           variant="solid"
@@ -1021,7 +1021,7 @@
 
       <!-- Main Columns: Activity Timeline & Tasks -->
       <!-- Tab: Packages -->
-      <CasePackagesTab v-if="activeCaseTab === 'packages' && caseData?.id" :case-id="caseData.id" />
+      <CasePackagesTab v-if="activeCaseTab === 'packages' && caseData?.id" :case-id="caseData.id" :case-stage="caseData?.stage" />
 
       <div v-show="activeCaseTab === 'timeline'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Open Tasks Column -->
@@ -2824,6 +2824,7 @@ import { printProfessionalLabReport } from '~/utils/lab-report-print';
 import CasePackagesTab from '~/components/cases/CasePackagesTab.vue';
 
 const route = useRoute();
+const isCasesSectionView = computed(() => !route.query.from || route.query.from === 'cases');
 const { t } = useI18n();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();

@@ -30,6 +30,15 @@ import {
   updateExpenseHeader,
   deleteExpenseHeader,
 } from './accounts.service';
+import {
+  listVendors,
+  getVendorById,
+  createVendor,
+  updateVendor,
+  archiveVendor,
+  recordVendorPayment,
+  deleteVendorPayment,
+} from './vendor.service';
 
 export const financeRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.register(async (authGroup) => {
@@ -257,6 +266,101 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
           },
           req.user
         );
+        return reply.send(result);
+      }
+    );
+
+    // ==================== EXPENSE VENDORS & LEDGER ====================
+
+    authGroup.get(
+      '/vendors',
+      { preHandler: [requirePermission([Permissions.EXPENSE_VIEW, Permissions.ACCOUNTS_VIEW])] },
+      async (req, reply) => {
+        const query = req.query as Record<string, string>;
+        const vendors = await listVendors({
+          search: query.search,
+          includeArchived: query.includeArchived === 'true',
+        });
+        return reply.send(vendors);
+      }
+    );
+
+    authGroup.get(
+      '/vendors/:id',
+      { preHandler: [requirePermission([Permissions.EXPENSE_VIEW, Permissions.ACCOUNTS_VIEW])] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const vendorId = parseInt(id, 10);
+        if (isNaN(vendorId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid vendor ID' } });
+        }
+        const vendor = await getVendorById(vendorId);
+        return reply.send(vendor);
+      }
+    );
+
+    authGroup.post(
+      '/vendors',
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
+      async (req, reply) => {
+        const vendor = await createVendor(req.body as any, req.user! as any);
+        return reply.status(201).send(vendor);
+      }
+    );
+
+    authGroup.patch(
+      '/vendors/:id',
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const vendorId = parseInt(id, 10);
+        if (isNaN(vendorId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid vendor ID' } });
+        }
+        const vendor = await updateVendor(vendorId, req.body as any, req.user! as any);
+        return reply.send(vendor);
+      }
+    );
+
+    authGroup.delete(
+      '/vendors/:id',
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const vendorId = parseInt(id, 10);
+        if (isNaN(vendorId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid vendor ID' } });
+        }
+        const result = await archiveVendor(vendorId, req.user! as any);
+        return reply.send(result);
+      }
+    );
+
+    authGroup.post(
+      '/vendors/:id/payments',
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
+      async (req, reply) => {
+        const { id } = req.params as { id: string };
+        const vendorId = parseInt(id, 10);
+        if (isNaN(vendorId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid vendor ID' } });
+        }
+        const payment = await recordVendorPayment(vendorId, req.body as any, req.user! as any);
+        return reply.status(201).send(payment);
+      }
+    );
+
+    authGroup.delete(
+      '/vendors/:id/payments/:paymentId',
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
+      async (req, reply) => {
+        const { id, paymentId } = req.params as { id: string; paymentId: string };
+        const vendorId = parseInt(id, 10);
+        const pId = parseInt(paymentId, 10);
+        if (isNaN(vendorId) || isNaN(pId)) {
+          return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
+        }
+        const result = await deleteVendorPayment(vendorId, pId, req.user! as any);
         return reply.send(result);
       }
     );

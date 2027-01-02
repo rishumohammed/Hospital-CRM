@@ -84,7 +84,7 @@
         </div>
 
         <p class="text-xs text-slate-500">
-          Use this when a dispatched parcel comes back undelivered. Product stock will be automatically restored.
+          Use this when a dispatched parcel is marked RTO / undelivered. Product stock will be restored once you confirm the parcel has physically reached back.
           <span v-if="isOrderPaid(activeOrder)" class="text-amber-600 font-semibold">
             Since payment was received, Refund Pending will also be flagged.
           </span>
@@ -371,6 +371,106 @@
         </div>
       </div>
     </div>
+
+    <!-- 5. Confirm Returned Order Reached Back Modal -->
+    <div
+      v-if="showReturnReceivedModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+    >
+      <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-6 space-y-4 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
+            Confirm Return Received — {{ activeOrder?.orderNumber }}
+          </h3>
+          <button type="button" @click="showReturnReceivedModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+        </div>
+
+        <p class="text-xs text-slate-500">
+          Confirm that the returned parcel has physically reached back to the clinic/warehouse and record its condition.
+        </p>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            Parcel Condition <span class="text-rose-500">*</span>
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              v-for="opt in [
+                { value: 'good', label: 'Good / Intact', activeClass: 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' },
+                { value: 'partial', label: 'Partial', activeClass: 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
+                { value: 'damaged', label: 'Damaged', activeClass: 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' },
+              ]"
+              :key="opt.value"
+              type="button"
+              @click="setReturnCondition(opt.value as 'good' | 'damaged' | 'partial')"
+              :class="[
+                'px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer text-center',
+                returnCondition === opt.value
+                  ? opt.activeClass
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/40'
+              ]"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <label
+          v-if="!activeOrder?.stockRestored"
+          class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 cursor-pointer"
+        >
+          <input
+            v-model="returnRestoreStock"
+            type="checkbox"
+            class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+          />
+          <div class="text-xs">
+            <div class="font-semibold text-slate-800 dark:text-slate-200">Restore product stock to inventory</div>
+            <div class="text-[11px] text-slate-500">
+              Auto-checked for Good condition; uncheck if items are damaged and cannot be resold.
+            </div>
+          </div>
+        </label>
+        <div
+          v-else
+          class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium"
+        >
+          ✓ Stock was already restored for this order.
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Receipt Notes <span class="text-[10px] text-slate-400 font-normal">(optional)</span>
+          </label>
+          <textarea
+            v-model="returnReceivedNotes"
+            rows="2"
+            placeholder="e.g. Received via Delhivery RTO, seal intact..."
+            class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          ></textarea>
+        </div>
+
+        <div v-if="errorMsg" class="text-xs font-semibold text-rose-600">{{ errorMsg }}</div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            @click="showReturnReceivedModal = false"
+            class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="submitting"
+            @click="submitReturnReceived"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+          >
+            {{ submitting ? 'Confirming...' : 'Confirm Return Received' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -408,6 +508,11 @@ const productSearch = ref('');
 const exchangeItems = ref<Array<{ productId: number; name: string; sku: string; unitPrice: number; quantity: number }>>([]);
 const exchangeAdjustment = ref(0);
 const exchangeAdjustmentNote = ref('');
+
+const showReturnReceivedModal = ref(false);
+const returnCondition = ref<'good' | 'damaged' | 'partial'>('good');
+const returnRestoreStock = ref(true);
+const returnReceivedNotes = ref('');
 
 const getHeaders = (): Record<string, string> => {
   const token =
@@ -455,6 +560,20 @@ const openReturn = (order: any) => {
   returnReason.value = '';
   errorMsg.value = '';
   showReturnModal.value = true;
+};
+
+const setReturnCondition = (condition: 'good' | 'damaged' | 'partial') => {
+  returnCondition.value = condition;
+  returnRestoreStock.value = condition === 'good';
+};
+
+const openReturnReceived = (order: any) => {
+  activeOrder.value = order;
+  returnCondition.value = 'good';
+  returnRestoreStock.value = !order?.stockRestored;
+  returnReceivedNotes.value = '';
+  errorMsg.value = '';
+  showReturnReceivedModal.value = true;
 };
 
 const openRefund = (order: any) => {
@@ -602,6 +721,30 @@ const submitExchange = async () => {
   }
 };
 
-defineExpose({ openCancel, openReturn, openRefund, openExchange });
+const submitReturnReceived = async () => {
+  if (!activeOrder.value) return;
+  submitting.value = true;
+  errorMsg.value = '';
+  try {
+    await $fetch(`${apiBase}/orders/${activeOrder.value.id}/confirm-return-received`, {
+      method: 'POST',
+      headers: getHeaders(),
+      credentials: 'include',
+      body: {
+        condition: returnCondition.value,
+        restoreStock: returnRestoreStock.value,
+        notes: returnReceivedNotes.value.trim() || undefined,
+      },
+    });
+    showReturnReceivedModal.value = false;
+    emit('updated');
+  } catch (err: any) {
+    errorMsg.value = err?.data?.error?.message || err?.message || 'Failed to confirm return receipt';
+  } finally {
+    submitting.value = false;
+  }
+};
+
+defineExpose({ openCancel, openReturn, openReturnReceived, openRefund, openExchange });
 </script>
 

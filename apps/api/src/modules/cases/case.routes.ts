@@ -561,7 +561,11 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         if (isNaN(pkgEntryId)) {
           return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid package entry ID' } });
         }
-        const invoice = await generateCasePackageInvoice(pkgEntryId, req.user!);
+        const body = (req.body || {}) as { billedDays?: number; reason?: string };
+        const invoice = await generateCasePackageInvoice(pkgEntryId, req.user!, {
+          billedDays: body.billedDays !== undefined ? Number(body.billedDays) : undefined,
+          reason: body.reason,
+        });
         return reply.status(201).send(invoice);
       }
     );

@@ -309,6 +309,42 @@
             </div>
           </div>
 
+          <!-- Treatment Package Selection at Consultation Time -->
+          <div
+            v-if="outcomeForm.careType !== 'consultation_only'"
+            class="p-3.5 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800/60 space-y-2.5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-bold uppercase text-teal-800 dark:text-teal-300">
+                Treatment Package (Optional)
+              </label>
+              <span v-if="selectedOutcomePackage" class="text-xs font-mono font-bold text-teal-700 dark:text-teal-300">
+                ₹{{ (Number(selectedOutcomePackage.amount || 0) * Math.max(1, Number(outcomeForm.packageDays || 1))).toLocaleString('en-IN') }}
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select
+                v-model="outcomeForm.packageId"
+                @change="onOutcomePackageChange"
+                class="sm:col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+              >
+                <option :value="null">-- No Package Selected --</option>
+                <option v-for="pkg in treatmentPackagesCatalog" :key="pkg.id" :value="pkg.id">
+                  {{ pkg.name }} (₹{{ Number(pkg.amount || 0).toLocaleString('en-IN') }} / day)
+                </option>
+              </select>
+              <input
+                v-if="outcomeForm.packageId"
+                v-model.number="outcomeForm.packageDays"
+                @input="onOutcomePackageChange"
+                type="number"
+                min="1"
+                placeholder="Days"
+                class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono"
+              />
+            </div>
+          </div>
+
           <!-- Diagnosis -->
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Diagnosis</label>
@@ -530,10 +566,14 @@ const showOutcomeModal = ref(false);
 const activeCase = ref<any>(null);
 const submittingOutcome = ref(false);
 const outcomeError = ref('');
+const treatmentPackagesCatalog = ref<any[]>([]);
+
 const outcomeForm = ref({
   careType: 'consultation_only' as 'consultation_only' | 'in_patient' | 'opd_course',
   treatingDoctorId: null as number | null,
   estimatedAmount: undefined as number | undefined,
+  packageId: null as number | null,
+  packageDays: 7,
   diagnosis: '',
   diagnosisType: 'provisional' as 'provisional' | 'working' | 'final',
   systolic: undefined as number | undefined,
@@ -541,6 +581,17 @@ const outcomeForm = ref({
   pulse: undefined as number | undefined,
   planNote: '',
 });
+
+const selectedOutcomePackage = computed(() =>
+  treatmentPackagesCatalog.value.find((p) => p.id === outcomeForm.value.packageId) || null
+);
+
+function onOutcomePackageChange() {
+  if (selectedOutcomePackage.value) {
+    const days = Math.max(1, Number(outcomeForm.value.packageDays || 1));
+    outcomeForm.value.estimatedAmount = Number((Number(selectedOutcomePackage.value.amount || 0) * days).toFixed(2));
+  }
+}
 
 const showBpModal = ref(false);
 const bpCase = ref<any>(null);
@@ -669,13 +720,24 @@ async function submitReferToSpecialist() {
   }
 }
 
-function openOutcomeModal(c: any) {
+async function openOutcomeModal(c: any) {
   activeCase.value = c;
+  if (treatmentPackagesCatalog.value.length === 0) {
+    try {
+      const pkgRes = await $fetch<any>(`${config.public.apiBase}/treatment-packages?activeOnly=true`, {
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+        credentials: 'include',
+      });
+      treatmentPackagesCatalog.value = Array.isArray(pkgRes?.data) ? pkgRes.data : Array.isArray(pkgRes) ? pkgRes : [];
+    } catch {}
+  }
   const latestVital = c.vitals?.[0] || c.latestVital || null;
   outcomeForm.value = {
     careType: 'consultation_only',
     treatingDoctorId: c.treatingDoctorId || null,
     estimatedAmount: c.estimatedAmount ? Number(c.estimatedAmount) : undefined,
+    packageId: null,
+    packageDays: 7,
     diagnosis: c.diagnosis || '',
     diagnosisType: 'provisional',
     systolic: latestVital?.systolic ?? undefined,
@@ -720,6 +782,23 @@ async function submitOutcome() {
         planNote: outcomeForm.value.planNote || '',
       },
     });
+
+    if (
+      outcomeForm.value.careType !== 'consultation_only' &&
+      outcomeForm.value.packageId &&
+      Number(outcomeForm.value.packageDays) >= 1
+    ) {
+      await $fetch(`${config.public.apiBase}/cases/${activeCase.value.id}/packages`, {
+        method: 'POST',
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
+        credentials: 'include',
+        body: {
+          packageId: outcomeForm.value.packageId,
+          days: Number(outcomeForm.value.packageDays),
+          notes: 'Suggested during consultation',
+        },
+      });
+    }
     showOutcomeModal.value = false;
     await fetchCases();
   } catch (err: any) {

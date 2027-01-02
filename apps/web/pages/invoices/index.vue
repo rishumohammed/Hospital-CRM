@@ -204,6 +204,11 @@
                 <span :class="statusBadgeClass(inv.displayStatus || inv.status)" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize">
                   {{ (inv.displayStatus || inv.status).replace('_', ' ') }}
                 </span>
+                <div v-if="inv.coveredByPackage" class="mt-1">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800">
+                    📦 Package Covered
+                  </span>
+                </div>
               </td>
               <td class="px-4 py-3 text-right">
                 <div class="inline-flex items-center gap-1.5">

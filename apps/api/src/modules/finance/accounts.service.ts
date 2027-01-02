@@ -8,6 +8,11 @@ import {
 } from '@hospital-crm/shared';
 import { FinanceUserContext } from './invoice.service';
 import { getUserBranchWhere, UserContext } from '../rbac/scope';
+import {
+  computeExpensePaymentStatus,
+  generateVendorPaymentNumber,
+  getVendorFinancialSummary,
+} from './vendor.service';
 
 async function generateExpenseNumber(tx: any): Promise<string> {
   const now = new Date();
@@ -42,6 +47,7 @@ export async function getAccountsSummary(
     invoice: { status: { not: 'void' } },
   };
   let expenseWhere: any = {};
+  let vendorPaymentWhere: any = {};
   let invoiceWhere: any = {
     status: { not: 'void' },
     balanceDue: { gt: 0 },
@@ -51,23 +57,27 @@ export async function getAccountsSummary(
   if (branchWhere !== undefined) {
     paymentWhere.branchId = branchWhere;
     expenseWhere.branchId = branchWhere;
+    vendorPaymentWhere.branchId = branchWhere;
     invoiceWhere.branchId = branchWhere;
   }
 
   if (filters.fromDate || filters.toDate) {
     paymentWhere.paymentDate = {};
     expenseWhere.expenseDate = {};
+    vendorPaymentWhere.paymentDate = {};
     invoiceWhere.issueDate = {};
     if (filters.fromDate) {
       const start = parseBoundaryInTz(filters.fromDate, false);
       paymentWhere.paymentDate.gte = start;
       expenseWhere.expenseDate.gte = start;
+      vendorPaymentWhere.paymentDate.gte = start;
       invoiceWhere.issueDate.gte = start;
     }
     if (filters.toDate) {
       const end = parseBoundaryInTz(filters.toDate, true);
       paymentWhere.paymentDate.lte = end;
       expenseWhere.expenseDate.lte = end;
+      vendorPaymentWhere.paymentDate.lte = end;
       invoiceWhere.issueDate.lte = end;
     }
   }
@@ -75,11 +85,13 @@ export async function getAccountsSummary(
   if (filters.paymentMethod && filters.paymentMethod !== 'all') {
     paymentWhere.paymentMethod = filters.paymentMethod;
     expenseWhere.paymentMethod = filters.paymentMethod;
+    vendorPaymentWhere.paymentMethod = filters.paymentMethod;
   }
 
   if (filters.direction === 'inflow') {
     paymentWhere.paymentType = 'payment';
     expenseWhere = { id: -1 };
+    vendorPaymentWhere = { id: -1 };
   } else if (filters.direction === 'outflow') {
     paymentWhere.paymentType = 'refund';
     invoiceWhere = { id: -1 };
@@ -102,6 +114,11 @@ export async function getAccountsSummary(
         { referenceNumber: { contains: q } },
         { category: { contains: q } },
       ];
+      vendorPaymentWhere.OR = [
+        { paymentNumber: { contains: q } },
+        { referenceNumber: { contains: q } },
+        { vendor: { name: { contains: q } } },
+      ];
     }
     if (invoiceWhere.id !== -1) {
       invoiceWhere.OR = [
@@ -111,14 +128,18 @@ export async function getAccountsSummary(
       ];
     }
   }
-  const [payments, expenses, openInvoices] = await Promise.all([
+  const [payments, expenses, vendorPayments, openInvoices] = await Promise.all([
     prisma.payment.findMany({
       where: paymentWhere,
       select: { amount: true, paymentMethod: true, paymentType: true },
     }),
     prisma.accountExpense.findMany({
       where: expenseWhere,
-      select: { amount: true, category: true, paymentMethod: true },
+      select: { amount: true, vendorId: true, category: true, paymentMethod: true },
+    }),
+    prisma.vendorPayment.findMany({
+      where: vendorPaymentWhere,
+      select: { amount: true, paymentMethod: true },
     }),
     prisma.invoice.findMany({
       where: invoiceWhere,
@@ -151,8 +172,13 @@ export async function getAccountsSummary(
   const expenseByCategory: Record<string, number> = {};
   for (const e of expenses) {
     const amt = Number(e.amount || 0);
-    totalExpenses += amt;
+    if (!e.vendorId) {
+      totalExpenses += amt;
+    }
     expenseByCategory[e.category] = round2((expenseByCategory[e.category] || 0) + amt);
+  }
+  for (const vp of vendorPayments) {
+    totalExpenses += Number(vp.amount || 0);
   }
 
   const totalOutflows = round2(totalExpenses + totalRefunds);
@@ -211,29 +237,35 @@ export async function getAccountsLedger(
   const paymentWhere: any = {
     invoice: { status: { not: 'void' } },
   };
-  const expenseWhere: any = {};
+  const expenseWhere: any = { vendorId: null };
+  const vendorPaymentWhere: any = {};
 
   const branchWhere = user ? getUserBranchWhere(user, filters.branchId) : filters.branchId;
   if (branchWhere !== undefined) {
     paymentWhere.branchId = branchWhere;
     expenseWhere.branchId = branchWhere;
+    vendorPaymentWhere.branchId = branchWhere;
   }
   if (filters.paymentMethod && filters.paymentMethod !== 'all') {
     paymentWhere.paymentMethod = filters.paymentMethod;
     expenseWhere.paymentMethod = filters.paymentMethod;
+    vendorPaymentWhere.paymentMethod = filters.paymentMethod;
   }
   if (filters.fromDate || filters.toDate) {
     paymentWhere.paymentDate = {};
     expenseWhere.expenseDate = {};
+    vendorPaymentWhere.paymentDate = {};
     if (filters.fromDate) {
       const start = parseBoundaryInTz(filters.fromDate, false);
       paymentWhere.paymentDate.gte = start;
       expenseWhere.expenseDate.gte = start;
+      vendorPaymentWhere.paymentDate.gte = start;
     }
     if (filters.toDate) {
       const end = parseBoundaryInTz(filters.toDate, true);
       paymentWhere.paymentDate.lte = end;
       expenseWhere.expenseDate.lte = end;
+      vendorPaymentWhere.paymentDate.lte = end;
     }
   }
   const q = filters.search?.trim() || '';
@@ -250,9 +282,14 @@ export async function getAccountsLedger(
       { referenceNumber: { contains: q } },
       { category: { contains: q } },
     ];
+    vendorPaymentWhere.OR = [
+      { paymentNumber: { contains: q } },
+      { referenceNumber: { contains: q } },
+      { vendor: { name: { contains: q } } },
+    ];
   }
 
-  const [payments, expenses] = await Promise.all([
+  const [payments, expenses, vendorPayments] = await Promise.all([
     filters.direction === 'outflow'
       ? Promise.resolve([])
       : prisma.payment.findMany({
@@ -273,6 +310,19 @@ export async function getAccountsLedger(
           take: 250,
           include: {
             branch: { select: { id: true, name: true } },
+            recordedBy: { select: { id: true, name: true } },
+          },
+        }),
+    filters.direction === 'inflow'
+      ? Promise.resolve([])
+      : prisma.vendorPayment.findMany({
+          where: vendorPaymentWhere,
+          orderBy: { paymentDate: 'desc' },
+          take: 250,
+          include: {
+            branch: { select: { id: true, name: true } },
+            vendor: { select: { id: true, name: true } },
+            expense: { select: { id: true, expenseNumber: true, category: true } },
             recordedBy: { select: { id: true, name: true } },
           },
         }),
@@ -315,6 +365,24 @@ export async function getAccountsLedger(
       branchName: e.branch.name,
       recordedByName: e.recordedBy.name,
     })),
+    ...vendorPayments.map((vp) => ({
+      id: `VPAY-${vp.id}`,
+      rawId: vp.id,
+      entryType: 'expense' as const,
+      direction: 'outflow' as const,
+      refNumber: vp.paymentNumber,
+      date: vp.paymentDate,
+      partyName: vp.vendor.name,
+      category: vp.expense?.category || 'Vendor Payment',
+      invoiceId: null,
+      invoiceNumber: vp.expense?.expenseNumber || null,
+      paymentMethod: vp.paymentMethod,
+      referenceNumber: vp.referenceNumber,
+      amount: round2(Number(vp.amount)),
+      notes: vp.notes,
+      branchName: vp.branch.name,
+      recordedByName: vp.recordedBy.name,
+    })),
   ];
 
   entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -352,25 +420,82 @@ export async function createAccountExpense(input: CreateExpenseInput, user: Fina
       resolvedCategory = header.name;
     }
 
+    const billAmount = round2(Number(input.amount));
+    const cashPaid = input.paidAmount !== undefined ? round2(Number(input.paidAmount)) : billAmount;
+    const expenseDate = input.expenseDate ? new Date(input.expenseDate) : new Date();
+
+    let resolvedVendorId: number | null = input.vendorId || null;
+    let resolvedVendorName = (input.vendorName || '').trim();
+    let creditUsed = 0;
+
+    if (resolvedVendorId) {
+      const vendor = await tx.expenseVendor.findFirst({
+        where: { id: resolvedVendorId, archivedAt: null },
+      });
+      if (!vendor) {
+        const err: any = new Error('Selected vendor not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      resolvedVendorName = vendor.name;
+
+      if (input.applyCredit !== false) {
+        const vendorSummary = await getVendorFinancialSummary(tx, resolvedVendorId);
+        if (vendorSummary.creditAvailable > 0) {
+          creditUsed = round2(Math.min(vendorSummary.creditAvailable, billAmount));
+        }
+      }
+    }
+
+    const totalPaidForBill = round2(cashPaid + creditUsed);
+    const paymentStatus = resolvedVendorId
+      ? computeExpensePaymentStatus(billAmount, totalPaidForBill)
+      : 'paid';
+
     const expenseNumber = await generateExpenseNumber(tx);
-    return tx.accountExpense.create({
+    const expense = await tx.accountExpense.create({
       data: {
         expenseNumber,
         branchId,
         expenseHeaderId: resolvedHeaderId,
+        vendorId: resolvedVendorId,
         category: resolvedCategory,
-        vendorName: input.vendorName.trim(),
-        amount: round2(Number(input.amount)),
+        vendorName: resolvedVendorName,
+        amount: billAmount,
+        paidAmount: resolvedVendorId ? totalPaidForBill : billAmount,
+        creditApplied: creditUsed,
+        paymentStatus,
         paymentMethod: input.paymentMethod,
         referenceNumber: input.referenceNumber || null,
-        expenseDate: input.expenseDate ? new Date(input.expenseDate) : new Date(),
+        expenseDate,
         notes: input.notes || null,
         recordedById: user.id,
       },
       include: {
         expenseHeader: { select: { id: true, name: true, code: true } },
+        vendor: { select: { id: true, name: true } },
       },
     });
+
+    if (resolvedVendorId && cashPaid > 0) {
+      const paymentNumber = await generateVendorPaymentNumber(tx);
+      await tx.vendorPayment.create({
+        data: {
+          paymentNumber,
+          branchId,
+          vendorId: resolvedVendorId,
+          expenseId: expense.id,
+          amount: cashPaid,
+          paymentMethod: input.paymentMethod,
+          referenceNumber: input.referenceNumber || null,
+          paymentDate: expenseDate,
+          notes: input.notes || `Payment on ${expenseNumber}`,
+          recordedById: user.id,
+        },
+      });
+    }
+
+    return expense;
   });
 }
 
@@ -387,7 +512,10 @@ export async function deleteAccountExpense(id: number, user?: UserContext) {
     err.statusCode = 404;
     throw err;
   }
-  await prisma.accountExpense.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.vendorPayment.deleteMany({ where: { expenseId: id } });
+    await tx.accountExpense.delete({ where: { id } });
+  });
   return { deleted: true };
 }
 
@@ -431,15 +559,23 @@ export async function listExpenses(
     include: {
       branch: { select: { id: true, name: true } },
       expenseHeader: { select: { id: true, name: true, code: true } },
+      vendor: { select: { id: true, name: true } },
       recordedBy: { select: { id: true, name: true } },
     },
   });
 
   let totalAmount = 0;
+  let totalPaid = 0;
+  let totalDue = 0;
   const byHeader: Record<string, number> = {};
   for (const item of items) {
     const amt = Number(item.amount || 0);
+    const paid = item.vendorId ? Number(item.paidAmount || 0) : amt;
     totalAmount += amt;
+    totalPaid += paid;
+    if (paid < amt) {
+      totalDue += amt - paid;
+    }
     const key = item.expenseHeader?.name || item.category || 'Other';
     byHeader[key] = round2((byHeader[key] || 0) + amt);
   }
@@ -449,6 +585,8 @@ export async function listExpenses(
     summary: {
       count: items.length,
       totalAmount: round2(totalAmount),
+      totalPaid: round2(totalPaid),
+      totalDue: round2(totalDue),
       byHeader,
     },
   };

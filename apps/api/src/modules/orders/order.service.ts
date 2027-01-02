@@ -3,7 +3,7 @@ import { logger } from '../../logger';
 import { recordAuditLog } from '../audit/audit.service';
 import { UserContext, scopeWhere } from '../rbac/scope';
 import { deductProductStock, restoreProductStock } from '../products/product.service';
-import { generateReceiptNumber } from '../finance/invoice.service';
+import { generateReceiptNumber, createInvoice } from '../finance/invoice.service';
 import {
   Permissions,
   OrderStatuses,
@@ -810,22 +810,13 @@ export async function returnOrder(
         returnedAt: now,
         returnedById: user.id,
         returnReason: cleanReason,
-        stockRestored: true,
+        stockRestored: order.stockRestored,
       },
       include: {
         items: { include: { product: true } },
         customer: true,
       },
     });
-
-    if (!order.stockRestored && order.items?.length) {
-      await restoreProductStock(
-        tx,
-        order.items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
-        user.id,
-        `Order ${order.orderNumber} returned (RTO): ${cleanReason}`
-      );
-    }
 
     if (!isPaid && order.invoices?.length) {
       for (const inv of order.invoices) {
@@ -863,6 +854,102 @@ export async function returnOrder(
     entityId: orderId,
     action: 'ORDER_RETURNED',
     after: { status: OrderStatuses.RETURNED, paymentStatus: nextPaymentStatus, returnReason: cleanReason },
+    ip,
+    userAgent,
+  });
+
+  return updated;
+}
+
+export async function confirmReturnReceived(
+  orderId: number,
+  input: { condition?: 'good' | 'damaged' | 'partial'; restoreStock?: boolean; notes?: string },
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: true,
+    },
+  });
+
+  if (!order) {
+    const err: any = new Error('Order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (order.status !== OrderStatuses.RETURNED && order.status !== OrderStatuses.REFUND_PENDING) {
+    const err: any = new Error('Only returned or refund-pending orders can be confirmed as received back.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (order.returnReceivedAt) {
+    const err: any = new Error('Return receipt has already been confirmed for this order.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const condition = input.condition || 'good';
+  const shouldRestoreStock = input.restoreStock !== false && !order.stockRestored && (order.items?.length || 0) > 0;
+  const cleanNotes = input.notes?.trim() || null;
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        returnReceivedAt: now,
+        returnReceivedById: user.id,
+        returnCondition: condition,
+        returnReceivedNotes: cleanNotes,
+        ...(shouldRestoreStock ? { stockRestored: true } : {}),
+      },
+      include: {
+        items: { include: { product: true } },
+        customer: true,
+        returnReceivedBy: { select: { id: true, name: true } },
+      },
+    });
+
+    if (shouldRestoreStock) {
+      await restoreProductStock(
+        tx,
+        order.items.map((i: any) => ({ productId: i.productId, quantity: i.quantity })),
+        user.id,
+        `Order ${order.orderNumber} return received back (${condition})${cleanNotes ? `: ${cleanNotes}` : ''}`
+      );
+    }
+
+    if (order.leadId) {
+      await tx.interaction.create({
+        data: {
+          leadId: order.leadId,
+          userId: user.id,
+          type: 'note',
+          note: `Returned order ${order.orderNumber} received back at warehouse (${condition}).${shouldRestoreStock ? ' Stock restored.' : ''}${cleanNotes ? ` Note: ${cleanNotes}` : ''}`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    entity: 'order',
+    entityId: orderId,
+    action: 'ORDER_RETURN_RECEIVED',
+    after: {
+      returnReceivedAt: now,
+      returnCondition: condition,
+      stockRestored: shouldRestoreStock || order.stockRestored,
+      notes: cleanNotes,
+    },
     ip,
     userAgent,
   });
@@ -1247,6 +1334,175 @@ export async function exchangeOrderProducts(
   return updated;
 }
 
+export interface CollectOrderPaymentInput {
+  paymentMethod: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'package';
+  coveredByPackage?: boolean;
+  coveredPackageName?: string;
+  referenceNumber?: string;
+  notes?: string;
+}
+
+/**
+ * Collects payment for an order (Pharmacy counter / pending order) or marks it Covered by Package.
+ */
+export async function collectOrderPayment(
+  orderId: number,
+  input: CollectOrderPaymentInput,
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+) {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, ...scopeWhere(user, 'order', Permissions.ORDER_VIEW) },
+    include: {
+      invoices: { where: { status: { not: 'void' } } },
+    },
+  });
+
+  if (!order) {
+    const err = new Error('Order not found or access denied');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+
+  if (order.status === OrderStatuses.CANCELLED) {
+    const err = new Error('Cannot collect payment for a cancelled order');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  if (order.paymentStatus === PaymentStatuses.PAID) {
+    const err = new Error('Order is already marked as paid');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const isPackage = Boolean(input.coveredByPackage || input.paymentMethod === 'package');
+  const resolvedMethod = isPackage ? 'package' : input.paymentMethod;
+  const pkgLabel = input.coveredPackageName?.trim() || 'Treatment Package';
+  const now = new Date();
+
+  let nextNotes = order.customerNotes || '';
+  if (isPackage) {
+    const tag = `[Covered under Package: ${pkgLabel}]`;
+    nextNotes = nextNotes ? `${nextNotes} | ${tag}` : tag;
+  } else if (input.notes?.trim()) {
+    nextNotes = nextNotes ? `${nextNotes} | ${input.notes.trim()}` : input.notes.trim();
+  }
+
+  const updated = await prisma.$transaction(async (tx: any) => {
+    const ord = await tx.order.update({
+      where: { id: orderId },
+      data: {
+        paymentStatus: PaymentStatuses.PAID,
+        paymentMethod: resolvedMethod,
+        customerNotes: nextNotes || null,
+      },
+      include: {
+        customer: true,
+        items: { include: { product: true } },
+      },
+    });
+
+    for (const inv of order.invoices) {
+      const totalAmt = round2(Number(inv.totalAmount || 0));
+      const dueAmt = round2(Number(inv.balanceDue || 0));
+
+      if (isPackage) {
+        await tx.invoice.update({
+          where: { id: inv.id },
+          data: {
+            status: 'paid',
+            paidAmount: totalAmt,
+            balanceDue: 0,
+            coveredByPackage: true,
+            coveredPackageName: pkgLabel,
+          },
+        });
+      } else {
+        if (dueAmt > 0) {
+          const receiptNumber = await generateReceiptNumber(tx);
+          await tx.payment.create({
+            data: {
+              receiptNumber,
+              invoiceId: inv.id,
+              branchId: inv.branchId,
+              amount: dueAmt,
+              paymentMethod: resolvedMethod,
+              paymentType: 'payment',
+              referenceNumber: input.referenceNumber?.trim() || null,
+              notes: input.notes?.trim() || `Pharmacy payment for ${order.orderNumber}`,
+              recordedById: user.id,
+              paymentDate: now,
+            },
+          });
+        }
+        await tx.invoice.update({
+          where: { id: inv.id },
+          data: {
+            status: 'paid',
+            paidAmount: totalAmt,
+            balanceDue: 0,
+          },
+        });
+      }
+    }
+
+    if (order.customerId) {
+      await tx.customerInteraction.create({
+        data: {
+          customerId: order.customerId,
+          orderId: order.id,
+          createdById: user.id,
+          type: 'note',
+          note: isPackage
+            ? `Order ${order.orderNumber} marked Paid (Covered under Package: ${pkgLabel}).`
+            : `Collected ₹${Number(order.totalAmount).toFixed(2)} for Order ${order.orderNumber} via ${resolvedMethod.toUpperCase()}${input.referenceNumber ? ` (Ref: ${input.referenceNumber})` : ''}.`,
+          occurredAt: now,
+        },
+      });
+    }
+
+    return ord;
+  });
+
+  if (order.invoices.length === 0 && !isPackage && Number(order.totalAmount) > 0) {
+    await createInvoice(
+      {
+        invoiceType: 'order',
+        status: 'issued',
+        discountAmount: 0,
+        isInterState: order.isInterState,
+        orderId: order.id,
+        branchId: order.branchId || undefined,
+        initialPayment: {
+          amount: Number(order.totalAmount),
+          paymentMethod: resolvedMethod as any,
+          referenceNumber: input.referenceNumber?.trim() || undefined,
+          notes: input.notes?.trim() || `Pharmacy payment for ${order.orderNumber}`,
+        },
+      },
+      user as any
+    );
+  }
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'ORDER_PAYMENT_COLLECTED',
+    entity: 'order',
+    entityId: orderId,
+    after: {
+      paymentStatus: PaymentStatuses.PAID,
+      paymentMethod: resolvedMethod,
+      coveredByPackage: isPackage,
+    },
+    ip,
+    userAgent,
+  });
+
+  return updated;
+}
+
 export interface ListOrdersQuery {
   status?: string;
   search?: string;
@@ -1467,6 +1723,7 @@ export async function getOrderDetails(orderId: number, user: UserContext) {
       dispatchedBy: { select: { id: true, name: true } },
       deliveredBy: { select: { id: true, name: true } },
       returnedBy: { select: { id: true, name: true } },
+      returnReceivedBy: { select: { id: true, name: true } },
       refundedBy: { select: { id: true, name: true } },
       invoices: {
         where: { status: { not: 'void' } },
