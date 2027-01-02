@@ -1319,11 +1319,16 @@
 
     <!-- TAB: LAB TESTS CATALOG -->
     <div v-if="activeTab === 'lab_tests' && canManageLabTests" class="space-y-4">
-      <div v-if="showLabTestForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingLabTestId ? 'Edit Lab Test' : 'New Lab Test / Scan' }}</h3>
-          <button @click="showLabTestForm = false" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
-        </div>
+      <div
+        v-if="showLabTestForm"
+        class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+        @click.self="showLabTestForm = false"
+      >
+        <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">{{ editingLabTestId ? 'Edit Lab Test' : 'New Lab Test / Scan' }}</h3>
+            <button type="button" @click="showLabTestForm = false" class="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+          </div>
 
         <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div class="md:col-span-2">
@@ -1353,89 +1358,63 @@
             <input v-model.number="labTestForm.price" type="number" step="0.01" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Parent Panels (Optional — can select multiple)
-            </label>
-            <div class="max-h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 space-y-1">
-              <p v-if="labTestParentOptions.length === 0" class="text-xs text-slate-400 px-1 py-1">No other tests available.</p>
-              <label
-                v-for="parentOpt in labTestParentOptions"
-                :key="parentOpt.id"
-                class="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white dark:hover:bg-slate-800 text-xs cursor-pointer"
-              >
-                <input
-                  v-model="labTestForm.parentIds"
-                  type="checkbox"
-                  :value="parentOpt.id"
-                  class="rounded text-teal-600"
-                />
-                <span class="text-slate-800 dark:text-slate-200">{{ parentOpt.name }}</span>
-              </label>
-            </div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
+            <input v-model.number="labTestForm.sortOrder" type="number" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
           </div>
-
-          <div class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sort Order</label>
-                <input v-model.number="labTestForm.sortOrder" type="number" min="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
-                <select v-model.number="labTestForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                  <option :value="0">0% (Exempt)</option>
-                  <option :value="5">5%</option>
-                  <option :value="12">12%</option>
-                  <option :value="18">18%</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Child Sub-Tests ({{ labTestForm.childIds.length }})
-              </label>
-              <div class="flex gap-2">
-                <select
-                  v-model="formSelectedChildToAdd"
-                  class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">GST Rate (%)</label>
+            <select v-model.number="labTestForm.gstRate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+              <option :value="0">0% (Exempt)</option>
+              <option :value="5">5%</option>
+              <option :value="12">12%</option>
+              <option :value="18">18%</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Child Sub-Tests ({{ labTestForm.childIds.length }})
+            </label>
+            <div class="flex gap-2">
+              <select
+                v-model="formSelectedChildToAdd"
+                class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+              >
+                <option :value="null">-- Select test to add as child --</option>
+                <option
+                  v-for="cand in labTestFormChildCandidates"
+                  :key="cand.id"
+                  :value="cand.id"
                 >
-                  <option :value="null">-- Select test to add as child --</option>
-                  <option
-                    v-for="cand in labTestFormChildCandidates"
-                    :key="cand.id"
-                    :value="cand.id"
-                  >
-                    {{ cand.name }}{{ cand.unit ? ` (${cand.unit})` : '' }}
-                  </option>
-                </select>
+                  {{ cand.name }}{{ cand.unit ? ` (${cand.unit})` : '' }}
+                </option>
+              </select>
+              <button
+                type="button"
+                @click="addChildToForm"
+                :disabled="!formSelectedChildToAdd"
+                class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+              >
+                + Add
+              </button>
+            </div>
+            <div v-if="labTestFormSelectedChildren.length > 0" class="mt-2 flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+              <span
+                v-for="child in labTestFormSelectedChildren"
+                :key="child.id"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
+              >
+                <span>{{ child.name }}</span>
                 <button
                   type="button"
-                  @click="addChildToForm"
-                  :disabled="!formSelectedChildToAdd"
-                  class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold"
+                  @click="removeChildFromForm(child.id)"
+                  class="text-indigo-500 hover:text-rose-600 font-bold leading-none cursor-pointer"
+                  title="Remove sub-test"
                 >
-                  + Add
+                  ×
                 </button>
-              </div>
-              <div v-if="labTestFormSelectedChildren.length > 0" class="mt-2 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                <span
-                  v-for="child in labTestFormSelectedChildren"
-                  :key="child.id"
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
-                >
-                  <span>{{ child.name }}</span>
-                  <button
-                    type="button"
-                    @click="removeChildFromForm(child.id)"
-                    class="text-indigo-500 hover:text-rose-600 font-bold leading-none"
-                    title="Remove sub-test"
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
+              </span>
             </div>
           </div>
         </div>
@@ -1446,9 +1425,10 @@
             Active
           </label>
           <div class="flex gap-2">
-            <button @click="showLabTestForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">Cancel</button>
-            <button @click="saveLabTest" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Save Lab Test</button>
+            <button type="button" @click="showLabTestForm = false" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
+            <button type="button" @click="saveLabTest" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer">Save Lab Test</button>
           </div>
+        </div>
         </div>
       </div>
 
