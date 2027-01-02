@@ -658,10 +658,13 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requirePermission([
+          Permissions.THERAPIST_MANAGE,
           Permissions.USER_MANAGE,
           Permissions.SETTINGS_MANAGE,
           Permissions.THERAPY_VIEW,
           Permissions.THERAPY_MANAGE,
+          Permissions.PHYSIO_VIEW,
+          Permissions.PHYSIO_MANAGE,
           Permissions.SCHEDULE_VIEW,
           Permissions.SCHEDULE_MANAGE,
           Permissions.CASE_VIEW,
@@ -722,9 +725,11 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requirePermission([
+          Permissions.THERAPIST_MANAGE,
           Permissions.USER_MANAGE,
           Permissions.SETTINGS_MANAGE,
           Permissions.THERAPY_MANAGE,
+          Permissions.PHYSIO_MANAGE,
           Permissions.SCHEDULE_MANAGE,
         ]),
       ],
@@ -791,9 +796,11 @@ export const userRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requirePermission([
+          Permissions.THERAPIST_MANAGE,
           Permissions.USER_MANAGE,
           Permissions.SETTINGS_MANAGE,
           Permissions.THERAPY_MANAGE,
+          Permissions.PHYSIO_MANAGE,
           Permissions.SCHEDULE_MANAGE,
         ]),
       ],

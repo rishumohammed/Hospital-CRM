@@ -496,7 +496,7 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       '/reports/business/executive-mis',
       {
         preHandler: [
-          requirePermission([Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
+          requirePermission([Permissions.FINANCE_REPORT_VIEW, Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
         ],
       },
       async (req, reply) => {
@@ -734,7 +734,7 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       '/reports/business/gst-summary',
       {
         preHandler: [
-          requirePermission([Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
+          requirePermission([Permissions.FINANCE_REPORT_VIEW, Permissions.REPORT_VIEW, Permissions.PRODUCT_REPORT_VIEW], 'report'),
         ],
       },
       async (req, reply) => {
@@ -825,7 +825,7 @@ export const reportRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       {
         preHandler: [
           requirePermission(
-            [Permissions.REPORT_VIEW, Permissions.ACCOUNTS_VIEW, Permissions.INVOICE_VIEW],
+            [Permissions.FINANCE_REPORT_VIEW, Permissions.REPORT_VIEW, Permissions.ACCOUNTS_VIEW, Permissions.INVOICE_VIEW],
             'report'
           ),
         ],

@@ -57,7 +57,7 @@ export const branchRoutes: FastifyPluginAsync = async (fastify) => {
   // Create Branch
   fastify.post(
     '/branches',
-    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.BRANCH_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const parseResult = createBranchSchema.safeParse(request.body);
       if (!parseResult.success) {
@@ -109,7 +109,7 @@ export const branchRoutes: FastifyPluginAsync = async (fastify) => {
   // Update Branch
   fastify.patch(
     '/branches/:id',
-    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.BRANCH_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const branchId = parseInt(id, 10);
@@ -166,7 +166,7 @@ export const branchRoutes: FastifyPluginAsync = async (fastify) => {
   // Archive / Soft Delete Branch
   fastify.delete(
     '/branches/:id',
-    { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+    { preHandler: [requirePermission([Permissions.BRANCH_MANAGE, Permissions.SETTINGS_MANAGE])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const branchId = parseInt(id, 10);

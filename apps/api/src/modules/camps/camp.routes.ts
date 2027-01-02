@@ -21,7 +21,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 1. List all camps
     authGroup.get(
       '/camps',
-      { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.TASK_VIEW, Permissions.REPORT_VIEW])] },
+      { preHandler: [requirePermission([Permissions.CAMP_VIEW, Permissions.CAMP_MANAGE, Permissions.LEAD_VIEW, Permissions.TASK_VIEW, Permissions.REPORT_VIEW])] },
       async (req, reply) => {
         const [camps, unlinkedCampLeadsCount] = await Promise.all([
           listCamps(req.user!),
@@ -34,7 +34,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 2. Create camp
     authGroup.post(
       '/camps',
-      { preHandler: [requirePermission([Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
+      { preHandler: [requirePermission([Permissions.CAMP_MANAGE, Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const schema = z.object({
           name: z.string().min(1).max(150),
@@ -60,7 +60,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 3. Activate camp
     authGroup.post(
       '/camps/:id/activate',
-      { preHandler: [requirePermission([Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
+      { preHandler: [requirePermission([Permissions.CAMP_MANAGE, Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid camp ID' } });
@@ -72,7 +72,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 4. List registrations for a camp
     authGroup.get(
       '/camps/:id/registrations',
-      { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
+      { preHandler: [requirePermission([Permissions.CAMP_VIEW, Permissions.CAMP_MANAGE, Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid camp ID' } });
@@ -99,7 +99,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 5. Register an existing lead in a camp
     authGroup.post(
       '/camps/:id/registrations',
-      { preHandler: [requirePermission([Permissions.LEAD_CREATE, Permissions.LEAD_VIEW])] },
+      { preHandler: [requirePermission([Permissions.CAMP_MANAGE, Permissions.LEAD_CREATE, Permissions.LEAD_VIEW])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid camp ID' } });
@@ -115,7 +115,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 6. Mark camp attendance
     authGroup.patch(
       '/camps/registrations/:regId/attendance',
-      { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
+      { preHandler: [requirePermission([Permissions.CAMP_VIEW, Permissions.CAMP_MANAGE, Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
       async (req, reply) => {
         const regId = parseInt((req.params as any).regId, 10);
         if (isNaN(regId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid registration ID' } });
@@ -139,7 +139,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 7. Move camp attendee to Follow-up
     authGroup.post(
       '/camps/registrations/:regId/move-to-followup',
-      { preHandler: [requirePermission([Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
+      { preHandler: [requirePermission([Permissions.CAMP_VIEW, Permissions.CAMP_MANAGE, Permissions.LEAD_VIEW, Permissions.TASK_VIEW])] },
       async (req, reply) => {
         const regId = parseInt((req.params as any).regId, 10);
         if (isNaN(regId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid registration ID' } });
@@ -168,7 +168,7 @@ export const campRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 8. Import existing CAMP_EVENT leads into a camp
     authGroup.post(
       '/camps/:id/import-leads',
-      { preHandler: [requirePermission([Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
+      { preHandler: [requirePermission([Permissions.CAMP_MANAGE, Permissions.LEAD_CREATE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid camp ID' } });

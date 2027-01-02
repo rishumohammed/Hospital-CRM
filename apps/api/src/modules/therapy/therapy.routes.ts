@@ -31,7 +31,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.get(
       '/therapy/timetable',
-      { preHandler: [requirePermission([Permissions.THERAPY_VIEW, Permissions.SCHEDULE_VIEW])] },
+      { preHandler: [requirePermission([Permissions.THERAPY_VIEW, Permissions.PHYSIO_VIEW, Permissions.SCHEDULE_VIEW])] },
       async (req, reply) => {
         const query = req.query as {
           date?: string;
@@ -56,7 +56,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.get(
       '/therapy/sessions',
-      { preHandler: [requirePermission(Permissions.THERAPY_VIEW)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_VIEW, Permissions.PHYSIO_VIEW])] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
         const result = await listTherapySessions(
@@ -78,7 +78,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/therapy/sessions',
-      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_MANAGE, Permissions.PHYSIO_MANAGE])] },
       async (req, reply) => {
         const parsed = createTherapySessionSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -96,7 +96,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/therapy/sessions/:id/status',
-      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_MANAGE, Permissions.PHYSIO_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const sessionId = parseInt(id, 10);
@@ -119,7 +119,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/therapy/sessions/:id/payment',
-      { preHandler: [requirePermission(Permissions.THERAPY_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_MANAGE, Permissions.PHYSIO_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const sessionId = parseInt(id, 10);
@@ -151,7 +151,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/therapy/catalog',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = upsertTherapyCatalogSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -169,7 +169,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/therapy/catalog/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const therapyId = parseInt(id, 10);
@@ -200,7 +200,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/treatment-packages',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.PACKAGE_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = upsertTreatmentPackageSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -218,7 +218,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/treatment-packages/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.PACKAGE_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const packageId = parseInt(id, 10);
@@ -241,7 +241,7 @@ export const therapyRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.delete(
       '/treatment-packages/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.PACKAGE_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const packageId = parseInt(id, 10);

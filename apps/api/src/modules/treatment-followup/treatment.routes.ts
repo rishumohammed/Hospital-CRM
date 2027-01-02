@@ -758,7 +758,7 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/therapies',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const created = await createTherapy(req.body as any);
         return reply.status(201).send(created);
@@ -767,7 +767,7 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/therapies/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const updated = await updateTherapy(parseInt(id, 10), req.body);
@@ -783,7 +783,7 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/missed-reasons',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const created = await createMissedReason(req.body as any);
         return reply.status(201).send(created);
@@ -792,7 +792,7 @@ export const treatmentRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/missed-reasons/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.THERAPY_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const updated = await updateMissedReason(parseInt(id, 10), req.body);

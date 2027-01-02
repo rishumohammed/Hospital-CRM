@@ -149,6 +149,30 @@ export const Permissions = {
 
   // Online Consultation
   ONLINE_CONSULT_ORDERS_VIEW: 'online_consult_orders.view',
+
+  // Missing Operational & Clinical Module Permissions
+  CAMP_VIEW: 'camp.view',
+  CAMP_MANAGE: 'camp.manage',
+  PATIENT_VIEW: 'patient.view',
+  PHYSIO_VIEW: 'physio.view',
+  PHYSIO_MANAGE: 'physio.manage',
+  LAB_STOCK_VIEW: 'lab_stock.view',
+  LAB_STOCK_MANAGE: 'lab_stock.manage',
+  EXPENSE_VIEW: 'expense.view',
+  EXPENSE_MANAGE: 'expense.manage',
+  FINANCE_REPORT_VIEW: 'finance_report.view',
+
+  // Granular Settings & Administration Permissions
+  BRANCH_MANAGE: 'branch.manage',
+  ROOM_MANAGE: 'room.manage',
+  DOCTOR_MANAGE: 'doctor.manage',
+  THERAPIST_MANAGE: 'therapist.manage',
+  PICKLIST_MANAGE: 'picklist.manage',
+  THERAPY_CATALOG_MANAGE: 'therapy_catalog.manage',
+  PACKAGE_MANAGE: 'package.manage',
+  LAB_CATALOG_MANAGE: 'lab_catalog.manage',
+  COURIER_MANAGE: 'courier.manage',
+  EXPENSE_HEADER_MANAGE: 'expense_header.manage',
 } as const;
 
 export type PermissionCode = (typeof Permissions)[keyof typeof Permissions];

@@ -22,8 +22,9 @@ async function requirePicklistManage(request: FastifyRequest, reply: FastifyRepl
 
   const user = request.user!;
   const hasRole = ALLOWED_PICKLIST_ROLES.includes(user.roleCode as any);
-  const scope = getEffectiveScope(user, Permissions.SETTINGS_MANAGE);
-  const hasPerm = scope && scope !== 'none';
+  const picklistScope = getEffectiveScope(user, Permissions.PICKLIST_MANAGE);
+  const settingsScope = getEffectiveScope(user, Permissions.SETTINGS_MANAGE);
+  const hasPerm = (picklistScope && picklistScope !== 'none') || (settingsScope && settingsScope !== 'none');
 
   if (!hasRole && !hasPerm) {
     await logAudit(prisma, {

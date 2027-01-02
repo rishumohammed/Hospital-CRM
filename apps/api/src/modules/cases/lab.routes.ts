@@ -38,8 +38,8 @@ const orderLabSchema = z.object({
   paymentMethod: z.enum(['cash', 'upi', 'card']).optional(),
 });
 
-const createHospitalLabSchema = orderLabSchema
-  .extend({
+const createHospitalLabSchema = z
+  .object({
     caseId: z.number().int().positive().optional(),
     walkInPatient: z
       .object({
@@ -48,9 +48,24 @@ const createHospitalLabSchema = orderLabSchema
         branchId: z.coerce.number().int().positive().optional(),
       })
       .optional(),
+    tests: z.array(orderLabSchema).min(1).optional(),
+    // Single-test fallback fields for backward compatibility
+    testName: z.string().min(2).optional(),
+    category: z.enum(['blood_test', 'scan', 'x_ray', 'urine', 'other']).optional(),
+    billingAmount: z.number().nonnegative().optional(),
+    sacCode: z.string().max(20).optional(),
+    gstRate: z.number().nonnegative().max(100).optional(),
+    taxInclusive: z.boolean().optional(),
+    provider: z.enum(['in_house', 'referral_partner']).optional(),
+    clinicalNotes: z.string().optional(),
+    paymentStatus: z.enum(['pending', 'paid']).optional(),
+    paymentMethod: z.enum(['cash', 'upi', 'card']).optional(),
   })
   .refine((val) => Boolean(val.caseId || val.walkInPatient), {
     message: 'Either caseId or walkInPatient is required',
+  })
+  .refine((val) => Boolean((val.tests && val.tests.length > 0) || val.testName), {
+    message: 'At least one test is required',
   });
 
 const updateLabSchema = z.object({
@@ -109,11 +124,31 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { caseId, walkInPatient, ...orderData } = parseResult.data;
+        const { caseId, walkInPatient, tests, ...singleOrderData } = parseResult.data;
         const resolvedCaseId = caseId || (await createWalkInLabCase(walkInPatient!, req.user!));
+
+        if (tests && tests.length > 0) {
+          const createdLabs = [];
+          for (const item of tests) {
+            const lab = await orderLabInvestigation(
+              resolvedCaseId,
+              item,
+              req.user!,
+              req.ip,
+              req.headers['user-agent']
+            );
+            createdLabs.push(lab);
+          }
+          return reply.status(201).send({
+            caseId: resolvedCaseId,
+            count: createdLabs.length,
+            items: createdLabs,
+          });
+        }
+
         const lab = await orderLabInvestigation(
           resolvedCaseId,
-          orderData,
+          singleOrderData as z.infer<typeof orderLabSchema>,
           req.user!,
           req.ip,
           req.headers['user-agent']
@@ -406,7 +441,7 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/lab-tests',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.LAB_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = upsertLabTestSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -462,7 +497,7 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/lab-tests/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.LAB_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const testId = parseInt(id, 10);
@@ -545,7 +580,7 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.delete(
       '/lab-tests/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.LAB_CATALOG_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const testId = parseInt(id, 10);

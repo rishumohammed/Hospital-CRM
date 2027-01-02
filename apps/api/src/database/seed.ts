@@ -95,11 +95,13 @@ export async function seedDatabase() {
         scope: Scopes.ALL,
       })),
     },
-    // Physiotherapist: Therapy / Physiotherapy / Daily Timetable & Schedule View
+    // Physiotherapist: Physiotherapy / Daily Timetable & Schedule View
     {
       roleCode: Roles.PHYSIOTHERAPIST,
       permissions: [
         { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PHYSIO_VIEW, scope: Scopes.BRANCH },
+        { permission: Permissions.PHYSIO_MANAGE, scope: Scopes.BRANCH },
         { permission: Permissions.THERAPY_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.THERAPY_MANAGE, scope: Scopes.BRANCH },
         { permission: Permissions.SCHEDULE_VIEW, scope: Scopes.BRANCH },
@@ -113,6 +115,9 @@ export async function seedDatabase() {
         { permission: Permissions.DASHBOARD_VIEW, scope: Scopes.BRANCH },
         { permission: Permissions.ACCOUNTS_VIEW, scope: Scopes.ALL },
         { permission: Permissions.ACCOUNTS_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.EXPENSE_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.EXPENSE_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.EXPENSE_HEADER_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.INVOICE_VIEW, scope: Scopes.ALL },
         { permission: Permissions.INVOICE_CREATE, scope: Scopes.ALL },
         { permission: Permissions.INVOICE_EDIT, scope: Scopes.ALL },
@@ -130,6 +135,7 @@ export async function seedDatabase() {
         { permission: Permissions.LAB_PURCHASE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
         { permission: Permissions.REPORT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.FINANCE_REPORT_VIEW, scope: Scopes.ALL },
       ],
     },
     // 2. Admin: settings, user, role, cadence, rules, audit: 'all'; Content is 'none' by default. Catalog management is allowed.
@@ -140,10 +146,22 @@ export async function seedDatabase() {
         { permission: Permissions.PIPELINE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.USER_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.ROLE_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.THERAPIST_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.DOCTOR_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.BRANCH_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.ROOM_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.PICKLIST_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.THERAPY_CATALOG_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.PACKAGE_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.LAB_CATALOG_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.COURIER_MANAGE, scope: Scopes.ALL },
+        { permission: Permissions.EXPENSE_HEADER_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.CADENCE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.ASSIGNMENT_RULE_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.IMPORT_RUN, scope: Scopes.ALL },
         { permission: Permissions.AUDIT_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.BACKUP_VIEW, scope: Scopes.ALL },
+        { permission: Permissions.BACKUP_MANAGE, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_VIEW, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_CREATE, scope: Scopes.ALL },
         { permission: Permissions.PRODUCT_EDIT, scope: Scopes.ALL },
@@ -575,6 +593,62 @@ export async function seedDatabase() {
         console.log('✓ Seeded starter permissions for Online Consultation Doctor role');
       }
     }
+
+    // Idempotently backfill newly introduced permissions onto key system roles
+    const ensureRolePermissions = async (roleCode: string, perms: Array<{ permission: string; scope: string }>) => {
+      const role = seededRoles[roleCode];
+      if (!role) return;
+      const existing = await prisma.rolePermission.findMany({ where: { roleId: role.id } });
+      const existingSet = new Set(existing.map((e) => e.permission));
+      const toAdd = perms.filter((p) => !existingSet.has(p.permission));
+      if (toAdd.length > 0) {
+        await prisma.rolePermission.createMany({
+          data: toAdd.map((p) => ({ roleId: role.id, permission: p.permission, scope: p.scope })),
+        });
+        console.log(`✓ Backfilled ${toAdd.length} new permission(s) onto role "${roleCode}"`);
+      }
+    };
+
+    await ensureRolePermissions(
+      Roles.OWNER,
+      Object.values(Permissions).map((p) => ({ permission: p, scope: Scopes.ALL }))
+    );
+    await ensureRolePermissions(Roles.ADMIN, [
+      { permission: Permissions.THERAPIST_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.DOCTOR_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.BRANCH_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.ROOM_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.PICKLIST_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.THERAPY_CATALOG_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.PACKAGE_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.LAB_CATALOG_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.COURIER_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.EXPENSE_HEADER_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.BACKUP_VIEW, scope: Scopes.ALL },
+      { permission: Permissions.BACKUP_MANAGE, scope: Scopes.ALL },
+    ]);
+    await ensureRolePermissions(Roles.PHYSIOTHERAPIST, [
+      { permission: Permissions.PHYSIO_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.PHYSIO_MANAGE, scope: Scopes.BRANCH },
+    ]);
+    await ensureRolePermissions(Roles.ACCOUNTS_PURCHASE_MANAGER, [
+      { permission: Permissions.EXPENSE_VIEW, scope: Scopes.ALL },
+      { permission: Permissions.EXPENSE_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.EXPENSE_HEADER_MANAGE, scope: Scopes.ALL },
+      { permission: Permissions.FINANCE_REPORT_VIEW, scope: Scopes.ALL },
+    ]);
+    await ensureRolePermissions(Roles.CENTER_HEAD, [
+      { permission: Permissions.CAMP_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.CAMP_MANAGE, scope: Scopes.BRANCH },
+      { permission: Permissions.PATIENT_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.PHYSIO_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.PHYSIO_MANAGE, scope: Scopes.BRANCH },
+      { permission: Permissions.LAB_STOCK_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.LAB_STOCK_MANAGE, scope: Scopes.BRANCH },
+      { permission: Permissions.EXPENSE_VIEW, scope: Scopes.BRANCH },
+      { permission: Permissions.EXPENSE_MANAGE, scope: Scopes.BRANCH },
+      { permission: Permissions.FINANCE_REPORT_VIEW, scope: Scopes.BRANCH },
+    ]);
   }
 
   // 4. Seed Demo Users (Skipped if database already has users/production account)

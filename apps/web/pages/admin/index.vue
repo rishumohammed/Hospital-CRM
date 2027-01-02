@@ -41,14 +41,14 @@
           + Add New Therapist
         </button>
         <button
-          v-if="activeTab === 'doctors' && canManageSettings"
+          v-if="activeTab === 'doctors' && canManageDoctors"
           @click="openCreateDoctorModal"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add New Doctor
         </button>
         <button
-          v-if="activeTab === 'branches' && canManageSettings"
+          v-if="activeTab === 'branches' && canManageBranches"
           @click="openCreateBranchModal"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
@@ -63,35 +63,35 @@
           {{ savingSettings ? 'Saving...' : 'Save Settings' }}
         </button>
         <button
-          v-if="activeTab === 'couriers' && canManageSettings"
+          v-if="activeTab === 'couriers' && canManageCouriers"
           @click="openCreateCourierModal"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add Courier Partner
         </button>
         <button
-          v-if="activeTab === 'expense_headers' && canManageSettings"
+          v-if="activeTab === 'expense_headers' && canManageExpenseHeaders"
           @click="openCreateExpenseHeader"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add Expense Header
         </button>
         <button
-          v-if="activeTab === 'therapy_catalog' && canManageSettings"
+          v-if="activeTab === 'therapy_catalog' && canManageTherapyCatalog"
           @click="openCreateTherapy"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add Therapy
         </button>
         <button
-          v-if="activeTab === 'treatment_packages' && canManageSettings"
+          v-if="activeTab === 'treatment_packages' && canManagePackages"
           @click="openCreatePackage"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
           + Add Package
         </button>
         <button
-          v-if="activeTab === 'lab_tests' && canManageSettings"
+          v-if="activeTab === 'lab_tests' && canManageLabTests"
           @click="openCreateLabTest"
           class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition-all shadow-teal-600/20 active:scale-95"
         >
@@ -541,7 +541,7 @@
     </div>
 
     <!-- TAB: DOCTORS DIRECTORY (AGAINST DEPARTMENTS) -->
-    <div v-if="activeTab === 'doctors' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'doctors' && canManageDoctors" class="space-y-4">
       <!-- Search, Department Filter, and Metrics -->
       <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -687,7 +687,7 @@
     </div>
 
     <!-- TAB: HOSPITAL BRANCHES -->
-    <div v-if="activeTab === 'branches' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'branches' && canManageBranches" class="space-y-4">
       <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="relative max-w-sm w-full">
@@ -940,7 +940,7 @@
     </div>
 
     <!-- TAB: COURIER PARTNERS -->
-    <div v-if="activeTab === 'couriers' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'couriers' && canManageCouriers" class="space-y-4">
       <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -1040,7 +1040,7 @@
     </div>
 
     <!-- TAB: EXPENSE HEADERS -->
-    <div v-if="activeTab === 'expense_headers' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'expense_headers' && canManageExpenseHeaders" class="space-y-4">
       <div v-if="showExpenseHeaderForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingExpenseHeaderId ? 'Edit Expense Header' : 'New Expense Header' }}</h3>
@@ -1107,7 +1107,7 @@
     </div>
 
     <!-- TAB: THERAPY CATALOG -->
-    <div v-if="activeTab === 'therapy_catalog' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'therapy_catalog' && canManageTherapyCatalog" class="space-y-4">
       <div v-if="showTherapyForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingTherapyId ? 'Edit Therapy' : 'New Therapy Service' }}</h3>
@@ -1194,7 +1194,7 @@
     </div>
 
     <!-- TAB: TREATMENT PACKAGES -->
-    <div v-if="activeTab === 'treatment_packages' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'treatment_packages' && canManagePackages" class="space-y-4">
       <div v-if="showPackageForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingPackageId ? 'Edit Treatment Package' : 'New Treatment Package' }}</h3>
@@ -1318,7 +1318,7 @@
     </div>
 
     <!-- TAB: LAB TESTS CATALOG -->
-    <div v-if="activeTab === 'lab_tests' && canManageSettings" class="space-y-4">
+    <div v-if="activeTab === 'lab_tests' && canManageLabTests" class="space-y-4">
       <div v-if="showLabTestForm" class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ editingLabTestId ? 'Edit Lab Test' : 'New Lab Test / Scan' }}</h3>
@@ -2733,7 +2733,7 @@
     </div>
 
     <!-- TAB: ROOMS & BEDS MANAGEMENT -->
-    <div v-if="activeTab === 'rooms' && canManageSettings" class="space-y-6">
+    <div v-if="activeTab === 'rooms' && canManageRooms" class="space-y-6">
       <!-- Sub-View Switcher -->
       <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
         <button
@@ -4671,6 +4671,7 @@ const userRoleCode = computed(() => {
 
 const canManagePicklists = computed(() => {
   const role = userRoleCode.value;
+  if (authStore.hasPermission('picklist.manage')) return true;
   if (['telecaller_manager', 'support_telecaller', 'caller', 'doctor', 'admission_specialist', 'aftercare_executive'].includes(role)) {
     return false;
   }
@@ -4694,11 +4695,22 @@ const canManageSettings = computed(() => {
   return ['owner', 'admin', 'center_head'].includes(role) || authStore.hasPermission('settings.manage');
 });
 
+const canManageDoctors = computed(() => canManageSettings.value || authStore.hasPermission('doctor.manage'));
+const canManageBranches = computed(() => canManageSettings.value || authStore.hasPermission('branch.manage'));
+const canManageRooms = computed(() => canManageSettings.value || authStore.hasPermission('room.manage'));
+const canManageCouriers = computed(() => canManageSettings.value || authStore.hasPermission('courier.manage'));
+const canManageExpenseHeaders = computed(() => canManageSettings.value || authStore.hasPermission('expense_header.manage'));
+const canManageTherapyCatalog = computed(() => canManageSettings.value || authStore.hasPermission('therapy_catalog.manage'));
+const canManagePackages = computed(() => canManageSettings.value || authStore.hasPermission('package.manage'));
+const canManageLabTests = computed(() => canManageSettings.value || authStore.hasPermission('lab_catalog.manage'));
+
 const canManageTherapists = computed(() => {
   return (
     canManageUsers.value ||
     canManageSettings.value ||
+    authStore.hasPermission('therapist.manage') ||
     authStore.hasPermission('therapy.manage') ||
+    authStore.hasPermission('physio.manage') ||
     authStore.hasPermission('schedule.manage')
   );
 });
@@ -4713,6 +4725,7 @@ const canManageBackups = computed(() => {
   return (
     ['owner', 'admin', 'super_admin'].includes(role) ||
     authStore.hasPermission('settings.manage') ||
+    authStore.hasPermission('backup.view') ||
     authStore.hasPermission('backup.manage')
   );
 });
@@ -4735,16 +4748,16 @@ const tabList = computed(() => {
   if (canManageUsers.value) list.push({ id: 'users', label: 'Users Directory', description: 'Create staff accounts, assign roles, branches, and operational teams.', icon: 'i-heroicons-users', group: 'Staff & Access' });
   if (canManageRoles.value) list.push({ id: 'roles', label: 'Roles & Permissions', description: 'Configure system roles, module permissions, and phone masking.', icon: 'i-heroicons-shield-check', group: 'Staff & Access' });
   if (canManageTherapists.value) list.push({ id: 'therapists', label: 'Therapists Directory', description: 'Manage therapy & physiotherapy staff profiles (no login account required).', icon: 'i-heroicons-sparkles', group: 'Staff & Access' });
-  if (canManageSettings.value) list.push({ id: 'doctors', label: 'Doctors Directory', description: 'Manage treating doctors, departments, and consultation schedules.', icon: 'i-heroicons-user-plus', group: 'Staff & Access' });
-  if (canManageSettings.value) list.push({ id: 'branches', label: 'Hospital Branches', description: 'Configure hospital branches, GSTIN details, and campus hours.', icon: 'i-heroicons-building-office-2', group: 'Hospital & Clinical' });
-  if (canManageSettings.value) list.push({ id: 'rooms', label: 'Rooms & Beds', description: 'Manage room types, wards/rooms, and live bed availability.', icon: 'i-heroicons-home-modern', group: 'Hospital & Clinical' });
+  if (canManageDoctors.value) list.push({ id: 'doctors', label: 'Doctors Directory', description: 'Manage treating doctors, departments, and consultation schedules.', icon: 'i-heroicons-user-plus', group: 'Staff & Access' });
+  if (canManageBranches.value) list.push({ id: 'branches', label: 'Hospital Branches', description: 'Configure hospital branches, GSTIN details, and campus hours.', icon: 'i-heroicons-building-office-2', group: 'Hospital & Clinical' });
+  if (canManageRooms.value) list.push({ id: 'rooms', label: 'Rooms & Beds', description: 'Manage room types, wards/rooms, and live bed availability.', icon: 'i-heroicons-home-modern', group: 'Hospital & Clinical' });
   if (canManagePipelines.value) list.push({ id: 'pipelines', label: 'Pipelines', description: 'Customize clinical pathways, stage labels, ordering, and role access.', icon: 'i-heroicons-view-columns', group: 'Hospital & Clinical' });
   if (canManagePicklists.value) list.push({ id: 'picklists', label: 'Master Picklists', description: 'Manage departments, lead sources, decline reasons, and closure codes.', icon: 'i-heroicons-list-bullet', group: 'Hospital & Clinical' });
-  if (canManageSettings.value) list.push({ id: 'therapy_catalog', label: 'Therapy Catalog', description: 'Manage therapy services, durations, fees, and GST rates.', icon: 'i-heroicons-sparkles', group: 'Hospital & Clinical' });
-  if (canManageSettings.value) list.push({ id: 'treatment_packages', label: 'Treatment Packages', description: 'Configure reusable treatment & IPD/OPD billing packages.', icon: 'i-heroicons-rectangle-stack', group: 'Hospital & Clinical' });
-  if (canManageSettings.value) list.push({ id: 'lab_tests', label: 'Lab Tests Catalog', description: 'Manage diagnostic lab tests, scans, categories, and default fees.', icon: 'i-heroicons-beaker', group: 'Hospital & Clinical' });
-  if (canManageSettings.value) list.push({ id: 'couriers', label: 'Courier Partners', description: 'Configure shipping & courier partners for product fulfillment.', icon: 'i-heroicons-truck', group: 'Operations & System' });
-  if (canManageSettings.value) list.push({ id: 'expense_headers', label: 'Expense Headers', description: 'Manage expense categories & headers used in Finance.', icon: 'i-heroicons-receipt-percent', group: 'Operations & System' });
+  if (canManageTherapyCatalog.value) list.push({ id: 'therapy_catalog', label: 'Therapy Catalog', description: 'Manage therapy services, durations, fees, and GST rates.', icon: 'i-heroicons-sparkles', group: 'Hospital & Clinical' });
+  if (canManagePackages.value) list.push({ id: 'treatment_packages', label: 'Treatment Packages', description: 'Configure reusable treatment & IPD/OPD billing packages.', icon: 'i-heroicons-rectangle-stack', group: 'Hospital & Clinical' });
+  if (canManageLabTests.value) list.push({ id: 'lab_tests', label: 'Lab Tests Catalog', description: 'Manage diagnostic lab tests, scans, categories, and default fees.', icon: 'i-heroicons-beaker', group: 'Hospital & Clinical' });
+  if (canManageCouriers.value) list.push({ id: 'couriers', label: 'Courier Partners', description: 'Configure shipping & courier partners for product fulfillment.', icon: 'i-heroicons-truck', group: 'Operations & System' });
+  if (canManageExpenseHeaders.value) list.push({ id: 'expense_headers', label: 'Expense Headers', description: 'Manage expense categories & headers used in Finance.', icon: 'i-heroicons-receipt-percent', group: 'Operations & System' });
   if (canManageSettings.value) list.push({ id: 'settings', label: 'System Settings', description: 'Configure SLA thresholds, GST defaults, and hospital preferences.', icon: 'i-heroicons-cog-6-tooth', group: 'Operations & System' });
   if (canViewAudit.value) list.push({ id: 'audit', label: 'Audit Logs', description: 'Review immutable security, role, and clinical activity audit trails.', icon: 'i-heroicons-document-text', group: 'Operations & System' });
   if (canManageBackups.value) list.push({ id: 'backups', label: 'Database & Backups', description: 'Create manual database snapshots and manage backup history.', icon: 'i-heroicons-circle-stack', group: 'Operations & System' });

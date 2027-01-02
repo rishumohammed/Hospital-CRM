@@ -322,6 +322,7 @@ const reportsList = [
 
 const visibleReports = computed(() => {
   const hasClinicalReport = authStore.hasPermission('report.view');
+  const hasFinanceReport = authStore.hasPermission('finance_report.view') || hasClinicalReport;
   const hasProductReport = authStore.hasPermission('product_report.view') || authStore.hasPermission('order.view');
   const hasFollowupReport = authStore.hasPermission('followup.report');
 
@@ -331,6 +332,9 @@ const visibleReports = computed(() => {
     }
     if (isProductStaff.value && !['pharmacy', 'telecaller'].includes(r.category)) {
       return false;
+    }
+    if (r.id === 'financial-year' || r.id === 'gst-summary' || r.id === 'executive-mis') {
+      return hasFinanceReport;
     }
     if (r.category === 'pharmacy' && !hasProductReport && !hasClinicalReport) return false;
     if (r.category === 'therapy' && !hasFollowupReport && !hasClinicalReport) return false;

@@ -104,6 +104,8 @@ export const labStockRoutes: FastifyPluginAsync = async (fastify) => {
         preHandler: [
           requirePermission(
             [
+              Permissions.LAB_STOCK_VIEW,
+              Permissions.LAB_STOCK_MANAGE,
               Permissions.LAB_VIEW,
               Permissions.CASE_VIEW,
               Permissions.LAB_PURCHASE_VIEW,
@@ -146,7 +148,10 @@ export const labStockRoutes: FastifyPluginAsync = async (fastify) => {
               Permissions.LAB_PURCHASE_VIEW,
               Permissions.LAB_PURCHASE_CREATE,
               Permissions.LAB_PURCHASE_MANAGE,
+              Permissions.LAB_STOCK_VIEW,
+              Permissions.LAB_STOCK_MANAGE,
               Permissions.LAB_VIEW,
+              Permissions.LAB_STOCK_MANAGE,
               Permissions.LAB_MANAGE,
               Permissions.CASE_VIEW,
             ],
@@ -174,7 +179,7 @@ export const labStockRoutes: FastifyPluginAsync = async (fastify) => {
       {
         preHandler: [
           requirePermission(
-            [Permissions.LAB_MANAGE, Permissions.CASE_EDIT, Permissions.LAB_PURCHASE_CREATE, Permissions.LAB_PURCHASE_MANAGE],
+            [Permissions.LAB_STOCK_MANAGE, Permissions.LAB_MANAGE, Permissions.CASE_EDIT, Permissions.LAB_PURCHASE_CREATE, Permissions.LAB_PURCHASE_MANAGE],
             'case'
           ),
         ],

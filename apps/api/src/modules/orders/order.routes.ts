@@ -368,7 +368,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/admin/couriers',
     {
-      preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)],
+      preHandler: [requirePermission([Permissions.COURIER_MANAGE, Permissions.SETTINGS_MANAGE])],
       schema: {
         description: 'Get all courier partners including inactive for admin management',
         tags: ['Orders & Fulfillment'],
@@ -385,7 +385,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     '/admin/couriers',
     {
-      preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)],
+      preHandler: [requirePermission([Permissions.COURIER_MANAGE, Permissions.SETTINGS_MANAGE])],
       schema: {
         description: 'Create a new courier partner',
         tags: ['Orders & Fulfillment'],
@@ -422,7 +422,7 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     '/admin/couriers/:id',
     {
-      preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)],
+      preHandler: [requirePermission([Permissions.COURIER_MANAGE, Permissions.SETTINGS_MANAGE])],
       schema: {
         description: 'Update a courier partner',
         tags: ['Orders & Fulfillment'],

@@ -210,7 +210,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/accounts/expenses',
-      { preHandler: [requirePermission(Permissions.ACCOUNTS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
       async (req, reply) => {
         const parsed = createExpenseSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -228,7 +228,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.delete(
       '/accounts/expenses/:id',
-      { preHandler: [requirePermission(Permissions.ACCOUNTS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_MANAGE, Permissions.ACCOUNTS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const expenseId = parseInt(id, 10);
@@ -242,7 +242,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.get(
       '/accounts/expenses',
-      { preHandler: [requirePermission(Permissions.ACCOUNTS_VIEW)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_VIEW, Permissions.ACCOUNTS_VIEW])] },
       async (req, reply) => {
         const query = req.query as Record<string, string>;
         const result = await listExpenses(
@@ -271,7 +271,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.post(
       '/expense-headers',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_HEADER_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = createExpenseHeaderSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -289,7 +289,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.patch(
       '/expense-headers/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_HEADER_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const headerId = parseInt(id, 10);
@@ -312,7 +312,7 @@ export const financeRoutes: FastifyPluginAsync = async (fastify) => {
 
     authGroup.delete(
       '/expense-headers/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.EXPENSE_HEADER_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const headerId = parseInt(id, 10);

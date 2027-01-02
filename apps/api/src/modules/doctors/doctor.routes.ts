@@ -26,8 +26,9 @@ async function requireDoctorManage(request: FastifyRequest, reply: FastifyReply)
 
   const user = request.user!;
   const hasRole = ALLOWED_MANAGE_ROLES.includes(user.roleCode as any);
-  const scope = getEffectiveScope(user, Permissions.SETTINGS_MANAGE);
-  const hasPerm = scope && scope !== 'none';
+  const doctorScope = getEffectiveScope(user, Permissions.DOCTOR_MANAGE);
+  const settingsScope = getEffectiveScope(user, Permissions.SETTINGS_MANAGE);
+  const hasPerm = (doctorScope && doctorScope !== 'none') || (settingsScope && settingsScope !== 'none');
 
   if (!hasRole && !hasPerm) {
     return reply.status(403).send({

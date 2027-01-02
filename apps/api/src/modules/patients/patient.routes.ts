@@ -11,7 +11,7 @@ export const patientRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     // 1. List Patients (Centralized Directory)
     authGroup.get(
       '/patients',
-      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.VISIT_VIEW, Permissions.LEAD_VIEW], 'case')] },
+      { preHandler: [requirePermission([Permissions.PATIENT_VIEW, Permissions.CASE_VIEW, Permissions.VISIT_VIEW, Permissions.LEAD_VIEW], 'case')] },
       async (req, reply) => {
         const query = req.query as any;
         const result = await listPatients(
@@ -31,7 +31,7 @@ export const patientRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     // 2. Get Comprehensive Lifetime Patient Dossier
     authGroup.get(
       '/patients/:id',
-      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.VISIT_VIEW, Permissions.LEAD_VIEW], 'case')] },
+      { preHandler: [requirePermission([Permissions.PATIENT_VIEW, Permissions.CASE_VIEW, Permissions.VISIT_VIEW, Permissions.LEAD_VIEW], 'case')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const patientId = parseInt(id, 10);

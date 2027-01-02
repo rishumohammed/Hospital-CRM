@@ -31,14 +31,13 @@
           <span>Export CSV</span>
         </button>
 
-        <button
-          type="button"
-          @click="openOrderLabModal"
-          class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95 cursor-pointer"
+        <NuxtLink
+          to="/labs/new"
+          class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-semibold text-xs transition-all shadow-md shadow-teal-500/20 flex items-center gap-1.5 active:scale-95"
         >
           <span class="text-base leading-none font-bold">+</span>
           <span>Order Investigation</span>
-        </button>
+        </NuxtLink>
       </div>
     </div>
 
@@ -853,68 +852,123 @@
             </div>
           </div>
 
-          <!-- Test Name -->
-          <div>
-            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Test / Scan Name *
-            </label>
-            <select
-              v-model="orderForm.testName"
-              @change="onLabTestSelected"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500"
-            >
-              <option value="" disabled>-- Select Test / Scan --</option>
-              <option v-for="lt in labTestsCatalog" :key="lt.id" :value="lt.name">
-                {{ lt.name }}{{ lt.subTests?.length ? ` (${lt.subTests.length} sub-tests)` : '' }}
-              </option>
-            </select>
-          </div>
-
-          <div
-            v-if="selectedOrderCatalogSubTests.length > 0"
-            class="rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/20 p-3 space-y-2"
-          >
+          <!-- Multi-Test Picker -->
+          <div class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-teal-900 dark:text-teal-200">
-                Included Sub-Tests ({{ selectedOrderSubTestNames.length }} / {{ selectedOrderCatalogSubTests.length }})
+              <label class="block font-semibold text-slate-700 dark:text-slate-300">
+                Tests / Scans *
+              </label>
+              <span v-if="selectedOrderTests.length > 0" class="text-xs font-semibold text-teal-700 dark:text-teal-400">
+                {{ selectedOrderTests.length }} selected · Total ₹{{ selectedOrderTotal.toFixed(2) }}
               </span>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  @click="selectAllOrderSubTests"
-                  class="text-[11px] font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                v-model="labTestPickerSearch"
+                type="text"
+                placeholder="Search test / scan name..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+              />
+              <select
+                v-model="pendingTestToAdd"
+                @change="addOrderTest"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+              >
+                <option value="" disabled>+ Add Test / Scan...</option>
+                <option
+                  v-for="lt in filteredLabTestsForPicker"
+                  :key="lt.id"
+                  :value="lt.name"
+                  :disabled="isOrderTestSelected(lt.name)"
                 >
-                  Select All
-                </button>
-                <span class="text-slate-300 dark:text-slate-600">|</span>
-                <button
-                  type="button"
-                  @click="deselectAllOrderSubTests"
-                  class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:underline"
+                  {{ lt.name }} (₹{{ Number(lt.price || 0).toFixed(0) }}){{ lt.subTests?.length ? ` · ${lt.subTests.length} sub-tests` : '' }}{{ isOrderTestSelected(lt.name) ? ' ✓' : '' }}
+                </option>
+              </select>
+            </div>
+
+            <!-- Selected Tests Cards -->
+            <div v-if="selectedOrderTests.length > 0" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <div
+                v-for="(item, idx) in selectedOrderTests"
+                :key="item.testName"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-xs font-semibold text-slate-900 dark:text-slate-100">{{ item.testName }}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 uppercase">
+                        {{ item.category.replace('_', ' ') }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-mono font-semibold text-teal-700 dark:text-teal-400">
+                      ₹{{ Number(item.billingAmount || 0).toFixed(2) }}
+                    </span>
+                    <button
+                      type="button"
+                      @click="removeOrderTest(idx)"
+                      class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                      title="Remove test"
+                    >
+                      <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Sub-tests if panel -->
+                <div
+                  v-if="item.subTests.length > 0"
+                  class="rounded-lg border border-teal-200/80 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/20 p-2.5 space-y-1.5"
                 >
-                  Deselect All
-                </button>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-teal-900 dark:text-teal-200">
+                      Included Sub-Tests ({{ item.selectedSubTestNames.length }} / {{ item.subTests.length }})
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        @click="item.selectedSubTestNames = item.subTests.map((s: any) => s.name)"
+                        class="text-[10px] font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+                      >
+                        Select All
+                      </button>
+                      <span class="text-slate-300 dark:text-slate-600">|</span>
+                      <button
+                        type="button"
+                        @click="item.selectedSubTestNames = []"
+                        class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 hover:underline"
+                      >
+                        Deselect All
+                      </button>
+                    </div>
+                  </div>
+                  <div class="max-h-32 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 pr-1">
+                    <label
+                      v-for="sub in item.subTests"
+                      :key="sub.id"
+                      class="flex items-start gap-1.5 rounded border border-white/80 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/60 px-2 py-1 text-[11px] cursor-pointer"
+                    >
+                      <input
+                        v-model="item.selectedSubTestNames"
+                        type="checkbox"
+                        :value="sub.name"
+                        class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                      />
+                      <span class="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200">{{ sub.name }}</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
-              <label
-                v-for="sub in selectedOrderCatalogSubTests"
-                :key="sub.id"
-                class="flex items-start gap-2 rounded-lg border border-white/80 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-xs cursor-pointer hover:border-teal-300 dark:hover:border-teal-700"
-              >
-                <input
-                  v-model="selectedOrderSubTestNames"
-                  type="checkbox"
-                  :value="sub.name"
-                  class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                />
-                <span class="min-w-0 flex-1">
-                  <span class="block font-medium text-slate-800 dark:text-slate-200 truncate">{{ sub.name }}</span>
-                  <span v-if="sub.unit || sub.referenceRange" class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                    {{ [sub.unit, sub.referenceRange].filter(Boolean).join(' • ') }}
-                  </span>
-                </span>
-              </label>
+
+            <div
+              v-else
+              class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-400"
+            >
+              Select one or more tests from the dropdown above to add them to this order.
             </div>
           </div>
 
@@ -946,7 +1000,7 @@
             :disabled="savingOrder"
             class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs shadow-md shadow-teal-600/20 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
-            {{ savingOrder ? 'Placing Order...' : 'Confirm Lab Order' }}
+            {{ savingOrder ? 'Placing Order...' : (selectedOrderTests.length > 1 ? `Confirm Lab Order (${selectedOrderTests.length} Tests)` : 'Confirm Lab Order') }}
           </button>
         </div>
       </div>
@@ -1636,19 +1690,55 @@ async function submitLabUpdate() {
   }
 }
 
-const selectedOrderSubTestNames = ref<string[]>([]);
-
-const selectedOrderCatalogSubTests = computed(() => {
-  const found = labTestsCatalog.value.find((lt) => lt.name === orderForm.value.testName);
-  return Array.isArray(found?.subTests) ? found.subTests : [];
-});
-
-function selectAllOrderSubTests() {
-  selectedOrderSubTestNames.value = selectedOrderCatalogSubTests.value.map((s: any) => s.name);
+interface SelectedOrderTestItem {
+  testName: string;
+  category: string;
+  billingAmount: number;
+  sacCode: string;
+  gstRate: number;
+  subTests: any[];
+  selectedSubTestNames: string[];
 }
 
-function deselectAllOrderSubTests() {
-  selectedOrderSubTestNames.value = [];
+const labTestPickerSearch = ref('');
+const pendingTestToAdd = ref('');
+const selectedOrderTests = ref<SelectedOrderTestItem[]>([]);
+
+const filteredLabTestsForPicker = computed(() => {
+  const q = labTestPickerSearch.value.trim().toLowerCase();
+  if (!q) return labTestsCatalog.value;
+  return labTestsCatalog.value.filter((lt) => (lt.name || '').toLowerCase().includes(q));
+});
+
+const selectedOrderTotal = computed(() =>
+  selectedOrderTests.value.reduce((sum, t) => sum + Number(t.billingAmount || 0), 0)
+);
+
+function isOrderTestSelected(testName: string) {
+  return selectedOrderTests.value.some((t) => t.testName === testName);
+}
+
+function addOrderTest() {
+  const name = pendingTestToAdd.value;
+  if (!name) return;
+  pendingTestToAdd.value = '';
+  if (isOrderTestSelected(name)) return;
+  const found = labTestsCatalog.value.find((lt) => lt.name === name);
+  if (!found) return;
+  const subTests = Array.isArray(found.subTests) ? found.subTests : [];
+  selectedOrderTests.value.push({
+    testName: found.name,
+    category: found.category || 'blood_test',
+    billingAmount: Number(found.price || 0),
+    sacCode: found.sacCode || '999312',
+    gstRate: Number(found.gstRate || 0),
+    subTests,
+    selectedSubTestNames: subTests.map((s: any) => s.name),
+  });
+}
+
+function removeOrderTest(index: number) {
+  selectedOrderTests.value.splice(index, 1);
 }
 
 async function fetchLabTestsCatalog() {
@@ -1664,21 +1754,6 @@ async function fetchLabTestsCatalog() {
   }
 }
 
-function onLabTestSelected() {
-  const found = labTestsCatalog.value.find((lt) => lt.name === orderForm.value.testName);
-  if (found) {
-    orderForm.value.category = found.category || 'blood_test';
-    orderForm.value.billingAmount = Number(found.price || 0);
-    orderForm.value.sacCode = found.sacCode || '999312';
-    orderForm.value.gstRate = Number(found.gstRate || 0);
-    selectedOrderSubTestNames.value = Array.isArray(found.subTests)
-      ? found.subTests.map((s: any) => s.name)
-      : [];
-  } else {
-    selectedOrderSubTestNames.value = [];
-  }
-}
-
 const orderPatientMode = ref<'existing' | 'walk_in'>('existing');
 const walkInLabForm = ref({
   name: '',
@@ -1688,7 +1763,9 @@ const walkInLabForm = ref({
 async function openOrderLabModal() {
   orderPatientMode.value = 'existing';
   walkInLabForm.value = { name: '', mobile: '' };
-  selectedOrderSubTestNames.value = [];
+  labTestPickerSearch.value = '';
+  pendingTestToAdd.value = '';
+  selectedOrderTests.value = [];
   await fetchLabTestsCatalog();
   selectedCaseInfo.value = null;
   caseSearchQuery.value = '';
@@ -1707,12 +1784,11 @@ async function openOrderLabModal() {
   isOrderModalOpen.value = true;
 }
 
-function buildOrderClinicalNotesPayload(): string | undefined {
+function buildOrderClinicalNotesForItem(item: SelectedOrderTestItem): string | undefined {
   const plainNotes = (orderForm.value.clinicalNotes || '').trim();
-  const subTests = selectedOrderCatalogSubTests.value;
-  if (subTests.length > 0 && selectedOrderSubTestNames.value.length > 0) {
-    const selectedSet = new Set(selectedOrderSubTestNames.value);
-    const rows = subTests
+  if (item.subTests.length > 0 && item.selectedSubTestNames.length > 0) {
+    const selectedSet = new Set(item.selectedSubTestNames);
+    const rows = item.subTests
       .filter((s: any) => selectedSet.has(s.name))
       .map((s: any) => ({
         parameter: s.name,
@@ -1745,8 +1821,8 @@ async function submitOrderLab() {
       return;
     }
   }
-  if (!orderForm.value.testName || orderForm.value.testName.length < 2) {
-    alert('Please enter an investigation name.');
+  if (selectedOrderTests.value.length === 0) {
+    alert('Please add at least one test or scan.');
     return;
   }
 
@@ -1764,12 +1840,16 @@ async function submitOrderLab() {
               },
             }
           : { caseId: Number(orderForm.value.caseId) }),
-        testName: orderForm.value.testName,
-        category: orderForm.value.category,
-        provider: orderForm.value.provider,
-        billingAmount: Number(orderForm.value.billingAmount),
-        paymentStatus: orderForm.value.paymentStatus,
-        clinicalNotes: buildOrderClinicalNotesPayload(),
+        tests: selectedOrderTests.value.map((item) => ({
+          testName: item.testName,
+          category: item.category,
+          provider: orderForm.value.provider,
+          billingAmount: Number(item.billingAmount),
+          sacCode: item.sacCode,
+          gstRate: Number(item.gstRate),
+          paymentStatus: orderForm.value.paymentStatus,
+          clinicalNotes: buildOrderClinicalNotesForItem(item),
+        })),
       },
       headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
       credentials: 'include',

@@ -574,7 +574,7 @@ const coreNavItems = computed(() => {
     items.push({ to: '/follow-ups', label: t('nav.dues_followup') || 'Follow-up', icon: 'i-heroicons-clock' });
   }
 
-  if (authStore.hasPermission('lead.view') || authStore.hasPermission('task.view')) {
+  if (authStore.hasPermission('camp.view') || authStore.hasPermission('camp.manage') || authStore.hasPermission('lead.view') || authStore.hasPermission('task.view')) {
     items.push({ to: '/camps', label: 'Camp', icon: 'i-heroicons-megaphone' });
   }
 
@@ -583,7 +583,7 @@ const coreNavItems = computed(() => {
     items.push({ to: '/reception', label: label === 'nav.reception' ? 'Reception' : label, icon: 'i-heroicons-clipboard-document-check' });
   }
 
-  if (authStore.hasPermission('case.view') || authStore.hasPermission('lead.view') || authStore.hasPermission('visit.view')) {
+  if (authStore.hasPermission('patient.view') || authStore.hasPermission('case.view') || authStore.hasPermission('lead.view') || authStore.hasPermission('visit.view')) {
     items.push({ to: '/patients', label: t('nav.patients') || 'Patients', icon: 'i-heroicons-user-circle' });
   }
 
@@ -641,6 +641,8 @@ const labPharmacyNavItems = computed(() => {
 
   if (authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage')) {
     items.push({ to: '/therapy', label: 'Therapy', icon: 'i-heroicons-sparkles' });
+  }
+  if (authStore.hasPermission('physio.view') || authStore.hasPermission('physio.manage') || authStore.hasPermission('therapy.view') || authStore.hasPermission('therapy.manage')) {
     items.push({ to: '/physiotherapy', label: 'Physiotherapy', icon: 'i-heroicons-bolt' });
   }
 
@@ -681,6 +683,8 @@ const financeNavItems = computed(() => {
 
   if (authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
     items.push({ to: '/accounts', label: 'Accounts', icon: 'i-heroicons-banknotes' });
+  }
+  if (authStore.hasPermission('expense.view') || authStore.hasPermission('expense.manage') || authStore.hasPermission('accounts.view') || authStore.hasPermission('accounts.manage')) {
     items.push({ to: '/expenses', label: 'Expenses', icon: 'i-heroicons-receipt-percent' });
   }
   if (authStore.hasPermission('invoice.view') || authStore.hasPermission('invoice.create')) {
@@ -713,6 +717,18 @@ const canAccessAdmin = computed(() => {
     authStore.hasPermission('settings.manage') ||
     authStore.hasPermission('user.manage') ||
     authStore.hasPermission('role.manage') ||
+    authStore.hasPermission('therapist.manage') ||
+    authStore.hasPermission('doctor.manage') ||
+    authStore.hasPermission('branch.manage') ||
+    authStore.hasPermission('room.manage') ||
+    authStore.hasPermission('pipeline.manage') ||
+    authStore.hasPermission('picklist.manage') ||
+    authStore.hasPermission('therapy_catalog.manage') ||
+    authStore.hasPermission('package.manage') ||
+    authStore.hasPermission('lab_catalog.manage') ||
+    authStore.hasPermission('courier.manage') ||
+    authStore.hasPermission('expense_header.manage') ||
+    authStore.hasPermission('backup.view') ||
     authStore.hasPermission('backup.manage') ||
     authStore.hasPermission('audit.view')
   );
@@ -723,6 +739,7 @@ const managementNavItems = computed(() => {
 
   if (
     authStore.hasPermission('report.view') ||
+    authStore.hasPermission('finance_report.view') ||
     authStore.hasPermission('product_report.view') ||
     authStore.hasPermission('followup.report') ||
     authStore.hasPermission('order.view')

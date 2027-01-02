@@ -67,7 +67,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 2. Create Room Type
     authGroup.post(
       '/room-types',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = createRoomTypeSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -101,7 +101,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 3. Update Room Type
     authGroup.patch(
       '/room-types/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -129,7 +129,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 4. Delete Room Type
     authGroup.delete(
       '/room-types/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -200,7 +200,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 6. Create Room (with initial beds)
     authGroup.post(
       '/rooms',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const parsed = createRoomSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -251,7 +251,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 7. Update Room
     authGroup.patch(
       '/rooms/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -285,7 +285,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 8. Delete Room
     authGroup.delete(
       '/rooms/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -304,7 +304,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 9. Add Bed to Room
     authGroup.post(
       '/rooms/:id/beds',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const roomId = parseInt((req.params as any).id, 10);
         if (isNaN(roomId)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -340,7 +340,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 10. Update Bed
     authGroup.patch(
       '/beds/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
@@ -376,7 +376,7 @@ export const roomRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 11. Delete Bed
     authGroup.delete(
       '/beds/:id',
-      { preHandler: [requirePermission(Permissions.SETTINGS_MANAGE)] },
+      { preHandler: [requirePermission([Permissions.ROOM_MANAGE, Permissions.SETTINGS_MANAGE])] },
       async (req, reply) => {
         const id = parseInt((req.params as any).id, 10);
         if (isNaN(id)) return reply.status(400).send({ error: { code: 'INVALID_ID', message: 'Invalid ID' } });
