@@ -47,17 +47,6 @@
         </UButton>
 
         <UButton
-          v-if="caseData && ['plan_given', 'counseling_estimate', 'plan_accepted'].includes(caseData.stage)"
-          @click="openAdvanceModal"
-          color="primary"
-          variant="solid"
-          icon="i-heroicons-arrow-trending-up"
-          class="min-h-[44px]"
-        >
-          {{ t('admission.advance_stage') }}
-        </UButton>
-
-        <UButton
           v-if="canMarkTreatmentCompleted"
           @click="openTreatmentModal"
           color="emerald"
@@ -2700,6 +2689,7 @@ import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '~/stores/auth';
 import { classifyBloodPressure, formatVitalContext, formatDiagnosisType } from '~/utils/bp-helpers';
 import { printProfessionalLabReport } from '~/utils/lab-report-print';
+import CasePackagesTab from '~/components/cases/CasePackagesTab.vue';
 
 const route = useRoute();
 const { t } = useI18n();

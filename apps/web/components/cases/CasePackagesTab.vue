@@ -116,7 +116,7 @@
             <div>
               <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <UIcon name="i-heroicons-lock-closed" class="w-3.5 h-3.5 text-amber-600" />
-                <span>Internal Hospital Expenses &amp; Margin (Staff Only — Hidden from Patient)</span>
+                <span>Case Expenses &amp; Margin (Staff Only — Hidden from Patient)</span>
               </span>
             </div>
             <button
@@ -124,8 +124,28 @@
               @click="openExpenseModal(cp)"
               class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer self-start sm:self-auto"
             >
-              + Log Internal Expense
+              + Add Additional Expense
             </button>
+          </div>
+
+          <!-- Auto-calculated Case Costs + Additional Expenses -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div class="text-[10px] font-semibold uppercase text-slate-400">Therapy &amp; Physio (Auto)</div>
+              <div class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">₹{{ formatMoney(cp.autoCosts?.therapy || 0) }}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div class="text-[10px] font-semibold uppercase text-slate-400">Pharmacy Bills (Auto)</div>
+              <div class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">₹{{ formatMoney(cp.autoCosts?.pharmacy || 0) }}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div class="text-[10px] font-semibold uppercase text-slate-400">Lab Bills (Auto)</div>
+              <div class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">₹{{ formatMoney(cp.autoCosts?.labs || 0) }}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div class="text-[10px] font-semibold uppercase text-slate-400">Additional Expenses</div>
+              <div class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">₹{{ formatMoney(cp.additionalExpensesTotal || 0) }}</div>
+            </div>
           </div>
 
           <div class="grid grid-cols-3 gap-3 text-xs">
@@ -134,7 +154,7 @@
               <div class="text-base font-bold text-slate-900 dark:text-white mt-0.5">₹{{ formatMoney(cp.totalAmount) }}</div>
             </div>
             <div class="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-              <div class="text-[10px] font-semibold uppercase text-slate-400">Expenses Spent</div>
+              <div class="text-[10px] font-semibold uppercase text-slate-400">Total Expenses Spent</div>
               <div class="text-base font-bold text-rose-600 mt-0.5">₹{{ formatMoney(cp.totalExpenses) }}</div>
             </div>
             <div class="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
@@ -258,7 +278,7 @@
     <UModal v-model="showExpenseModal">
       <div class="p-6 space-y-4 bg-white dark:bg-slate-800 rounded-2xl">
         <div class="flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900 dark:text-white">Log Internal Package Expense</h3>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Add Additional Expense</h3>
           <button type="button" @click="showExpenseModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
         </div>
 

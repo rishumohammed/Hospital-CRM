@@ -4,42 +4,99 @@ import { logAudit } from '../audit/audit.service';
 import { createInvoice } from '../finance/invoice.service';
 
 export async function listCasePackages(caseId: number) {
-  const rows = await prisma.casePackage.findMany({
-    where: { caseId },
-    include: {
-      package: {
-        include: { items: true },
-      },
-      invoice: {
-        select: {
-          id: true,
-          invoiceNumber: true,
-          status: true,
-          totalAmount: true,
-          paidAmount: true,
-          balanceDue: true,
-        },
-      },
-      assignedBy: { select: { id: true, name: true } },
-      expenses: {
-        orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
-        include: {
-          recordedBy: { select: { id: true, name: true } },
-        },
-      },
+  const patientCase = await prisma.case.findUnique({
+    where: { id: caseId },
+    select: {
+      leadId: true,
+      patient: { select: { mobileNorm: true } },
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
+
+  const orderOr: any[] = [];
+  if (patientCase?.leadId) orderOr.push({ leadId: patientCase.leadId });
+  if (patientCase?.patient?.mobileNorm) {
+    orderOr.push({ customer: { phoneNorm: patientCase.patient.mobileNorm } });
+  }
+
+  const [rows, therapySessions, scheduledVisits, orders, labs] = await Promise.all([
+    prisma.casePackage.findMany({
+      where: { caseId },
+      include: {
+        package: {
+          include: { items: true },
+        },
+        invoice: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+            balanceDue: true,
+          },
+        },
+        assignedBy: { select: { id: true, name: true } },
+        expenses: {
+          orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
+          include: {
+            recordedBy: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }),
+    prisma.therapySession.findMany({
+      where: { caseId, executionStatus: { not: 'cancelled' } },
+      select: { billingAmount: true },
+    }),
+    prisma.scheduledVisit.findMany({
+      where: { caseId, status: { notIn: ['cancelled', 'missed'] } },
+      include: {
+        therapy: { select: { price: true } },
+        schedule: { include: { therapy: { select: { price: true } } } },
+      },
+    }),
+    orderOr.length > 0
+      ? prisma.order.findMany({
+          where: { status: { not: 'cancelled' }, OR: orderOr },
+          select: { totalAmount: true },
+        })
+      : Promise.resolve([]),
+    prisma.labInvestigation.findMany({
+      where: { caseId },
+      select: { billingAmount: true },
+    }),
+  ]);
+
+  const therapySessionCost = therapySessions.reduce((s, t) => s + Number(t.billingAmount || 0), 0);
+  const visitTherapyCost = scheduledVisits.reduce(
+    (s, v) => s + Number(v.therapy?.price ?? v.schedule?.therapy?.price ?? 0),
+    0
+  );
+  const therapyCost = Number((therapySessionCost + visitTherapyCost).toFixed(2));
+  const pharmacyCost = Number(orders.reduce((s, o) => s + Number(o.totalAmount || 0), 0).toFixed(2));
+  const labCost = Number(labs.reduce((s, l) => s + Number(l.billingAmount || 0), 0).toFixed(2));
+  const totalAuto = Number((therapyCost + pharmacyCost + labCost).toFixed(2));
 
   return rows.map((r) => {
     const totalAmount = Number(r.totalAmount || 0);
-    const totalExpenses = r.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const additionalExpensesTotal = Number(
+      r.expenses.reduce((s, e) => s + Number(e.amount || 0), 0).toFixed(2)
+    );
+    const totalExpenses = Number((totalAuto + additionalExpensesTotal).toFixed(2));
     return {
       ...r,
       dailyRate: Number(r.dailyRate || 0),
       totalAmount,
       gstRate: Number(r.gstRate || 0),
-      totalExpenses: Number(totalExpenses.toFixed(2)),
+      autoCosts: {
+        therapy: therapyCost,
+        pharmacy: pharmacyCost,
+        labs: labCost,
+        totalAuto,
+      },
+      additionalExpensesTotal,
+      totalExpenses,
       netMargin: Number((totalAmount - totalExpenses).toFixed(2)),
     };
   });
