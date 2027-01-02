@@ -223,22 +223,6 @@
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
               <button
-                v-if="canManageLab"
-                type="button"
-                @click="openTxModal(item, 'stock_in')"
-                class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold cursor-pointer"
-              >
-                + In
-              </button>
-              <button
-                v-if="canManageLab"
-                type="button"
-                @click="openTxModal(item, 'consume')"
-                class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 font-semibold cursor-pointer"
-              >
-                - Out
-              </button>
-              <button
                 type="button"
                 @click="openHistoryModal(item)"
                 class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold cursor-pointer"
