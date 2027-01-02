@@ -293,36 +293,70 @@
       </div>
 
       <!-- Printable Diagnostic Laboratory Report (Visible when printing) -->
-      <div class="hidden print:block text-slate-900 bg-white p-4 space-y-6">
-        <!-- Hospital Header -->
-        <div class="border-b-2 border-slate-900 pb-4 flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <img src="/logo.webp" alt="Hospital Logo" class="h-12 w-auto object-contain" />
-            <div>
-              <h1 class="text-xl font-bold uppercase tracking-wide">
-                {{ caseInfo?.branch?.name || "Samad's Elements Hospital" }}
-              </h1>
-              <p v-if="caseInfo?.branch?.address" class="text-xs text-slate-600 mt-0.5">{{ caseInfo.branch.address }}</p>
-            </div>
+      <div class="hidden print:block text-slate-900 bg-white border border-slate-400 text-[11px] leading-snug">
+        <!-- Top Full-Width Title Strip -->
+        <div class="border-b border-slate-400 px-3 py-1.5 bg-slate-50 flex items-center justify-between">
+          <div class="w-36"></div>
+          <div class="text-center">
+            <div class="text-sm font-extrabold uppercase tracking-wider text-slate-900">DIAGNOSTIC LABORATORY REPORT</div>
+            <div class="text-[9px] text-slate-500">Clinical Pathology &amp; Diagnostic Services</div>
           </div>
-          <div class="text-right shrink-0">
-            <h2 class="text-base font-bold uppercase tracking-wider text-teal-800">Diagnostic Lab Report</h2>
-            <p class="text-xs text-slate-600 mt-0.5">Report Date: {{ formatPrintDate(new Date()) }}</p>
+          <div class="w-36 text-right text-[9px] font-bold uppercase text-slate-600">CONFIDENTIAL REPORT</div>
+        </div>
+
+        <!-- Full-Width Hospital Logo, Name, Address & Contact Header -->
+        <div class="border-b border-slate-400 p-3 flex items-center gap-4 bg-white">
+          <img src="/logo.webp" alt="Hospital Logo" class="h-12 w-auto max-w-[140px] object-contain shrink-0" />
+          <div class="space-y-0.5 flex-1 min-w-0">
+            <div class="text-sm font-extrabold uppercase tracking-wide text-slate-900">
+              {{ caseInfo?.branch?.legalName || caseInfo?.branch?.name || "Samad's Elements Treatment And Research Center" }}
+            </div>
+            <div class="text-[10px] font-semibold text-slate-600">
+              Traditional Treatment Centre{{ caseInfo?.branch?.name && caseInfo?.branch?.legalName && caseInfo?.branch?.name !== caseInfo?.branch?.legalName ? ` — ${caseInfo.branch.name}` : '' }}
+            </div>
+            <div class="text-[10px] text-slate-700">
+              {{ caseInfo?.branch?.address || 'Hospital Address Line 1, City, State - PIN' }}
+            </div>
+            <div class="text-[10px] text-slate-600 font-mono">
+              Tel: {{ caseInfo?.branch?.phone || '+91 00000 00000' }} &middot; Email: {{ caseInfo?.branch?.email || 'info@samadselements.com' }}
+            </div>
+            <div class="text-[10px] font-mono text-slate-700">
+              <strong>GSTIN/UIN:</strong> {{ caseInfo?.branch?.gstin || 'Not Configured' }} &middot;
+              <span class="font-sans"><strong>State:</strong> {{ caseInfo?.branch?.state || 'Kerala' }} (<strong>Code:</strong> {{ caseInfo?.branch?.stateCode || '32' }})</span>
+            </div>
           </div>
         </div>
 
-        <!-- Patient Metadata -->
-        <div class="grid grid-cols-2 gap-x-8 gap-y-1.5 text-xs border border-slate-300 rounded-lg p-3.5">
-          <div><span class="font-semibold">Patient Name:</span> {{ caseInfo?.patient?.name || '—' }}</div>
-          <div><span class="font-semibold">UHID:</span> {{ caseInfo?.patient?.patientCode || '—' }}</div>
-          <div>
-            <span class="font-semibold">Age:</span>
-            {{ patientAgeDisplay }}
+        <!-- Patient & Case Metadata Grid -->
+        <div class="grid grid-cols-12 border-b border-slate-400">
+          <div class="col-span-7 p-3 border-r border-slate-400 space-y-0.5">
+            <div class="text-[9px] uppercase font-bold text-slate-500">Patient Details</div>
+            <div class="font-bold text-xs text-slate-900">{{ caseInfo?.patient?.name || '—' }}</div>
+            <div class="text-[10px] text-slate-700">
+              <strong>UHID:</strong> {{ caseInfo?.patient?.patientCode || '—' }} &middot;
+              <strong>Age:</strong> {{ patientAgeDisplay }}
+            </div>
+            <div class="text-[10px] font-mono text-slate-700">
+              <strong>Mobile:</strong> {{ caseInfo?.patient?.mobileNorm || '—' }}
+            </div>
           </div>
-          <div><span class="font-semibold">Case ID:</span> #{{ caseId }}</div>
-          <div><span class="font-semibold">Mobile:</span> {{ caseInfo?.patient?.mobileNorm || '—' }}</div>
-          <div><span class="font-semibold">Prescribed By:</span> {{ doctorDisplayName }}</div>
+          <div class="col-span-5 grid grid-cols-2 text-[10px]">
+            <div class="p-2 border-b border-r border-slate-300">
+              <div class="text-[9px] text-slate-500 uppercase">Case ID</div>
+              <div class="font-mono font-bold">#{{ caseId }}</div>
+            </div>
+            <div class="p-2 border-b border-slate-300">
+              <div class="text-[9px] text-slate-500 uppercase">Report Date</div>
+              <div class="font-semibold">{{ formatPrintDate(new Date()) }}</div>
+            </div>
+            <div class="p-2 col-span-2">
+              <div class="text-[9px] text-slate-500 uppercase">Prescribed By</div>
+              <div class="font-semibold">{{ doctorDisplayName }}</div>
+            </div>
+          </div>
         </div>
+
+        <div class="p-4 space-y-5">
 
         <!-- Printable Test Sections -->
         <div v-for="lab in printableLabs" :key="`print-${lab.id}`" class="space-y-2 break-inside-avoid">
@@ -368,6 +402,7 @@
           <div class="border-t border-slate-400 pt-1.5 w-48 text-center">
             Authorized Signatory / Doctor
           </div>
+        </div>
         </div>
       </div>
     </template>
@@ -681,7 +716,7 @@ async function saveSingleLab(labId: number) {
   saveBanner.value = '';
   try {
     await persistLab(lab);
-    saveBanner.value = `Saved report for ${lab.testName}.`;
+    await navigateTo(`/labs/${lab.id}`);
   } catch (err: any) {
     alert(err?.data?.error?.message || err?.message || 'Failed to save lab report.');
   } finally {
@@ -698,10 +733,13 @@ async function saveAllReports(andPrint: boolean) {
         await persistLab(lab);
       }
     }
-    saveBanner.value = 'All entered lab test results saved.';
     if (andPrint) {
+      saveBanner.value = 'All entered lab test results saved.';
       await nextTick();
       window.print();
+    } else {
+      const target = route.query.labId ? `/labs/${route.query.labId}` : '/labs';
+      await navigateTo(target);
     }
   } catch (err: any) {
     alert(err?.data?.error?.message || err?.message || 'Failed to save lab reports.');

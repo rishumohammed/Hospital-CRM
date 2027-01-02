@@ -262,6 +262,181 @@ export async function orderLabInvestigation(
   return lab;
 }
 
+export async function orderCombinedLabInvestigation(
+  caseId: number,
+  items: OrderLabInput[],
+  user: UserContext,
+  ip?: string,
+  userAgent?: string
+): Promise<any> {
+  if (items.length === 1) {
+    return orderLabInvestigation(caseId, items[0], user, ip, userAgent);
+  }
+
+  const patientCase = await prisma.case.findFirst({
+    where: {
+      id: caseId,
+      archivedAt: null,
+      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+    },
+    include: { patient: true },
+  });
+
+  if (!patientCase) {
+    const err = new Error('Case not found or access denied');
+    (err as any).statusCode = 404;
+    throw err;
+  }
+
+  const names = items.map((i) => i.testName.trim()).filter(Boolean);
+  const joined = names.join(', ');
+  const combinedTestName =
+    joined.length <= 145
+      ? joined
+      : `${names[0].slice(0, 110)} + ${names.length - 1} more`;
+
+  const uniqueCategories = Array.from(new Set(items.map((i) => i.category || 'blood_test')));
+  const combinedCategory = uniqueCategories.length === 1 ? uniqueCategories[0] : 'other';
+
+  let totalBilling = 0;
+  let totalTaxable = 0;
+  let totalCgst = 0;
+  let totalSgst = 0;
+  let totalIgst = 0;
+  let totalTax = 0;
+
+  const testEntries: any[] = [];
+  const allRows: any[] = [];
+  let impression = '';
+
+  for (const item of items) {
+    const rawAmount = Number(item.billingAmount || 0);
+    const gstRate = Number(item.gstRate || 0);
+    const taxInclusive = item.taxInclusive !== false;
+    const gst = calculateLineGst({
+      unitPrice: rawAmount,
+      quantity: 1,
+      gstRate,
+      taxInclusive,
+      isInterState: false,
+    });
+
+    totalBilling += gst.lineTotal;
+    totalTaxable += gst.taxableAmount;
+    totalCgst += gst.cgstAmount;
+    totalSgst += gst.sgstAmount;
+    totalIgst += gst.igstAmount;
+    totalTax += gst.totalTax;
+
+    let itemRows: any[] = [];
+    if (item.clinicalNotes) {
+      try {
+        const parsed = JSON.parse(item.clinicalNotes);
+        if (parsed && parsed.format === 'lab_report_v1' && Array.isArray(parsed.rows)) {
+          itemRows = parsed.rows.map((r: any) => ({
+            ...r,
+            group: item.testName.trim(),
+          }));
+          if (!impression && parsed.impression) {
+            impression = String(parsed.impression).trim();
+          }
+        } else if (!impression) {
+          impression = String(item.clinicalNotes).trim();
+        }
+      } catch {
+        if (!impression) impression = String(item.clinicalNotes).trim();
+      }
+    }
+
+    if (itemRows.length === 0) {
+      itemRows = [
+        {
+          group: item.testName.trim(),
+          parameter: item.testName.trim(),
+          value: '',
+          unit: '',
+          referenceRange: '',
+          flag: 'Normal',
+        },
+      ];
+    }
+
+    allRows.push(...itemRows);
+    testEntries.push({
+      testName: item.testName.trim(),
+      category: item.category || 'blood_test',
+      billingAmount: gst.lineTotal,
+      sacCode: item.sacCode || '999312',
+      gstRate,
+      rows: itemRows,
+    });
+  }
+
+  const combinedClinicalNotes = JSON.stringify({
+    format: 'lab_report_v1',
+    isMultiTest: true,
+    tests: testEntries,
+    rows: allRows,
+    impression,
+  });
+
+  const first = items[0];
+  const lab = await prisma.labInvestigation.create({
+    data: {
+      caseId,
+      testName: combinedTestName,
+      category: combinedCategory,
+      orderedById: user.id,
+      status: 'ordered',
+      billingAmount: Number(totalBilling.toFixed(2)),
+      sacCode: first.sacCode || '999312',
+      gstRate: Number(first.gstRate || 0),
+      taxInclusive: first.taxInclusive !== false,
+      taxableAmount: Number(totalTaxable.toFixed(2)),
+      cgstAmount: Number(totalCgst.toFixed(2)),
+      sgstAmount: Number(totalSgst.toFixed(2)),
+      igstAmount: Number(totalIgst.toFixed(2)),
+      totalTax: Number(totalTax.toFixed(2)),
+      paymentStatus: first.paymentStatus || 'pending',
+      paymentMethod: first.paymentMethod || null,
+      provider: first.provider || 'in_house',
+      clinicalNotes: combinedClinicalNotes,
+      orderedAt: new Date(),
+    },
+    include: {
+      orderedBy: {
+        select: { id: true, name: true, email: true },
+      },
+      _count: {
+        select: { materialsUsed: true },
+      },
+    },
+  });
+
+  await prisma.interaction.create({
+    data: {
+      type: 'note',
+      direction: 'inbound',
+      userId: user.id,
+      caseId,
+      note: `Diagnostic Investigations Ordered (${items.length} tests): ${names.join(', ')}. Billing: ₹${Number(lab.billingAmount).toLocaleString('en-IN')}`,
+      occurredAt: new Date(),
+    },
+  });
+
+  await recordAuditLog({
+    userId: user.id,
+    action: 'LAB_INVESTIGATION_ORDERED',
+    entity: 'lab_investigation',
+    entityId: lab.id,
+    after: { testName: lab.testName, testCount: items.length, caseId, billingAmount: lab.billingAmount },
+    ip,
+    userAgent,
+  });
+
+  return lab;
+}
+
 export async function updateLabInvestigation(
   labId: number,
   input: UpdateLabInput,
@@ -521,7 +696,18 @@ export async function listHospitalLabs(
           select: {
             id: true,
             branchId: true,
-            branch: { select: { id: true, name: true, code: true } },
+            branch: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                legalName: true,
+                address: true,
+                gstin: true,
+                state: true,
+                stateCode: true,
+              },
+            },
             patient: {
               select: {
                 id: true,

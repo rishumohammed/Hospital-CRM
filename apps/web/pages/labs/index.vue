@@ -275,8 +275,8 @@
                     {{ (lab.category || 'other').replace('_', ' ') }}
                   </span>
                 </div>
-                <div v-if="lab.clinicalNotes" class="text-[11px] text-slate-500 italic mt-1 line-clamp-1" :title="lab.clinicalNotes">
-                  "{{ lab.clinicalNotes }}"
+                <div v-if="formatLabNotesSummary(lab.clinicalNotes)" class="text-[11px] text-slate-500 italic mt-1 line-clamp-1">
+                  {{ formatLabNotesSummary(lab.clinicalNotes) }}
                 </div>
               </td>
 
@@ -1862,6 +1862,19 @@ async function submitOrderLab() {
   } finally {
     savingOrder.value = false;
   }
+}
+
+function formatLabNotesSummary(raw?: string | null): string {
+  if (!raw) return '';
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.format === 'lab_report_v1' && Array.isArray(parsed.rows)) {
+      const testCount = Array.isArray(parsed.tests) && parsed.tests.length > 1 ? `${parsed.tests.length} tests • ` : '';
+      const paramSummary = `${testCount}${parsed.rows.length} parameter${parsed.rows.length === 1 ? '' : 's'}`;
+      return parsed.impression ? `${parsed.impression} (${paramSummary})` : paramSummary;
+    }
+  } catch {}
+  return `"${raw}"`;
 }
 
 function downloadCsv() {

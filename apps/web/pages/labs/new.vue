@@ -222,32 +222,57 @@
             </span>
           </div>
 
-          <!-- Search + Add Dropdown -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Search & Add Single Combobox -->
+          <div class="relative">
             <div class="relative">
               <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 v-model="labTestPickerSearch"
+                @focus="isTestDropdownOpen = true"
+                @input="isTestDropdownOpen = true"
+                @blur="closeTestDropdownDelayed"
                 type="text"
-                placeholder="Search test / scan name..."
-                class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+                placeholder="Search & add test / scan..."
+                class="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
               />
+              <button
+                type="button"
+                @mousedown.prevent="isTestDropdownOpen = !isTestDropdownOpen"
+                class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <UIcon name="i-heroicons-chevron-down" class="w-4 h-4" />
+              </button>
             </div>
-            <select
-              v-model="pendingTestToAdd"
-              @change="addOrderTest"
-              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs focus:ring-2 focus:ring-teal-500"
+            <div
+              v-if="isTestDropdownOpen"
+              class="absolute z-30 mt-1.5 w-full max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl divide-y divide-slate-100 dark:divide-slate-700/60"
             >
-              <option value="" disabled>+ Add Test / Scan...</option>
-              <option
+              <div v-if="filteredLabTestsForPicker.length === 0" class="px-3.5 py-3 text-xs text-slate-400 text-center">
+                No matching tests found.
+              </div>
+              <button
                 v-for="lt in filteredLabTestsForPicker"
                 :key="lt.id"
-                :value="lt.name"
+                type="button"
+                @mousedown.prevent="addOrderTestItem(lt)"
                 :disabled="isOrderTestSelected(lt.name)"
+                class="w-full text-left px-3.5 py-2.5 hover:bg-teal-50 dark:hover:bg-teal-950/40 disabled:opacity-50 disabled:cursor-default transition-colors flex items-center justify-between gap-2 cursor-pointer"
               >
-                {{ lt.name }} (₹{{ Number(lt.price || 0).toFixed(0) }}){{ lt.subTests?.length ? ` · ${lt.subTests.length} sub-tests` : '' }}{{ isOrderTestSelected(lt.name) ? ' ✓' : '' }}
-              </option>
-            </select>
+                <div class="min-w-0 flex-1">
+                  <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">{{ lt.name }}</span>
+                  <span v-if="lt.subTests?.length" class="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                    ({{ lt.subTests.length }} sub-tests)
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-mono font-semibold text-teal-700 dark:text-teal-400">
+                    ₹{{ Number(lt.price || 0).toFixed(0) }}
+                  </span>
+                  <span v-if="isOrderTestSelected(lt.name)" class="text-[11px] font-bold text-emerald-600">✓ Added</span>
+                  <span v-else class="text-[11px] font-semibold text-teal-600">+ Add</span>
+                </div>
+              </button>
+            </div>
           </div>
 
           <!-- Selected Tests List -->
@@ -388,7 +413,7 @@ let caseSearchTimer: any = null;
 
 const labTestsCatalog = ref<any[]>([]);
 const labTestPickerSearch = ref('');
-const pendingTestToAdd = ref('');
+const isTestDropdownOpen = ref(false);
 const selectedOrderTests = ref<SelectedOrderTestItem[]>([]);
 
 const orderForm = ref({
@@ -412,13 +437,14 @@ function isOrderTestSelected(testName: string) {
   return selectedOrderTests.value.some((t) => t.testName === testName);
 }
 
-function addOrderTest() {
-  const name = pendingTestToAdd.value;
-  if (!name) return;
-  pendingTestToAdd.value = '';
-  if (isOrderTestSelected(name)) return;
-  const found = labTestsCatalog.value.find((lt) => lt.name === name);
-  if (!found) return;
+function closeTestDropdownDelayed() {
+  setTimeout(() => {
+    isTestDropdownOpen.value = false;
+  }, 150);
+}
+
+function addOrderTestItem(found: any) {
+  if (!found || isOrderTestSelected(found.name)) return;
   const subTests = Array.isArray(found.subTests) ? found.subTests : [];
   selectedOrderTests.value.push({
     testName: found.name,
@@ -429,6 +455,8 @@ function addOrderTest() {
     subTests,
     selectedSubTestNames: subTests.map((s: any) => s.name),
   });
+  labTestPickerSearch.value = '';
+  isTestDropdownOpen.value = false;
 }
 
 function removeOrderTest(index: number) {
@@ -449,10 +477,10 @@ function searchCasesForOrder() {
     try {
       const res = await $fetch<any>(`${apiBase}/cases`, {
         params: { search: q, pageSize: 10 },
-        headers: authStore.accessToken ? { authorization: `Bearer ${authStore.accessToken}` } : {},
+        headers: authStore.token ? { authorization: `Bearer ${authStore.token}` } : {},
         credentials: 'include',
       });
-      caseSearchResults.value = res?.items || [];
+      caseSearchResults.value = res?.cases || res?.items || res?.data || [];
       hasSearchedCases.value = true;
     } catch {
       caseSearchResults.value = [];

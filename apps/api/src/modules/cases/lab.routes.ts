@@ -7,6 +7,7 @@ import {
   listCaseLabs,
   listHospitalLabs,
   orderLabInvestigation,
+  orderCombinedLabInvestigation,
   createWalkInLabCase,
   updateLabInvestigation,
   deleteLabInvestigation,
@@ -128,22 +129,14 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
         const resolvedCaseId = caseId || (await createWalkInLabCase(walkInPatient!, req.user!));
 
         if (tests && tests.length > 0) {
-          const createdLabs = [];
-          for (const item of tests) {
-            const lab = await orderLabInvestigation(
-              resolvedCaseId,
-              item,
-              req.user!,
-              req.ip,
-              req.headers['user-agent']
-            );
-            createdLabs.push(lab);
-          }
-          return reply.status(201).send({
-            caseId: resolvedCaseId,
-            count: createdLabs.length,
-            items: createdLabs,
-          });
+          const lab = await orderCombinedLabInvestigation(
+            resolvedCaseId,
+            tests,
+            req.user!,
+            req.ip,
+            req.headers['user-agent']
+          );
+          return reply.status(201).send(lab);
         }
 
         const lab = await orderLabInvestigation(
@@ -176,7 +169,18 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
               select: {
                 id: true,
                 stage: true,
-                branch: { select: { id: true, name: true, code: true } },
+                branch: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    legalName: true,
+                    address: true,
+                    gstin: true,
+                    state: true,
+                    stateCode: true,
+                  },
+                },
                 patient: { select: { id: true, name: true, patientCode: true, mobileNorm: true } },
               },
             },
@@ -223,7 +227,18 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
               },
             },
             lead: { select: { age: true } },
-            branch: { select: { id: true, name: true, address: true } },
+            branch: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                legalName: true,
+                address: true,
+                gstin: true,
+                state: true,
+                stateCode: true,
+              },
+            },
             department: { select: { id: true, labelEn: true } },
             treatingDoctor: { select: { id: true, name: true } },
           },
@@ -232,7 +247,7 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
       }
     );
 
-    // Order a lab investigation for a specific case
+    // Order a lab investigation (single or batch) for a specific case
     authGroup.post(
       '/cases/:id/labs',
       { preHandler: [requirePermission([Permissions.CASE_EDIT, Permissions.LAB_MANAGE], 'case')] },
@@ -245,7 +260,25 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const parseResult = orderLabSchema.safeParse(req.body);
+        const batchOrSingleSchema = z
+          .object({
+            tests: z.array(orderLabSchema).min(1).optional(),
+            testName: z.string().min(2).optional(),
+            category: z.enum(['blood_test', 'scan', 'x_ray', 'urine', 'other']).optional(),
+            billingAmount: z.number().nonnegative().optional(),
+            sacCode: z.string().max(20).optional(),
+            gstRate: z.number().nonnegative().max(100).optional(),
+            taxInclusive: z.boolean().optional(),
+            provider: z.enum(['in_house', 'referral_partner']).optional(),
+            clinicalNotes: z.string().optional(),
+            paymentStatus: z.enum(['pending', 'paid']).optional(),
+            paymentMethod: z.enum(['cash', 'upi', 'card']).optional(),
+          })
+          .refine((val) => Boolean((val.tests && val.tests.length > 0) || val.testName), {
+            message: 'At least one test is required',
+          });
+
+        const parseResult = batchOrSingleSchema.safeParse(req.body);
         if (!parseResult.success) {
           return reply.status(400).send({
             error: {
@@ -256,9 +289,21 @@ export const labRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
+        const { tests, ...singleData } = parseResult.data;
+        if (tests && tests.length > 0) {
+          const lab = await orderCombinedLabInvestigation(
+            caseId,
+            tests,
+            req.user!,
+            req.ip,
+            req.headers['user-agent']
+          );
+          return reply.status(201).send(lab);
+        }
+
         const lab = await orderLabInvestigation(
           caseId,
-          parseResult.data,
+          singleData as z.infer<typeof orderLabSchema>,
           req.user!,
           req.ip,
           req.headers['user-agent']

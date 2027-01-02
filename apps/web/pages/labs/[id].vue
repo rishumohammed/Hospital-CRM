@@ -49,6 +49,23 @@
           <UIcon name="i-heroicons-cube" class="w-4 h-4" />
           <span>Materials Used{{ lab._count?.materialsUsed ? ` (${lab._count.materialsUsed})` : '' }}</span>
         </button>
+        <button
+          type="button"
+          @click="openEditModal"
+          class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          :disabled="deleting"
+          @click="deleteCurrentLab"
+          class="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+        >
+          <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+          <span>{{ deleting ? 'Deleting...' : 'Delete' }}</span>
+        </button>
       </div>
     </div>
 
@@ -210,6 +227,74 @@
       @close="materialsTargetLab = null"
       @updated="fetchLab"
     />
+
+    <!-- Edit Lab Investigation Modal -->
+    <div
+      v-if="showEditModal"
+      class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+      @click.self="showEditModal = false"
+    >
+      <div class="w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">Edit Lab Investigation</h3>
+          <button type="button" @click="showEditModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Test / Scan Name *</label>
+            <input
+              v-model="editForm.testName"
+              type="text"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+              <select
+                v-model="editForm.category"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+              >
+                <option value="blood_test">Blood Test</option>
+                <option value="scan">Scan / MRI / CT</option>
+                <option value="x_ray">X-Ray</option>
+                <option value="urine">Urine Analysis</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Charges (₹)</label>
+              <input
+                v-model.number="editForm.billingAmount"
+                type="number"
+                min="0"
+                step="0.01"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-slate-800 dark:text-slate-200"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+          <button
+            type="button"
+            @click="showEditModal = false"
+            class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            :disabled="savingEdit"
+            @click="submitEditModal"
+            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            {{ savingEdit ? 'Saving...' : 'Save Changes' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -219,14 +304,24 @@ import { useApi } from '~/composables/useApi';
 import { parseLabReportJson, printProfessionalLabReport } from '~/utils/lab-report-print';
 
 const route = useRoute();
+const router = useRouter();
 const api = useApi();
 
 const loading = ref(true);
 const saving = ref(false);
+const deleting = ref(false);
+const showEditModal = ref(false);
+const savingEdit = ref(false);
 const saveMsg = ref('');
 const saveErr = ref('');
 const lab = ref<any>(null);
 const materialsTargetLab = ref<any>(null);
+
+const editForm = reactive({
+  testName: '',
+  category: 'blood_test',
+  billingAmount: 0,
+});
 
 const form = reactive({
   status: 'ordered',
@@ -269,6 +364,47 @@ async function saveChanges() {
   }
 }
 
+function openEditModal() {
+  if (!lab.value) return;
+  editForm.testName = lab.value.testName || '';
+  editForm.category = lab.value.category || 'blood_test';
+  editForm.billingAmount = Number(lab.value.billingAmount || 0);
+  showEditModal.value = true;
+}
+
+async function submitEditModal() {
+  if (!lab.value || !editForm.testName.trim()) return;
+  savingEdit.value = true;
+  try {
+    await api.patch(`/labs/${lab.value.id}`, {
+      testName: editForm.testName.trim(),
+      category: editForm.category,
+      billingAmount: Number(editForm.billingAmount || 0),
+    });
+    showEditModal.value = false;
+    saveMsg.value = 'Investigation updated successfully.';
+    await fetchLab();
+  } catch (err: any) {
+    alert(err?.data?.error?.message || err?.message || 'Failed to update investigation');
+  } finally {
+    savingEdit.value = false;
+  }
+}
+
+async function deleteCurrentLab() {
+  if (!lab.value) return;
+  if (!confirm(`Delete "${lab.value.testName}"? This cannot be undone.`)) return;
+  deleting.value = true;
+  try {
+    await api.delete(`/labs/${lab.value.id}`);
+    router.push('/labs');
+  } catch (err: any) {
+    alert(err?.data?.error?.message || err?.message || 'Failed to delete investigation');
+  } finally {
+    deleting.value = false;
+  }
+}
+
 function printStructured() {
   if (!lab.value || !parsedReport.value) return;
   printProfessionalLabReport({
@@ -282,6 +418,13 @@ function printStructured() {
     patientPhone: lab.value.case?.patient?.mobileNorm || '',
     doctorName: lab.value.orderedBy?.name || '',
     hospitalName: lab.value.case?.branch?.name || '',
+    hospitalLegalName: lab.value.case?.branch?.legalName || '',
+    hospitalAddress: lab.value.case?.branch?.address || '',
+    hospitalPhone: lab.value.case?.branch?.phone || '',
+    hospitalEmail: lab.value.case?.branch?.email || '',
+    hospitalGstin: lab.value.case?.branch?.gstin || '',
+    hospitalState: lab.value.case?.branch?.state || '',
+    hospitalStateCode: lab.value.case?.branch?.stateCode || '',
     reportDate: lab.value.createdAt,
   });
 }
