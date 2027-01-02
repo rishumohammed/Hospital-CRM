@@ -159,6 +159,14 @@ async function main() {
     });
     parentIdMap.set(item.name, saved.id);
 
+    if (parentId !== null) {
+      await prisma.labTestPanelItem.upsert({
+        where: { parentId_childId: { parentId, childId: saved.id } },
+        update: { sortOrder },
+        create: { parentId, childId: saved.id, sortOrder },
+      });
+    }
+
     if (existing) {
       updated++;
     } else {
