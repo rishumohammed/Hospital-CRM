@@ -75,8 +75,8 @@ echo "==> Step 3: Hot-swapping web and API services..."
 sudo docker compose -f docker-compose.prod.yml up -d --no-deps api web
 sudo docker compose -f docker-compose.prod.yml up -d nginx
 
-# 7. Ensure Backup Cron is Installed
-./scripts/setup-backup-cron.sh 2>/dev/null || true
+# 7. Automated backups run inside hospital_crm_api (cron/scheduler.ts); skip duplicate OS cron
+# ./scripts/setup-backup-cron.sh 2>/dev/null || true
 
 # 8. Health Check Verification
 echo ""
