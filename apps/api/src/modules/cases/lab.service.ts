@@ -52,7 +52,7 @@ export async function listCaseLabs(caseId: number, user: UserContext): Promise<a
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_VIEW),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.LAB_VIEW]),
     },
   });
 
@@ -183,7 +183,7 @@ export async function orderLabInvestigation(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+      ...scopeWhere(user, 'case', [Permissions.CASE_EDIT, Permissions.LAB_MANAGE]),
     },
     include: { patient: true },
   });
@@ -277,7 +277,7 @@ export async function orderCombinedLabInvestigation(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+      ...scopeWhere(user, 'case', [Permissions.CASE_EDIT, Permissions.LAB_MANAGE]),
     },
     include: { patient: true },
   });
@@ -460,7 +460,7 @@ export async function updateLabInvestigation(
     where: {
       id: lab.caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+      ...scopeWhere(user, 'case', [Permissions.CASE_EDIT, Permissions.LAB_MANAGE]),
     },
   });
 
@@ -582,7 +582,7 @@ export async function deleteLabInvestigation(
     where: {
       id: lab.caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', Permissions.CASE_EDIT),
+      ...scopeWhere(user, 'case', [Permissions.CASE_EDIT, Permissions.LAB_MANAGE]),
     },
   });
 
@@ -621,7 +621,7 @@ export async function listHospitalLabs(
   const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 50));
   const skip = (page - 1) * pageSize;
 
-  const caseScope = scopeWhere(user, 'case', Permissions.CASE_VIEW);
+  const caseScope = scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.LAB_VIEW]);
   const where: any = {
     case: {
       archivedAt: null,
