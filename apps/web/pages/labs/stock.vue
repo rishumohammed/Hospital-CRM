@@ -581,7 +581,12 @@ const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
 const authStore = useAuthStore();
 
-const canManageLab = computed(() => authStore.hasPermission('lab.manage') || authStore.hasPermission('case.edit'));
+const canManageLab = computed(
+  () =>
+    authStore.hasPermission('lab_stock.manage') ||
+    authStore.hasPermission('lab.manage') ||
+    authStore.hasPermission('case.edit')
+);
 
 const loading = ref(false);
 const items = ref<any[]>([]);

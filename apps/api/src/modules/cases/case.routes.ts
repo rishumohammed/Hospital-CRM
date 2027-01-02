@@ -50,7 +50,7 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 1. List Cases
     authGroup.get(
       '/cases',
-      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW], 'case')] },
+      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE], 'case')] },
       async (req, reply) => {
         const parseResult = caseFilterSchema.safeParse(req.query);
         if (!parseResult.success) {
@@ -71,7 +71,7 @@ export const caseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     // 2. Get Case By ID
     authGroup.get(
       '/cases/:id',
-      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW], 'case')] },
+      { preHandler: [requirePermission([Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE], 'case')] },
       async (req, reply) => {
         const { id } = req.params as { id: string };
         const caseId = parseInt(id, 10);

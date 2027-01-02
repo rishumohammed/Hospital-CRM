@@ -102,7 +102,7 @@ export async function listCases(
 
   const where: any = {
     archivedAt: null,
-    ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+    ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
   };
 
   if (params.stage) {
@@ -127,6 +127,8 @@ export async function listCases(
     where.branchId = intersectBranchFilter(where.branchId, params.branchId, user, [
       Permissions.CASE_VIEW,
       Permissions.OPD_VIEW,
+      Permissions.LAB_VIEW,
+      Permissions.LAB_MANAGE,
     ]);
   }
 
@@ -320,7 +322,7 @@ export async function getCaseById(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
     },
     include: {
       patient: true,
@@ -1427,7 +1429,7 @@ export async function getCaseHandovers(caseId: number, user: UserContext): Promi
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
     },
   });
 
@@ -1468,7 +1470,7 @@ export async function getCaseClinicalData(caseId: number, user: UserContext): Pr
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
     },
     select: {
       id: true,
@@ -1647,7 +1649,7 @@ export async function recordCaseVital(
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
     },
   });
 
@@ -1713,7 +1715,7 @@ export async function getCaseDischargeSummary(caseId: number, user: UserContext)
     where: {
       id: caseId,
       archivedAt: null,
-      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW]),
+      ...scopeWhere(user, 'case', [Permissions.CASE_VIEW, Permissions.OPD_VIEW, Permissions.LAB_VIEW, Permissions.LAB_MANAGE]),
     },
     include: {
       patient: true,
